@@ -368,6 +368,39 @@ final class MessyTextTests: XCTestCase {
         }
         print("wrong branch test, tables with father, grandfather, numbers, lineage: \((0..<4).map { placed[$0]! / 60 }) % placed")
     }
+    /// The layouts families use besides «name, father»: a father with his children, one column per generation, whole lineages without «بن», 1.2.3, one sheet per branch.
+    func testNobodyOnTheWrongBranchInOtherTables() {
+        var d = Dice(seed: 77), placed: [Int: Int] = [:], asked: [Int: Int] = [:], tried: [Int: Int] = [:]
+        for round in 0..<270 {
+            let f = namesakes(&d), style = round % 9, deepest = f.allPeople.map { f.ancestors(of: $0.id).count }.max()! + 1; if f.count < 6 || deepest < 3 { continue }
+            func chain(_ p: Person.ID) -> [String] { ([p] + f.ancestors(of: p).map(\.id)).map { f[$0]!.name } }
+            func kids(_ p: Person.ID) -> [String] { f.childIDs(of: p).map { f[$0]!.name } }
+            func number(_ p: Person.ID) -> String { let up = [p] + f.ancestors(of: p).map(\.id); return (["1"] + zip(up, up.dropFirst()).map { "\(f.childIDs(of: $1).firstIndex(of: $0)! + 1)" }.reversed()).joined(separator: ".") }
+            func paths(_ g: Family) -> [String: Int] { Dictionary(g.allPeople.map { p in ([p] + g.ancestors(of: p.id)).map(\.name).joined(separator: "<") }.map { ($0, 1) }, uniquingKeysWith: +) }
+            func full(_ a: [String]) -> [String] { a + Array(repeating: "", count: deepest - a.count) }
+            let all = deep(f, 0), men = all.filter { !kids($0).isEmpty }, most = men.map { kids($0).count }.max()!, words = ["الجد", "الأبناء", "الأحفاد", "أبناء الأحفاد"] + (5..<40).map { "الجيل \($0)" }
+            var rows: [[String]] = [], sheets: [(String, [[String]])] = []
+            switch style {
+            case 0: rows = [["الأب", "الأبناء"]] + men.map { [chain($0).joined(separator: " بن "), kids($0).joined(separator: "، ")] }
+            case 1: rows = [["اسم الأب"] + (0..<most).map { "الابن \($0 + 1)" }] + men.map { [chain($0).joined(separator: " بن ")] + kids($0) }
+            case 2: rows = [Array(words.prefix(deepest))] + all.map { p in full(Array(repeating: "", count: chain(p).count - 1) + [chain(p)[0]]) }          // merged cells
+            case 3: rows = [Array(words.prefix(deepest))] + all.filter { kids($0).isEmpty }.map { full(chain($0).reversed()) }
+            case 4: rows = [["م", "الاسم الكامل"]] + all.enumerated().map { ["\($0 + 1)", chain($1).joined(separator: " ")] }
+            case 5: rows = [["الرقم", "الاسم"]] + all.map { [number($0), f[$0]!.name] }
+            case 6: rows = [["اسم الابن", "اسم الأب", "اسم الجد"]] + all.dropFirst().map { Array((chain($0) + ["", ""]).prefix(3)) }
+            case 7: sheets = f.childIDs(of: 0).map { c in (f[c]!.name, [["الاسم", "الأب", "الجد"]] + deep(f, c).map { Array((chain($0) + ["", ""]).prefix(3)) }) }
+            default: sheets = f.childIDs(of: 0).map { c in (f[c]!.name, [Array(words.prefix(deepest))] + deep(f, c).filter { kids($0).isEmpty }.map { full(chain($0).reversed()) }) }
+            }
+            if sheets.isEmpty { sheets = [("", rows)] }
+            var p = ImportProposal(table: Table(sheets: sheets), into: empty()), e = FamilyEditor(p.family); _ = try? p.apply(to: &e); p = ImportProposal(table: Table(sheets: sheets), into: empty())
+            let real = paths(f), what = "style \(style) round \(round)\n" + sheets.map { $0.1.map { $0.joined(separator: " | ") }.joined(separator: "\n") }.joined(separator: "\n--\n")
+            for (k, c) in paths(e.family) where c > real[k, default: 0] { XCTFail("\(k)\n\(what)\n\(shape(f))\n\(shape(e.family))"); return }
+            if e.family.count < f.count, p.questions.isEmpty, p.skipped.isEmpty { XCTFail("lost: \(what)\n\(shape(f))\n\(shape(e.family))"); return }
+            placed[style, default: 0] += e.family.count * 100 / f.count; asked[style, default: 0] += p.questions.count; tried[style, default: 0] += 1
+            if [2, 3, 5, 8].contains(style) || style == 4 && !hasNamesakeSon(f) { XCTAssertEqual(e.family.count, f.count, what) }          // nothing is open here
+        }
+        print("wrong branch test, other tables: \((0..<9).map { placed[$0]! / tried[$0]! }) % placed, \((0..<9).map { asked[$0]! }) questions")
+    }
     /// The older generations stand in the tree already; the message names some of them again.
     func testNobodyOnTheWrongBranchInAGrownTree() {
         var d = Dice(seed: 33), placed = 0, all = 0

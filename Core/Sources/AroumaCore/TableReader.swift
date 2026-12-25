@@ -298,6 +298,8 @@ struct TableReader {
     /// One line per person («اسم الابن | اسم الأب | اسم الجد»), or one column per generation? In the first case a father and his son of
     /// one line stand once more in other lines, one step further.
     private func rowsArePeople(_ youngFirst: Bool) -> Bool {
+        // «الجد | الأبناء | الأحفاد» goes down from one man, whatever the names are
+        if !youngFirst, roles.contains(where: { $0.isGeneration || $0.age ?? 0 > 1 }) { return false }
         let n = levels.count; var low = Set<String>(), high = Set<String>(), tops = Set<String>(), lone = 0, filled = 0
         for r in rows {
             let k = levels[(n - 3)...].map { l in l.first { has(r.cells, $0) }.flatMap { reader.mentions(r.cells[$0]).first?.key } }
@@ -678,16 +680,22 @@ struct TableReader {
         for (a, b) in top where a == b { r.entries[a].isReference = false }
         let e = r.entries, key = e.map { Letters.key($0.name) }
         func sheet(_ i: Int) -> Int { first.lastIndex { $0 <= i } ?? 0 }
+        // one oldest man on every sheet, always of the same name: he is the oldest of all
+        var settled = Set(top.values), oldest: [Int: Int] = [:]
+        let begins = Dictionary(grouping: e.indices.filter { e[$0].father == nil && !e[$0].isReference && top[$0] == nil }, by: sheet)
+        if first.count > 1, begins.count == first.count, begins.values.allSatisfy({ $0.count == 1 }), Set(begins.values.map { key[$0[0]] }).count == 1 { let t = begins[0]![0]; for i in begins.values { settled.insert(i[0]); if i[0] != t { oldest[i[0]] = t } } }
         /// Names that agree from here upwards, 0 if they contradict; `whole`: both lines lead to the same listed forefather.
         func common(_ a: Int, _ b: Int) -> (n: Int, whole: Bool) {
             var x: Int? = a, y: Int? = b, n = 0, p = a, q = b
             while let i = x, let j = y, n < 40 { if key[i] != key[j] { return (0, false) }; n += 1; p = i; q = j; x = e[i].father; y = e[j].father }
+            if x != nil && settled.contains(q) || y != nil && settled.contains(p) { return (0, false) }          // above the oldest there is nobody
             return (n, x == nil && y == nil && !e[p].isReference && !e[q].isReference)
         }
-        func above(_ a: Int, _ b: Int) -> Bool { var x = e[b].father, n = 0; while let i = x, n < 60 { if i == a || top[i] == a { return true }; x = e[i].father; n += 1 }; return false }
-        var byName: [String: [Int]] = [:], pair = top.filter { $0.key != $0.value }, weak: [Int: Int] = [:]
-        for i in e.indices where !e[i].isReference { byName[key[i], default: []].append(i) }
-        for (b, s) in e.indices.filter({ !e[$0].isReference }).map({ ($0, sheet($0)) }) where s > 0 {
+        func above(_ a: Int, _ b: Int) -> Bool { var x = e[b].father, n = 0; while let i = x, n < 60 { if i == a || pair[i] == a { return true }; x = e[i].father; n += 1 }; return false }
+        var byName: [String: [Int]] = [:], pair = top.filter { $0.key != $0.value }.merging(oldest) { a, _ in a }, weak: [Int: Int] = [:]
+        for i in e.indices where !e[i].isReference && !settled.contains(i) { byName[key[i], default: []].append(i) }
+        // the oldest of each sheet first, then everybody below them
+        for (b, s) in e.indices.filter({ !e[$0].isReference && !settled.contains($0) }).sorted(by: { (e[$0].father == nil ? 0 : 1, $0) < (e[$1].father == nil ? 0 : 1, $1) }).map({ ($0, sheet($0)) }) where s > 0 {
             var fit = byName[key[b]]!.filter { sheet($0) < s && common($0, b).n > 0 && !above($0, b) && !above(b, $0) }; if fit.isEmpty { continue }
             if e[b].father == nil, fit.count > 1 { let tops = fit.filter { e[$0].father == nil }; if tops.count == 1 { fit = tops } }
             let mine = byName[key[b]]!.filter { sheet($0) == s && common($0, b).n > 0 }.count
