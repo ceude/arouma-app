@@ -149,7 +149,9 @@ struct Solver {
         for x in tops where x > t && x < entries.count {
             if bound[x] != nil || unclear[x] || e[x].grandfather != nil || either.contains(where: { $0.children.contains(e[x].id) }) || said(x) != nil { continue }
             let gap = (entries[x - 1].line + 1..<max(entries[x - 1].line + 1, e[x].line)).contains { !(passed ?? []).contains($0) }
-            if gap && !o.isEmpty && kids[x].isEmpty || !seen.insert(key[x]).inserted { break }
+            // every name after an empty line: that is only the way the list is written
+            let apart = e[x].line - entries[x - 1].line, even = apart == e[o.first ?? x].line - e[t].line && zip(o.dropFirst(), o).allSatisfy { e[$0].line - e[$1].line == apart }
+            if gap && !even && !o.isEmpty && kids[x].isEmpty || !seen.insert(key[x]).inserted { break }
             o.append(x)
         }
         return o
@@ -491,7 +493,7 @@ struct Solver {
         // names in a row without any father share one question
         var bare: [[Int]] = []
         for t in tops where listed(t) && bound[t] == nil && kids[t].isEmpty {
-            if let l = bare.last?.last, e[t].line - e[l].line <= 1, find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
+            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
         }
         if isTable { bare = bare.flatMap { $0.count >= 3 ? [$0] : $0.map { [$0] } } }
         func gather(_ g: [Int]) { take(g); bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) }
@@ -535,7 +537,7 @@ struct Solver {
         for t in g {
             switch said(t) {
             case .childOf(let p)? where family.contains(p): child(t, of: p)
-            case .person(let p)? where family.contains(p) && g.count == 1: align(t, p)
+            case .person(let p)? where family.contains(p): align(t, p)
             case .separate?: apart.append(t)
             default: open.append(t)
             }
@@ -545,6 +547,9 @@ struct Solver {
             var choices: [ImportQuestion.Choice], elder = "", closed = false
             if let x = eitherChoice(t) { choices = x; closed = true }
             else if let x = e[t].grandfather { (elder, choices) = grandchildren(x) }
+            else if !many, let r = family.rootID, isName(e[t].name, of: r) {          // perhaps he is the oldest ancestor himself, but surely not his son
+                let n = founderChoice[0].title; choices = [.init(id: "himself", title: Text3(ar: "هو نفسه \(n.ar)", tr: "\(Turkish.genitive(n.tr)) kendisi", en: "\(n.en) himself"), answer: .person(r))] + above(t).filter { $0.answer != .childOf(r) }
+            }
             else { choices = c == "f" ? above(t) : []; choices += founderChoice.filter { f in !choices.contains { $0.answer == f.answer } }; if c == "h" || !many { choices += oldestChoice(many ? t : nil) } }
             if many, !closed { choices.append(separateChoice) }
             let names = a.map { e[$0].name }
@@ -610,8 +615,8 @@ struct Solver {
         if let c = context, listed(t), key[t] != personKey[c] { child(t, of: c); return }
         var persons = candidates[t].map { $0.compactMap { if case .person(let p) = $0 { return p } else { return nil } } } ?? byName[key[t]] ?? []
         let nodes = (candidates[t] ?? []).compactMap { c -> Int? in if case .node(let i) = c { return find(i) } else { return nil } }
-        for i in nodes { if let p = bound[i], !persons.contains(p) { persons.append(p) } }
-        let free = Array(Set(nodes.filter { bound[$0] == nil && $0 != t })).sorted()
+        for i in nodes { if let p = willBe(i), !persons.contains(p) { persons.append(p) } }
+        let free = Array(Set(nodes.filter { willBe($0) == nil && $0 != t })).sorted()
         if persons.count + free.count == 1, !persons.isEmpty { align(t, persons[0]); return }
         if persons.isEmpty && free.isEmpty {
             if let (x, r) = founderBelow(t) {
@@ -742,7 +747,8 @@ struct Solver {
     /// The name stands below this father already, from another line. True: he was joined with that one, or it is a question now.
     private mutating func isTwin(_ c: Int, at place: ImportProposal.Place, _ fatherID: Person.ID?) -> Bool {
         guard let first = placed[place]?[key[c]], first != c, answers["s\(e[c].id)"] != .different else { return false }
-        if answers["s\(e[c].id)"] == .same || e[c].isReference { join(c, first) } else { same.append((c, nil, first, place, fatherID)) }
+        // named again under a second heading of his father: «Ali: Veli» and later «Ali: Veli, Can»
+        if answers["s\(e[c].id)"] == .same || e[c].isReference || up[c] >= 0 && up[first] >= 0 && up[c] != up[first] { join(c, first) } else { same.append((c, nil, first, place, fatherID)) }
         return true
     }
     /// One man, mentioned twice: his children come together.
@@ -843,11 +849,12 @@ struct Solver {
     /// Names that already stand below the same father, or stand twice in the list. Two brothers hardly ever have the same name, so a name
     /// that is there is the same person; it is shown, but nobody is asked. Only when the list has it once more there is a question.
     private mutating func finishSame() {
-        let open = same; same = []; var met: Set<Person.ID> = []
+        let open = same; same = []; var met: [Person.ID: Int] = [:]          // person and the heading he was found under
         for s in open {
             let id = "s\(e[s.node].id)"
             if let p = s.person {
-                if answers[id] == .same || answers[id] == nil && met.insert(p).inserted && !there.contains(where: { $0.value == p && answers["s\($0.key)"] != .same }) { align(s.node, p); known.append(e[s.node].name); continue }
+                let other = met[p] ?? there.first { $0.value == p && answers["s\($0.key)"] != .same }.map { at[$0.key].map { up[$0] } ?? -1 }, mine = up[s.node]
+                if answers[id] == .same || answers[id] == nil && (other.map { $0 != mine && $0 >= 0 && mine >= 0 } ?? true) { align(s.node, p); if other == nil { known.append(e[s.node].name) }; met[p] = mine; continue }
                 if answers[id] == .different { start(s.node, s.under); continue }
                 if answers[id] == .leaveOut { leave(s.node); continue }
             } else if answers[id] == .leaveOut { leave(s.node); continue }

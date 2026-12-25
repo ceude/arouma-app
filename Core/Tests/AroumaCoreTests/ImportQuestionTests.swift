@@ -24,6 +24,8 @@ final class ImportQuestionTests: XCTestCase {
         check("راشد\nسالم بن راشد\nفهد بن راشد", "راشد†(سالم,فهد)", into: plate("المطوع", "راشد بن محمد"))
         check("MUSTAFA\nHUSEYIN: KEMAL, OMER\nALI: YUSUF\nZELIHA", "Mustafa†(Hüseyin(Kemal,Ömer),Ali(Yusuf),Zeliha♀)", into: m)
         check("راشد\nسالم بن راشد\nفهد بن راشد\nمحمد بن سالم\nوليد بن فهد", "راشد†(سالم(محمد),فهد(وليد))", into: r)
+        check("راشد\n\nسالم\n\nفهد\n\nوليد", "راشد†(سالم,فهد,وليد)", into: r)          // an empty line after every name
+        check("Mustafa\nHüseyin\nAli\nHüseyin: Kemal, Orhan, Can", "Mustafa(Hüseyin(Kemal,Orhan,Can),Ali)", into: family("Mustafa(Hüseyin(Kemal,Orhan),Ali)"))
         // the page of somebody else, and a tree that has the names already
         check("راشد\nعلي\nسعد", "ناصر(راشد(علي,سعد),خالد)", into: family("ناصر(راشد,خالد)"), page: 1)
         let p = check("Mustafa\nHüseyin\nAli\nRecep", "Mustafa(Hüseyin,Ali,Recep)", into: family("Mustafa(Hüseyin,Ali)")); XCTAssertEqual(p.known, ["Hüseyin", "Ali"])
@@ -35,6 +37,8 @@ final class ImportQuestionTests: XCTestCase {
         check("سالم\nفهد", "راشد†", into: r, open: 1)
         check("Mustafa Kemal\nHüseyin", "Mustafa†", into: plate("Karaduman", "Mustafa"), open: 1)          // a double name is another man
         check("خلف\nهادي\nوليد", "راشد†", into: r, open: 1)
+        check("راشد\nسالم\nفهد\n\nمحمد\nعلي", "راشد†(سالم,فهد)", into: r, open: 1); check("راشد\n\nسالم\nفهد\n\nمحمد\nعلي", "راشد†(سالم,فهد)", into: r, open: 1)          // an empty line may begin another family
+        XCTAssertEqual(ImportProposal(text: "Mustafa, Hüseyin, Ali", into: plate("Karaduman", "Mustafa Karaduman")).questions.first?.choices.map { $0.title[.tr] }, ["Mustafa Karaduman’ın kendisi"]); check("Mustafa, Hüseyin, Ali", "Mustafa†(Hüseyin,Ali)", into: plate("Karaduman", "Mustafa Karaduman"), [.person(1), .childOf(1)])
         // nobody becomes his own father, whatever is tapped
         check("سالم\nفهد\nراشد", "راشد†(سالم,فهد)", into: r, [.childOf(1)], open: 1); check("سالم\nفهد\nراشد", "راشد†(سالم,فهد)", into: r, [.childOf(1), .same])
         let f = family("Mustafa(Hüseyin(Mustafa,Kemal),Ali)"), q = try XCTUnwrap(ImportProposal(text: "Mustafa\nYusuf\nDeniz", into: f).questions.only)
@@ -76,7 +80,9 @@ final class ImportQuestionTests: XCTestCase {
         check("Mustafa: Hüseyin, Ali, Zeliha\nHüseyin: Kemal, Orhan, Mustafa\nKemal: Murat, Emre, Elif, Deniz\nAli: Yusuf, Mustafa, Kemal, Sibel", "Mustafa(Hüseyin(Kemal(Murat,Emre,Elif♀,Deniz),Orhan,Mustafa),Ali(Yusuf,Mustafa,Kemal,Sibel♀),Zeliha♀)", into: big)
         // twice inside one text
         check("Mustafa: Hüseyin, Ali\nHüseyin: Kemal, Orhan\nMustafa: Hüseyin, Ali\nHüseyin: Kemal, Orhan, Sevgi\nAli: Yusuf", "Mustafa(Hüseyin(Kemal,Orhan,Sevgi♀),Ali(Yusuf))"); check(first + "\n" + first + "\nAli: Yusuf", "Mustafa(Hüseyin(Kemal,Mustafa),Ali(Yusuf))")
-        check("أبناء ناصر: راشد، خالد\nأبناء ناصر: راشد، خالد، وليد", "ناصر(راشد,خالد,وليد)")
+        check("أبناء ناصر: راشد، خالد\nأبناء ناصر: راشد، خالد، وليد", "ناصر(راشد,خالد,وليد)"); check("Mustafa: Hüseyin, Ali\nAli: Veli\nAli: Veli, Can", "Mustafa(Hüseyin,Ali(Veli,Can))"); check("MUSTAFA: HUSEYIN, ALI\nHUSEYIN: KEMAL, OMER\nHüseyin: Kemal, Ömer, Orhan", "Mustafa(Hüseyin(Kemal,Ömer,Orhan),Ali)")
+        let known = check("ناصر: راشد\nراشد: علي\nناصر: راشد، خالد، هادي", "ناصر(راشد(علي),خالد,هادي)", into: family("ناصر(راشد,خالد)")); XCTAssertEqual(known.known, ["خالد"])
+        check("أبناء ناصر: راشد، راشد", "ناصر(راشد)", open: 1)          // twice under one heading stays a question
     }
     /// A grandson with the name of his grandfather has sons called like his uncles: that is no second copy of the list.
     func testNamesakesAreNoSecondCopy() {
