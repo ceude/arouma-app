@@ -96,7 +96,9 @@ import Observation
     @discardableResult func add(_ spoken: [String], _ sex: Sex = .male) -> Bool { guard let g = app.family else { return false }; lastSex = sex; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }, nil, announce: false) }
     private func add(_ names: [TypedName], _ s: Sex?, announce: Bool) -> Bool {
         let l = late, f = father, other = lastSex
-        let done: Void? = app.edit(announce: announce) { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? other, passedAway: l, to: f) }; e = t }
+        if let n = names.first(where: { $0.foreign != nil }), let p = app.family?[f] { app.alert = .message(T.foreignChild(n.name, p.name, app.language)); return false }
+        let done: Void? = app.edit(announce: announce) { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? other, passedAway: l, to: n.below ?? f) }; e = t }
+        if done != nil, !announce, let n = names.last(where: { $0.below != nil }), let b = n.below.flatMap({ app.family?[$0] }) { app.say(T.addedBelow(n.name, b.name, app.language), undo: true) }
         return done != nil
     }
     func moved(from: IndexSet, to: Int) {

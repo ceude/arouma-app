@@ -30,4 +30,16 @@ final class TypedNamesTests: XCTestCase {
         var e = FamilyEditor(arab); let t = TypedNames.read("ناصر رحمه الله ١٤٢٠", below: 1, in: arab); XCTAssertEqual(t.count, 1)
         let id = try e.add(t[0], sex: .male, to: 1); XCTAssertTrue(e.family[id]!.passedAway); XCTAssertEqual(e.family[id]!.death?.year, 1420); e.undo(); XCTAssertNil(e.family[id])
     }
+    /// A grandson typed on his grandfather's page goes below his own father; a stranger's child is never hung up in silence.
+    func testSomebodyElsesChild() throws {
+        var e = FamilyEditor(arab); let khalid = try e.add("خالد", to: 1); let f = e.family
+        for s in ["سعد بن خالد", "سعد بن خالد بن محمد"] { let t = TypedNames.read(s, below: 1, in: f); XCTAssertEqual(t.map(\.name), ["سعد"], s); XCTAssertEqual(t.first?.below, khalid, s) }
+        XCTAssertEqual(TypedNames.read("سعد بن تركي", below: 1, in: f).first?.foreign, "تركي")
+        XCTAssertNil(TypedNames.read("سعد بن محمد", below: 1, in: f).first?.foreign)
+        XCTAssertEqual(TypedNames.read("تركي رحمه الله رحمة واسعة", below: 1, in: f).map { $0.name + ($0.passedAway ? "†" : "") }, ["تركي†"])
+        XCTAssertEqual(TypedNames.read("ناصر رحمه الله وأسكنه فسيح جناته", below: 1, in: f).map { $0.name + ($0.passedAway ? "†" : "") }, ["ناصر†"])
+        let twins = TypedNames.read("توأم: طلال وفيصل", below: 1, in: f); XCTAssertEqual(twins.map(\.name), ["طلال", "فيصل"]); XCTAssertEqual(twins.map(\.note), ["توأم", "توأم"])
+        XCTAssertEqual(TypedNames.read("بنتي نورة", below: 1, in: f).map(\.name), ["نورة"]); XCTAssertEqual(TypedNames.read("بنتي نورة", below: 1, in: f).first?.sex, .female)
+        XCTAssertEqual(TypedNames.read("oğlum Murat", below: 1, in: turk).map(\.name), ["Murat"])
+    }
 }

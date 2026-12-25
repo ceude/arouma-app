@@ -6,16 +6,23 @@ public struct TypedName: Hashable, Sendable {
     /// Said («بنت», "kızı") or certain from the name, for men too; nil: nothing known.
     public var sex: Sex?
     public var passedAway = false, birth: LifeDate?, death: LifeDate?, mother: String?, note = ""
+    /// «سعد بن خالد» on the page of خالد's father: he belongs below this brother.
+    public var below: Person.ID?
+    /// «سعد بن تركي», and nobody here is called تركي: the father that was written. The page has to say so and adds nothing.
+    public var foreign: String?
 }
 
 /// Reads what somebody types below a father. People write there the way they speak: «عبدالله وفهد», «هيا بنت محمد», «ناصر الله يرحمه», "Ali ve Veli", "Ahmet Yılmaz".
 /// Nothing that was typed is ever dropped: what is not understood stays in the name.
 public enum TypedNames {
     public static func read(_ text: String, below father: Person.ID, in f: Family) -> [TypedName] {
-        let r = TextReader(family: f, spaced: .oneName); var o: [TypedName] = []
-        for t in pieces(text, r) {
+        let r = TextReader(family: f, spaced: .oneName); var o: [TypedName] = [], p = pieces(text, r), twins: String?
+        // «توأم: طلال وفيصل»: said about all that follow
+        if p.count > 2, twin.contains(Letters.words(words(p[0])).joined(separator: " ")) { twins = words(p.removeFirst()) }
+        for t in p {
             if let n = one(t, r, father, f) { o.append(n) } else if !o.isEmpty { note(t, &o[o.count - 1]) }
         }
+        if let twins { for i in o.indices where o[i].note.isEmpty { o[i].note = twins } }
         return o
     }
     /// «سعد راشد ناصر» without a sign between them: the single names, if they can be brothers.
@@ -25,8 +32,13 @@ public enum TypedNames {
         return u
     }
 
+    private static let twin: Set<String> = ["توام", "التوام", "توامان", "ikiz", "ikizler", "twins"]
+    /// "oğlum Murat", «ابني محمد»: who is speaking, not his name.
+    private static let mine: [String: Sex] = ["oglum": .male, "kizim": .female, "ابني": .male, "ولدي": .male, "بنتي": .female, "ابنتي": .female]
+    /// Wishes that follow «رحمه الله» and are no names.
+    private static let wishes = try! NSRegularExpression(pattern: "\\s*(رحمة\\s+واسعة|و?[أا]سكنه\\S*\\s+فسيح\\s+جنات\\S*|وغفر\\s+له\\S*|وجعل\\s+مثواه\\S*\\s+الجنة|وطي?ب\\s+ثراه\\S*)")
     private static func pieces(_ text: String, _ r: TextReader) -> [[Token]] {
-        Letters.plain(text).split(whereSeparator: \.isNewline).flatMap { l -> [[Token]] in
+        wishes.stringByReplacingMatches(in: Letters.plain(text), range: NSRange(location: 0, length: Letters.plain(text).utf16.count), withTemplate: "").split(whereSeparator: \.isNewline).flatMap { l -> [[Token]] in
             let m = TextReader.Mark(String(l)), whole = m.style == .letter && Letters.words(String(l)).first.map(Letters.titles.contains) ?? false          // «د. سلطان» is no list with letters
             return r.pieces(r.tokenizer.tokens(TextReader.withoutCommaBeforeFather(whole ? String(l) : m.rest)))
         }
@@ -35,13 +47,18 @@ public enum TypedNames {
     private static func words(_ t: [Token]) -> String { Letters.clean(t.map { if case .group = $0.kind { return "(" + $0.text + ")" }; return $0.text }.joined(separator: " ")) }
 
     private static func one(_ t: [Token], _ r: TextReader, _ father: Person.ID, _ f: Family) -> TypedName? {
+        if t.count > 1, let a = t.first, a.isWord, let s = mine[a.key], var n = one(Array(t.dropFirst()), r, father, f) { n.sex = s; return n }
         let whole = words(t); var n: TypedName
         switch r.chunk(t) {
         case .person(let m), .sibling(let m):
             n = TypedName(name: m.name, sex: m.sex, passedAway: m.dead || m.death != nil, birth: m.birth, death: m.death, mother: m.mother, note: m.note)
             if let c = m.called { n.name += " " + c; n.note = n.note == c ? "" : n.note.replacingOccurrences(of: c + "، ", with: "").replacingOccurrences(of: "، " + c, with: "") }          // «حصة أم خالد» stays the name
             if let a = t.first, a.isWord, a.text.count == 1, Letters.titles.contains(a.key), t.count > 1 { n.name = a.text + ". " + n.name }          // «د. محمد»
-            if let u = m.up.first, !isFather(u.name, father, f) { n.name = words(t.filter { if case .word = $0.kind { return true }; return false }) }          // somebody else's child: as it was written
+            if let u = m.up.first, !isFather(u.name, father, f) {
+                // somebody else's child: a grandson goes below his own father, anybody else is asked about
+                let k = f.children(of: father).filter { Letters.key($0.name) == Letters.key(u.name) }
+                if let b = k.only, m.up.count < 2 || isFather(m.up[1].name, father, f) { n.below = b.id } else { n.foreign = u.name; n.name = words(t.filter { if case .word = $0.kind { return true }; return false }) }
+            }
         case .spaced(let u): n = TypedName(name: isFather(u[1], father, f) ? u[0] : whole)          // «خالد محمد العتيبي» below محمد
         case .mother, .wife, .prose: n = TypedName(name: whole)
         case .nothing: return nil

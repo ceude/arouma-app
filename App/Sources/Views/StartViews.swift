@@ -211,7 +211,7 @@ struct AddNamesPage: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n, father: model.father) { app.go(.importFile) } } }
     }
     private func leave() { model.add(leaving: true); app.back() }
-    private func goOn() { model.add(); if let n = model.next { app.swap(.addNames(n.id)) } else { app.back() } }
+    private func goOn() { if model.canAdd, !model.names.isEmpty, !model.add() { return }; if let n = model.next { app.swap(.addNames(n.id)) } else { app.back() } }
     private func entry(_ l: Language, first: Bool) -> some View {
         HStack(spacing: 8) {
             NameField((model.sex == .female ? T.nextDaughterField : first ? T.eldestField : T.nextField)[l], $model.text, label: T.writeName[l], strong: typing) { model.add(); typing = true }.focused($typing).submitLabel(.next).accessibilityIdentifier("name")

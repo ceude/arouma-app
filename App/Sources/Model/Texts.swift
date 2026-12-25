@@ -414,6 +414,8 @@ enum T {
     /// On the page of a father without children: the way on to the next one, and the answer is remembered.
     static func noKids(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس له أبناء", "Çocuğu yok", "He has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ", ") }
     static func noKidsF(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس لها أبناء", "Çocuğu yok", "She has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ", ") }
+    static func addedBelow(_ name: String, _ father: String, _ l: Language) -> String { t("أُضيف «\(name)» إلى أبناء \(father)", "\(name), \(Turkish.genitive(father)) çocuğu olarak eklendi", "\(name) was added as a child of \(father)")[l] }
+    static func foreignChild(_ typed: String, _ father: String, _ l: Language) -> String { t("كتبت «\(typed)»، وهذه صفحة أبناء \(father). إن كان من أبنائه فاكتب اسمه وحده، وإلا فافتح صفحة أبيه.", "“\(typed)” yazdınız; burası \(Turkish.genitive(father)) çocukları. Onun çocuğuysa yalnız ismini yazın, değilse babasının sayfasını açın.", "You wrote “\(typed)”; this page is for the children of \(father). If this is one of them, write the first name only; otherwise open the page of the father.")[l] }
     static func paperNow(_ p: String, _ l: Language) -> String { t("المقاس: \(p)", "Ölçü: \(p)", "Size: \(p)")[l] }
     static func addKidsOf(_ name: String, _ l: Language) -> String { t("إضافة أبناء \(name)", "\(Turkish.dative(name)) çocuk ekle", "Add children of \(name)")[l] }
     /// Several names were typed without a comma: «سعد راشد ناصر».
