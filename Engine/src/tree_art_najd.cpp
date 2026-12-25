@@ -47,8 +47,10 @@ static Path plank(double w, double h, double d) {   // straight edges, both ends
     const int T = 3; Pts P{{-w + d, -h}, {w - d, -h}}; auto tip = [&](int i) { return std::abs((i + .5) / T - .5) * 2 * d * .55; }; for (int i = 0; i < T; i++) { double y0 = -h + 2 * h * i / T, y1 = -h + 2 * h * (i + 1) / T; P.push_back({w - tip(i), (y0 + y1) / 2}); P.push_back({w - d, y1}); } P.back() = {w - d, h}; P.push_back({-w + d, h});
     for (int i = T; i-- > 0;) { double y0 = -h + 2 * h * i / T, y1 = -h + 2 * h * (i + 1) / T; P.push_back({-w + tip(i), (y0 + y1) / 2}); P.push_back({-w + d, y0}); } P.pop_back(); return poly(P);
 }
+Two board_lines(const Person& p, const Str& font) { const double h = p.r * .94, d = .5 + (p.gen == 2 ? h * .15 : h * .09); return two_lines(p.name, font, p.mem, p.note, [&](double x) { return std::abs(x) > p.w - h * .46 - d ? 0 : h - d - 1.0; }); }
 void najd_board(Rec& c, const Person& p, const Str& font, bool late) {   // whitewashed for those who passed away; the founder's sons carry a red band
     PyRandom r(int64_t(p.id)); double w = p.w, h = p.r * .94; bool g2 = p.gen == 2; auto K = [&](double d) { return place(plank(w - d, h - d, h * .40), p.x, p.y); }; c.setdir(0, r.random()); c.seth(1); c.fill(K(-.35), BLK); c.fill(K(.5), g2 ? RED : late ? GY : Str("#8a5a34")); double d = .5 + (g2 ? h * .15 : h * .09); c.fill(K(d), BLK); c.setdir(0, r.random()); c.fill(K(d + .45), late ? "#f4ecdb" : "#4a2c18");
+    if (!p.note.empty()) { const Two t = board_lines(p, font); for (int i : {0, 1}) { TextOpt o; o.size = i ? t.em2 : t.em; o.cx = p.x; o.cy = p.y + (i ? t.y2 : t.y); c.letter(text_path(i ? p.note : p.name, i ? t.font2 : font, o), late ? "#2a180d" : "#f8eed6"); } c.seth(0); return; }
     TextOpt o; o.size = p.mem * plate_scale(p.name, font, p.mem, w - h * .42, h, (d + .7) / h); o.cx = p.x; o.cy = p.y; c.letter(text_path(p.name, font, o), late ? "#2a180d" : "#f8eed6"); c.seth(0);
 }
 void najd_founder_board(Rec& c, double x, double y, double w, double h) {   // a wide plank with the painted triangles of a Najdi door at both ends
