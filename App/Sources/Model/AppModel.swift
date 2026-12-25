@@ -175,7 +175,7 @@ final class Saver: @unchecked Sendable {
         for (id, s) in unsaved { if let p = saver.save(s.family, s.number) { alert = .message(p.text(language)) } else { unsaved[id] = nil } }
     }
     /// Where entering names goes on: the first father of the newest generation without children, or the oldest ancestor.
-    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return f.walk(r).first { $0.sex == .male && f.childIDs(of: $0.id).isEmpty && f.generation(of: $0.id) < f.generations }?.id ?? r }
+    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return NameList.open(in: f, app: language)?.id ?? r }
     func waitForSaving() async { await saving?.value }
 
     var search: NameSearch? {

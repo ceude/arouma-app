@@ -139,15 +139,22 @@ struct KeptText {
 /// The page "Edit": what was typed, checked before anything changes. Notes are written on the page of the person and are left alone here.
 struct PersonDraft: Equatable {
     var name: String, spelling: String, sex: Sex, late: Bool, birth: String, death: String, mother: String
+    private let l: Language
     init(_ p: Person, _ l: Language) {
-        name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""
+        self.l = l; name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""
         birth = p.birth?.text(l) ?? ""; death = p.death?.text(l) ?? ""
     }
-    private static func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.parse(t).map { .some($0) } }
-    var birthIsWrong: Bool { PersonDraft.date(birth) == nil }
-    var deathIsWrong: Bool { late && PersonDraft.date(death) == nil }
+    private func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.typed(t, l).map { .some($0) } }
+    var birthIsWrong: Bool { date(birth) == nil }
+    var deathIsWrong: Bool { late && date(death) == nil }
     var canSave: Bool { !birthIsWrong && !deathIsWrong && !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    /// What is odd about the dates that were typed, in one sentence. Ask with Family.keepAnyway before saving.
+    func doubt(_ id: Person.ID, in f: Family) -> String? {
+        guard canSave, var p = f[id] else { return nil }; let was = PersonDraft(p, l); guard birth != was.birth || death != was.death || late != was.late else { return nil }
+        p.name = name; p.sex = sex; p.passedAway = late; if birth != was.birth { p.birth = date(birth) ?? nil }; if death != was.death || !late { p.death = late ? date(death) ?? nil : nil }
+        return f.dateDoubt(p, l)
+    }
     /// Changes only what is different; the name first, because it may be refused.
     func save(_ id: Person.ID, in e: inout FamilyEditor) throws {
         guard let old = e.family[id] else { return }
@@ -158,8 +165,8 @@ struct PersonDraft: Equatable {
         guard d.sex != was.sex || d.late != was.late || d.birth != was.birth || d.death != was.death || d.mother != was.mother else { return }
         try e.change(id) { p in
             p.sex = d.sex; p.passedAway = d.late
-            if d.birth != was.birth { p.birth = PersonDraft.date(d.birth) ?? nil }
-            if d.death != was.death || d.late != was.late { p.death = d.late ? PersonDraft.date(d.death) ?? nil : nil }
+            if d.birth != was.birth { p.birth = d.date(d.birth) ?? nil }
+            if d.death != was.death || d.late != was.late { p.death = d.late ? d.date(d.death) ?? nil : nil }
             let m = d.mother.trimmingCharacters(in: .whitespacesAndNewlines); p.mother = m.isEmpty ? nil : m
         }
     }
