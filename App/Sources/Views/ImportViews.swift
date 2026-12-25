@@ -32,6 +32,7 @@ struct PastePage: View {
     @State private var model: Importing?
     @State private var text = ""
     @State private var choosing = false
+    @State private var added = false
     @FocusState private var typing: Bool
     var body: some View {
         let l = app.language
@@ -48,7 +49,7 @@ struct PastePage: View {
             if let m = model, !text.isEmpty { result(m, l) }
         } foot: {
             VStack(spacing: 0) {
-                BigButton(T.pasteAdd[l], enabled: model?.canAdd == true || isBranchText) { add() }.accessibilityIdentifier("paste-add")
+                BigButton((model?.canKeep == true && !isBranchText ? T.keepForLater : T.pasteAdd)[l], enabled: model?.canAdd == true || model?.canKeep == true || isBranchText) { add() }.accessibilityIdentifier("paste-add")
                 LinkButton(T.haveExcel[l], icon: .sheet) { choosing = true }
             }
         }
@@ -56,12 +57,14 @@ struct PastePage: View {
         .onAppear {
             guard model == nil, let f = app.family else { return }
             let m = Importing(textInto: f, childrenOf: context); model = m; app.importing = m
+            if let k = app.pasted, k.family == f.id, k.father == context { put(k.text) }
             #if DEBUG
             if let t = TestStart.typed { TestStart.typed = nil; put(t) }
             #endif
         }
+        .onDisappear { if let f = app.family { app.pasted = added || Letters.clean(text).isEmpty ? nil : (f.id, context, text) } }
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(T.done[l]) { typing = false } } }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n, father: context) { app.go(.importFile) } } }
     }
     /// The answer of a relative who has no iPhone carries the code of his branch.
     private var isBranchText: Bool { app.family?.share(inText: text) != nil }
@@ -88,8 +91,8 @@ struct PastePage: View {
         if !m.proposal.skipped.isEmpty { Skipped(lines: m.proposal.skipped) }
     }
     private func add() {
-        if isBranchText { let t = text; if let s = app.edit({ try $0.receive(text: t) }) { app.path = [.branches, .branchReview(s.id)] }; return }
-        if let m = model, m.apply(in: app) { app.importing = nil; app.home() }
+        if isBranchText { let t = text; if let s = app.edit({ try $0.receive(text: t) }) { added = true; app.path = [.branches, .branchReview(s.id)] }; return }
+        if let m = model, m.apply(in: app) { added = true; app.importing = nil; app.home() }
     }
 }
 /// Everything the list adds or changes, and what was thrown out of it. The last answer can be taken back here.
@@ -161,7 +164,7 @@ struct ImportPage: View {
             } foot: {
                 VStack(spacing: 8) {
                     if !m.questions.isEmpty { Para(T.answerLater[l], 14.5, color: .ink, side: .middle) }
-                    BigButton(T.addCount(m.proposal.additions.count, l), enabled: m.canAdd) { if m.apply(in: app) { app.importing = nil; app.home() } }.accessibilityIdentifier("import-add")
+                    BigButton(m.canKeep ? T.keepForLater[l] : T.addCount(m.proposal.additions.count, l), enabled: m.canAdd || m.canKeep) { if m.apply(in: app) { app.importing = nil; app.home() } }.accessibilityIdentifier("import-add")
                 }
             }
         } else { Page { Header() } content: { EmptyView() }.onAppear { app.leave(app.path.last == .pending ? .pending : .importFile) } }

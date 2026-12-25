@@ -41,6 +41,8 @@ import Observation
     func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; given.removeAll { $0 == q }; given.append(q); again = nil; proposal.answer(q, a) }
     func withdraw(_ q: ImportQuestion.ID) { given.removeAll { $0 == q }; proposal.withdraw(q) }
     var canAdd: Bool { proposal.canApply }
+    /// Only open questions so far: the list is not thrown away when nobody can answer them now.
+    var canKeep: Bool { proposal.canKeep }
 
     /// The answers in the order they were given, for "change the answer".
     private var given: [ImportQuestion.ID] = []
@@ -58,8 +60,11 @@ import Observation
         reading?.cancel()
         // typed after the last reading, or the tree was changed since
         if source == .text, text != read || app.family.map({ $0 != family }) == true { if let f = app.family { family = f }; set(text) }
-        let p = proposal
-        return app.edit(announce: true, { try p.apply(to: &$0) }) != nil
+        let p = proposal, before = app.family?.waitingNames ?? 0, kept = p.canKeep
+        guard app.edit(announce: true, { try p.apply(to: &$0) }) != nil else { return false }
+        // what waits is said together with what was added: «أُضيف اسمان · 3 أسماء تنتظر جوابك»
+        if let n = app.family?.waitingNames, n > before { app.say([kept ? nil : app.notice?.text, T.pendingNames(n, app.language)].compactMap { $0 }.joined(separator: " · "), undo: true) }
+        return true
     }
     /// Gives the answers to a new reading of the text. The names are numbered line by line, so an answer counts only where the same question about the same names comes up again;
     /// `grown`: the text only became longer, so that the numbers of the earlier names are still right. How a line is to be read comes first, it brings up the other questions.

@@ -63,6 +63,8 @@ final class Saver: @unchecked Sendable {
     var alert: Alert?
     /// What was typed on the first page before it was left: nobody types his family's name twice.
     @ObservationIgnored var begun: (title: String, founder: String, late: Bool, script: Script?) = ("", "", true, nil)
+    /// A list that was pasted and not added yet. Somebody who goes back to look at the tree finds it again.
+    @ObservationIgnored var pasted: (family: UUID, father: Person.ID?, text: String)?
     /// Letters of the app, larger than the phone asks for. Kept on the phone.
     private(set) var letters: LetterSize
     /// The import that is being answered; it lives here because its questions open the page "Search".

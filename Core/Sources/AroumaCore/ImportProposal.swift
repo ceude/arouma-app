@@ -310,6 +310,9 @@ public struct ImportProposal: Sendable {
     /// New person (entry id) directly above the old oldest ancestor.
     private(set) var rootLinks: [Int: Person.ID] = [:]
 
+    /// Nothing can be placed yet, but names were read: the list can be kept as it is and answered later.
+    public var canKeep: Bool { if case .entries = source { return false }; return !canApply && !waiting.isEmpty }
+
     // MARK: finding the places
     private mutating func solve() {
         var fathers: [Int: Int] = [:], oldest: Int?
@@ -339,4 +342,8 @@ public struct ImportProposal: Sendable {
 extension Family {
     /// A free id for a new person, taken through the editor so that the counter is kept.
     func nextFreeID(_ e: inout FamilyEditor) -> Person.ID { var id = 0; e.with { id = $0.newID() }; return id }
+}
+extension Family {
+    /// People who came out of a list and are not in the tree yet, because a question about them is open; their fathers are counted when they are missing too.
+    public var waitingNames: Int { pending.filter { $0.person == nil }.count }
 }
