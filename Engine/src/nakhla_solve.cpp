@@ -234,7 +234,8 @@ static void anneal(Packer& K, NpRandom& r, long moves, double T0, double T1, con
 
 /// One complete search with its own random numbers: some starts, a long cooling run, smaller lettering until everybody hangs, then larger step by step as long as that works.
 static void search(Plan& P, uint64_t seed, double sc, double effort, const std::function<void(double)>& tell, Report& rep) {
-    NpRandom r(seed); P.size(sc); const double n = std::max(9000., (12000 + 200. * P.total) * .30) * effort, all = n * 2.6; double done = 0;
+    NpRandom r(seed); P.size(sc); const double n = std::max(9000., (12000 + 200. * P.total) * .30) * effort * clip(1 - .015 * (double(P.stems.size()) - 26), .8, 1) * clip(1.15 - P.total / 450., .62, 1),      // a step costs more in a large family
+         all = n * 2.6; double done = 0;
     auto run = [&](Packer& K, double share, double T0, double T1) { double a = done, m = n * share; done += m; anneal(K, r, long(m), T0, T1, [&, a, m](double u) { tell(std::min(.98, (a + m * u) / all)); }); };
     std::vector<Stem> bs; std::vector<Hub> bh; Vec a0[3]; double bc = 1e300; auto anchor = [&](Packer& K) { K.TH0 = a0[0]; K.D0 = a0[1]; K.RM0 = a0[2]; };
     for (int k = 0; k < 3; k++) { place_first(P, r); if (!k) for (auto& s : P.stems) a0[0].push_back(s.th), a0[1].push_back(s.D), a0[2].push_back(s.rm); Packer K(P); anchor(K); K.start_over(); run(K, .12, 100, 2); rep.moves += K.rep.moves; if (K.total < bc) bc = K.total, bs = P.stems, bh = P.hubs; }

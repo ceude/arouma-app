@@ -153,6 +153,9 @@ struct Painting {
     }
 };
 
+/// Counts up when plates, leaflets or the order of fronds change their size or meaning: a placement kept by an earlier version is then made anew.
+constexpr int PLAN = 2;
+
 class Palm : public Artwork {
 public:
     Palm(Family&& f, const Wishes& w) : F(std::move(f)), W(w) { P.build(F, W.latin()); }
@@ -160,10 +163,10 @@ public:
     json layout_json() const override {
         if (!placed) throw std::runtime_error("the family has not been placed yet"); json S = json::array(), H = json::array(); auto r = [](double v) { return std::round(v * 1e6) / 1e6; };
         for (auto& h : P.hubs) H.push_back({r(h.m), r(h.rad)}); for (auto& s : P.stems) { json I = json::array(); for (auto& t : s.items) I.push_back({t.p->id, r(t.s), t.sd, r(t.dl), r(t.th)}); S.push_back({{"head", s.head ? s.head->id : -1}, {"th", r(s.th)}, {"bend", r(s.D)}, {"plate", r(s.rm)}, {"items", I}}); }
-        return {{"art", "nakhla"}, {"people", F.size()}, {"scale", r(P.SC)}, {"hubs", H}, {"stems", S}};
+        return {{"art", "nakhla"}, {"plan", PLAN}, {"people", F.size()}, {"scale", r(P.SC)}, {"hubs", H}, {"stems", S}};
     }
     void load_layout(const json& j) override {
-        const char* no = "layout belongs to another family"; if (j.value("art", "") != "nakhla") throw std::runtime_error("layout belongs to another artwork"); Plan q; q.build(F, W.latin()); auto& S = j.at("stems"); auto& H = j.at("hubs"); if (j.at("people").get<size_t>() != F.size() || S.size() != q.stems.size() || H.size() != q.hubs.size()) throw std::runtime_error(no); q.size(j.at("scale").get<double>());
+        const char* no = "layout belongs to another family"; if (j.value("art", "") != "nakhla") throw std::runtime_error("layout belongs to another artwork"); if (j.value("plan", 1) != PLAN) throw std::runtime_error("layout belongs to an earlier way of placing"); Plan q; q.build(F, W.latin()); auto& S = j.at("stems"); auto& H = j.at("hubs"); if (j.at("people").get<size_t>() != F.size() || S.size() != q.stems.size() || H.size() != q.hubs.size()) throw std::runtime_error(no); q.size(j.at("scale").get<double>());
         for (size_t i = 0; i < H.size(); i++) { q.hubs[i].m = H[i][0].get<double>(); q.hubs[i].rad = H[i][1].get<double>(); }
         for (size_t i = 0; i < S.size(); i++) { auto& s = q.stems[i]; auto& a = S[i]; auto& I = a.at("items"); if (a.at("head").get<int>() != (s.head ? s.head->id : -1) || I.size() != s.items.size()) throw std::runtime_error(no); s.th = a.at("th").get<double>(); s.D = a.at("bend").get<double>(); s.rm = clip(a.at("plate").get<double>(), 0, (M - 2) * DS); for (size_t k = 0; k < I.size(); k++) { auto& t = s.items[k]; if (I[k][0].get<int>() != t.p->id) throw std::runtime_error(no); t.s = I[k][1].get<double>(); t.sd = I[k][2].get<int>(); t.dl = I[k][3].get<double>(); t.th = I[k][4].get<double>(); } }
         q.curves(); std::lock_guard<std::mutex> g(mx); P = std::move(q); ready();

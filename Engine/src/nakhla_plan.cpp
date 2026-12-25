@@ -34,12 +34,12 @@ Path lettering(const std::string& name, const std::string& note, const std::stri
 }
 // Leaflet sized to its name: every stroke and dot stays 1.15 mm inside the edge. A long name gets a longer leaflet first, then a slightly wider one, and only then smaller letters.
 Fit fit_leaf(const Path& words, bool la, bool tall) {
-    const double EM = 8.2, mg = 1.15; Pts P1 = skyline(control_points(words)); double x0 = 1e9, x1 = -1e9; for (auto p : P1) x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
+    const double EM = 8.2, mg = 1.15; Pts P1 = skyline(control_points(words)); double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (auto p : P1) x0 = std::min(x0, p.x), x1 = std::max(x1, p.x), y0 = std::min(y0, p.y), y1 = std::max(y1, p.y); const double q = tall ? 2 : 1;      // two rows have many more shapes to try: coarser steps
     auto tryfit = [&](double emin, double lmax, double wmax, Fit& out) {
         double best = 1e300; bool found = false; const int n = 161; double rr[n], r[n];
-        for (double em : arange(EM, emin - .01, -.1)) {
+        for (double em : arange(EM, emin - .01, -.1 * q)) {
             double w = (x1 - x0) * em;
-            for (double W : arange(11.2, wmax + .01, .2)) for (double L : arange(std::max({32.5, w + 2 * mg + 3, tall ? 2.6 * W : 0.}), lmax + .01, .75)) {
+            for (double W : arange(11.2, wmax + .01, .2 * q)) if ((y1 - y0) * em + 2 * mg <= W) for (double L : arange(std::max({32.5, w + 2 * mg + 3, tall ? 2.6 * W : 0.}), lmax + .01, .75 * q)) {
                 double c = L * W + (EM - em) * 190 + (W - 11.2) * 34 + std::max(0., L - 44) * 9; if (found && c >= best) continue;
                 double st = L / (n - 1); for (int i = 0; i < n; i++) r[i] = interp(double(i) / (n - 1), XS, RS) * W / 2;
                 for (int i = 0; i < n; i++) { double sl = i == 0 ? (r[1] - r[0]) / st : i == n - 1 ? (r[n - 1] - r[n - 2]) / st : (r[i + 1] - r[i - 1]) / (2 * st); rr[i] = std::max(0., r[i] - mg * std::sqrt(1 + sl * sl)); }
@@ -89,7 +89,7 @@ void Plan::build(const Family& f, bool la) {
     double sc = 1; int level = G > 7 ? 1 : 0;
     for (int round = 0; round < 7; round++) {
         hubs.clear(); stems.clear(); const double most = level > 2 ? 230 : 175;
-        auto leaf = [&](Person* p) { return leaf_at(p, sc); }; auto leaves = [&](Stem& s, Person* p) { for (auto* k : p->kids) if (!framed(k)) s.items.push_back(leaf(k)); };
+        auto leaf = [&](Person* p) { return leaf_at(p, std::ceil(sc * 6) / 6); }; auto leaves = [&](Stem& s, Person* p) { for (auto* k : p->kids) if (!framed(k)) s.items.push_back(leaf(k)); };
         std::function<void(Person*, int, int, bool)> fan;
         /// One stem: brothers one behind the other, each followed by his leaflets. A man with framed children stands alone on his; their stems start at his plaque.
         auto stem = [&](const std::vector<Person*>& row, int hub, int son) {
