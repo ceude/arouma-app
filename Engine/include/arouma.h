@@ -26,10 +26,13 @@ char *ar_names_json(const ar_sheet *s);
 void ar_size(const ar_sheet *s, double *width_mm, double *height_mm);
 /* Paints any rectangle of the finished sheet (pixels at px_per_mm, origin top left) as RGBA, opaque. Any split into rectangles gives the same picture. */
 bool ar_render(ar_sheet *s, double px_per_mm, int x, int y, int w, int h, uint8_t *rgba, size_t stride, ar_progress cb, void *user);
+/* Lays a watermark over a rectangle painted by ar_render with the same numbers. size: of the letters in pixels; strength 0…1.
+   Pieces marked one by one fit together like the painting itself. */
+bool ar_mark(const ar_sheet *s, double px_per_mm, int x, int y, int w, int h, uint8_t *rgba, size_t stride, const char *text, double size, double strength);
 /* Print file: one page at true size plus bleed. Writes strip by strip, so memory stays small. */
 bool ar_write_pdf(ar_sheet *s, double px_per_mm, double bleed_mm, const char *path, const char *title, ar_progress cb, void *user);
-/* JPEG picture, longest side in pixels; text (may be NULL) is laid across it as a watermark. */
-bool ar_write_jpeg(ar_sheet *s, int longest_px, int quality, const char *watermark, const char *path, ar_progress cb, void *user);
+/* JPEG picture, longest side in pixels; text (may be NULL) is laid across it as a watermark, strength 0…1. */
+bool ar_write_jpeg(ar_sheet *s, int longest_px, int quality, const char *watermark, double strength, const char *path, ar_progress cb, void *user);
 void ar_free(char *text);
 const char *ar_version(void);
 #ifdef __cplusplus

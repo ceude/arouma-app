@@ -118,47 +118,48 @@ actor ArtStudio {
         } onCancel: { t.cancel() }
     }
 
-    // MARK: pictures
-    private func file(_ job: ArtJob, _ longest: Int, _ mark: String?) -> URL { cache.appendingPathComponent("\(job.key)-\(longest)\(mark == nil ? "" : "-m" + Key.of(mark!).prefix(6)).jpg") }
+    // MARK: pictures. Every one asks for its look, so that none can leave without the mark by an oversight.
+    private nonisolated func file(_ job: ArtJob, _ longest: Int, _ look: Look) -> URL { cache.appendingPathComponent("\(job.key)-\(longest)\(look.tag).jpg") }
     /// A picture that was made before, without waiting.
-    nonisolated func known(_ job: ArtJob, longest: Int, watermark: String? = nil) -> URL? {
-        let u = cache.appendingPathComponent("\(job.key)-\(longest)\(watermark == nil ? "" : "-m" + Key.of(watermark!).prefix(6)).jpg")
+    nonisolated func known(_ job: ArtJob, longest: Int, look: Look) -> URL? {
+        let u = file(job, longest, look)
         return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
     /// The whole sheet as a picture file.
-    func picture(_ job: ArtJob, longest: Int, watermark: String? = nil, lane: Lane = .front, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
-        let u = file(job, longest, watermark)
+    func picture(_ job: ArtJob, longest: Int, look: Look, lane: Lane = .front, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        let u = file(job, longest, look)
         if FileManager.default.fileExists(atPath: u.path) { try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path); return u }
         let s = try await sheet(job, lane: lane) { f in progress?(f * 0.8) }
-        try await work(lane, { f in progress?(0.8 + f * 0.2) }) { t in try s.writeJPEG(longest: longest, quality: 88, watermark: watermark, to: u, ticket: t) }
+        try await work(lane, { f in progress?(0.8 + f * 0.2) }) { t in try s.writeJPEG(longest: longest, quality: 88, look: look, to: u, ticket: t) }
         tidy()
         return u
     }
     /// A rectangle of the sheet given in millimetres.
-    func region(_ job: ArtJob, x: Double, y: Double, width: Double, height: Double, scale: Double, lane: Lane = .front) async throws -> Raster {
+    func region(_ job: ArtJob, x: Double, y: Double, width: Double, height: Double, scale: Double, look: Look, lane: Lane = .front) async throws -> Raster {
+        let scale = look.fine(scale, side: max(width, height))
         let s = try await sheet(job, lane: lane)
-        return try await work(lane, nil) { t in try s.render(scale: scale, x: Int((x * scale).rounded()), y: Int((y * scale).rounded()), width: max(1, Int((width * scale).rounded())), height: max(1, Int((height * scale).rounded())), ticket: t) }
+        return try await work(lane, nil) { t in try s.render(scale: scale, x: Int((x * scale).rounded()), y: Int((y * scale).rounded()), width: max(1, Int((width * scale).rounded())), height: max(1, Int((height * scale).rounded())), look: look, ticket: t) }
     }
-    func tile(_ job: ArtJob, _ tile: Tile) async throws -> Raster {
+    func tile(_ job: ArtJob, _ tile: Tile, look: Look) async throws -> Raster {
         let s = try await sheet(job)
-        return try await work(.front, nil) { t in try s.render(scale: tile.scale, x: tile.x * Tile.side, y: tile.y * Tile.side, width: Tile.side, height: Tile.side, ticket: t) }
+        return try await work(.front, nil) { t in try s.render(scale: tile.scale, x: tile.x * Tile.side, y: tile.y * Tile.side, width: Tile.side, height: Tile.side, look: look, ticket: t) }
     }
     /// The whole sheet at `width` pixels, in memory.
-    func whole(_ job: ArtJob, width: Int, lane: Lane = .front, progress: (@Sendable (Double) -> Void)? = nil) async throws -> Raster {
+    func whole(_ job: ArtJob, width: Int, look: Look, lane: Lane = .front, progress: (@Sendable (Double) -> Void)? = nil) async throws -> Raster {
         let s = try await sheet(job, lane: lane) { f in progress?(f * 0.8) }
-        return try await work(lane, { f in progress?(0.8 + f * 0.2) }) { t in let k = Double(width) / s.width; return try s.render(scale: k, x: 0, y: 0, width: width, height: Int((s.height * k).rounded()), ticket: t) }
+        return try await work(lane, { f in progress?(0.8 + f * 0.2) }) { t in let k = Double(width) / s.width; return try s.render(scale: k, x: 0, y: 0, width: width, height: Int((s.height * k).rounded()), look: look, ticket: t) }
     }
 
-    // MARK: files to keep
+    // MARK: files to keep. Only `FilesModel.make` calls these, and only for an artwork that was bought.
     func writeJPEG(_ job: ArtJob, longest: Int, to u: URL, progress: (@Sendable (Double) -> Void)?) async throws {
         let s = try await sheet(job) { f in progress?(f * 0.5) }
-        try await work(.front, { f in progress?(0.5 + f * 0.5) }) { t in try s.writeJPEG(longest: longest, quality: 90, watermark: nil, to: u, ticket: t) }
+        try await work(.front, { f in progress?(0.5 + f * 0.5) }) { t in try s.writeJPEG(longest: longest, quality: 90, look: .clean, to: u, ticket: t) }
     }
     /// The artwork as background of a phone.
     func writeWallpaper(_ job: ArtJob, screen: (width: Int, height: Int), to u: URL, progress: (@Sendable (Double) -> Void)?) async throws {
         let s = try await sheet(job) { f in progress?(f * 0.5) }
         let p = Wallpaper.place(screen: screen.width, screen.height, art: s.width, s.height)
-        let art = try await whole(job, width: p.width) { f in progress?(0.5 + f * 0.4) }
+        let art = try await whole(job, width: p.width, look: .clean) { f in progress?(0.5 + f * 0.4) }
         try await work(.front, nil) { _ in try Wallpaper.compose(screen: screen.width, screen.height, art: art).writeJPEG(quality: 0.92, to: u) }
         progress?(1)
     }

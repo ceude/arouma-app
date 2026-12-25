@@ -8,18 +8,18 @@
       "internalID": "2BA3350A",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة المذهّبة",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
-          "displayName": "Tezhipli tablosu",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
+          "displayName": "Tezhipli tablo",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Illuminated",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Illuminated artwork",
           "locale": "en_US"
         }
       ],
@@ -33,18 +33,18 @@
       "internalID": "38051271",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة باب نجد",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
           "displayName": "Necid Kapısı tablosu",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Najd Gate",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Najd Gate artwork",
           "locale": "en_US"
         }
       ],
@@ -58,18 +58,18 @@
       "internalID": "B063BF0D",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة السدو",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
           "displayName": "Sadu tablosu",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Sadu",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Sadu artwork",
           "locale": "en_US"
         }
       ],
@@ -83,18 +83,18 @@
       "internalID": "23121422",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة الزمرّد",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
           "displayName": "Zümrüt tablosu",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Emerald",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Emerald artwork",
           "locale": "en_US"
         }
       ],
@@ -108,18 +108,18 @@
       "internalID": "886C421A",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة الشمسة",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
           "displayName": "Şemse tablosu",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Shamsa",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Shamsa artwork",
           "locale": "en_US"
         }
       ],
@@ -133,18 +133,18 @@
       "internalID": "AD48236A",
       "localizations": [
         {
-          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "description": "ملف رقمي للطباعة، مهما كثرت الأسماء.",
           "displayName": "لوحة الباسقة",
           "locale": "ar"
         },
         {
-          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "description": "Baskı için dijital dosya, isim sınırı yok.",
           "displayName": "Hurma tablosu",
           "locale": "tr"
         },
         {
-          "description": "Print file. One payment, any number of names.",
-          "displayName": "Palm",
+          "description": "A digital print file, any number of names.",
+          "displayName": "Palm artwork",
           "locale": "en_US"
         }
       ],
@@ -158,17 +158,17 @@
       "internalID": "A181A603",
       "localizations": [
         {
-          "description": "كل اللوحات باسم عائلتك، دفعة واحدة.",
+          "description": "الملفات الرقمية للوحات الست، باسم عائلتك.",
           "displayName": "اللوحات الست كلها",
           "locale": "ar"
         },
         {
-          "description": "Bütün tablolar ailenizin adıyla, tek ödeme.",
+          "description": "Altı tablonun dijital baskı dosyaları.",
           "displayName": "Altı tablonun hepsi",
           "locale": "tr"
         },
         {
-          "description": "Every artwork with your family’s name, one payment.",
+          "description": "The digital print files of all six artworks.",
           "displayName": "All six artworks",
           "locale": "en_US"
         }

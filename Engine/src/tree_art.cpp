@@ -15,10 +15,10 @@ struct TreeArt final : Artwork {
         plate = layl ? V2{350, 728} : najd ? V2{350, 760} : mural ? V2{525, 583} : V2{350, 756}; plate_h = najd ? 20 : mural ? 22.5 : 20.5; double base = najd ? 64 : mural ? 62 : 54, tw = founder_line().second; plate_w = std::max(base, tw / 2 + (najd ? 26 : 15));   // a long name gets a wider plate
     }
     // ---- interface
-    void solve(const Progress& p) override { t = place_tree(f, s, F, w.seed, p); placed = true; std::lock_guard<std::mutex> g(mx); scene.reset(); }
+    void solve(const Progress& p) override { t = place_tree(f, s, F, w.seed, p); placed = true; more_boughs(); std::lock_guard<std::mutex> g(mx); scene.reset(); }
     nlohmann::json layout_json() const override { if (!placed) throw std::runtime_error("the family has not been placed yet"); auto j = t.to_json(f); j["art"] = s.art; return j; }
-    void load_layout(const nlohmann::json& j) override { if (j.contains("art") && j["art"] != s.art) throw std::runtime_error("layout belongs to another artwork"); t = TreePlan::from_json(f, j, s); placed = true; std::lock_guard<std::mutex> g(mx); scene.reset(); }
-    std::map<std::string, int> faults() const override { return tree_faults(const_cast<Family&>(f), t, F); }
+    void load_layout(const nlohmann::json& j) override { if (j.contains("art") && j["art"] != s.art) throw std::runtime_error("layout belongs to another artwork"); t = TreePlan::from_json(f, j, s); placed = true; more_boughs(); std::lock_guard<std::mutex> g(mx); scene.reset(); }
+    std::map<std::string, int> faults() const override { if (f.size() == 1) return {{"misread", 0}, {"cross", 0}, {"under", 0}, {"overlap", 0}, {"touched", 0}}; return tree_faults(const_cast<Family&>(f), t, F); }
     std::vector<NameBox> names() const override {
         std::vector<NameBox> o; for (auto* p : A) if (p == f.root()) o.push_back({p->id, plate.x, plate.y + up, 2 * plate_w, 2 * plate_h, 0}); else if (p->leaf()) o.push_back({p->id, p->x, p->y + up, p->L, p->W, p->ang}); else o.push_back({p->id, p->x, p->y + up, 2 * p->w, 2 * p->r, 0}); return o;
     }
@@ -26,6 +26,15 @@ struct TreeArt final : Artwork {
         std::shared_ptr<const Scene> S; { std::lock_guard<std::mutex> g(mx); if (!scene) { if (!placed) throw std::runtime_error("the family has not been placed yet"); auto n = std::make_shared<Scene>(); Rec c(*n); draw(c); scene = n; } S = scene; }
         Sheet q; q.W = W; q.H = H; auto P = [&](Pass p) { return [S, p](Canvas& c) { S->play(c, p); }; }; q.color = P(Pass::Color); q.foil = P(Pass::Foil); q.flow = P(Pass::Flow); q.text = P(Pass::Text); if (najd) { q.relief = P(Pass::Relief); q.wob = .8; }
         q.paper = layl ? Paper{"#1b4133", "#11312a", .055, .060, .20, .24} : najd ? Paper{"#c9a27a", "#a8794f", .05, .085, .12, .12} : mural ? Paper{"#efe9dd", "#d9cbb2", .026, .030, .040, .10} : Paper{"#f3e8d0", "#e3cfa6", .030, .030, .055, .16}; return q;
+    }
+    /// The founder stands alone: his tree still has a crown, on boughs that carry no names yet.
+    std::vector<std::unique_ptr<Person>> air; std::vector<Limb> spare;
+    void more_boughs() { air.clear(); spare.clear(); if (f.size() == 1) bare_boughs(); else if (f.size() <= 60) spare = spare_boughs(A, t.br, t.can, air); }
+    void bare_boughs() {
+        Person* R = f.root(); R->x = s.hub.x; R->y = s.hub.y; const Canopy& c = t.can; PyRandom r(int64_t(11));
+        auto add = [&](Person* up, double a, double q, int gen) { auto u = std::make_unique<Person>(); Person* p = u.get(); p->id = 1000 + int(air.size()); p->gen = gen; p->parent = up; p->kind = Person::Med; p->x = c.cx + c.rx * q * std::sin(rad(a)); p->y = c.cy + c.ry * (.22 - q * 1.1 * std::cos(rad(a))); up->kids.push_back(p); air.push_back(std::move(u)); return p; };
+        for (double a : {-78, -40, -3, 38, 76}) { Person* p = add(R, a + r.uniform(-4, 4), .40 + r.uniform(-.03, .05), 2); for (double b : {-17, 15}) add(p, a + b + r.uniform(-4, 4), .74 + r.uniform(-.06, .06), 3); }
+        t.br = limbs(R, s.base, s.trunk); R->kids.clear(); for (auto& b : t.br) if (b.p->gen == 3) for (size_t i = 0, n = b.r.size(); i < n; i++) b.r[i] *= 1 - .85 * std::pow(double(i) / double(n - 1), 1.3);
     }
     void draw(Rec& c) { for (auto* p : A) if (p != f.root() && !p->leaf() && !p->med()) throw std::runtime_error("no place for " + p->name + " in this layout"); if (mahtut) draw_mahtut(c); else if (layl) draw_layl(c); else if (najd) draw_najd(c); else draw_mural(c); }
     // ---- texts
@@ -46,7 +55,7 @@ struct TreeArt final : Artwork {
     }
     /// The prayer: one line while the letters stay large, else two; returns its width. lift: how far two lines may reach up; extra: what they take below.
     double dua(Rec& c, double x, double y, double em, double mw, const Str& col, double& extra, double lift = 5) const {
-        if (w.dua.empty()) return 0; Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * 1.5; if (L.size() > 1) { extra += add - lift; y += add / 2 - lift; } return lines(c, L, fn, x, y, col, 1.5);
+        if (w.dua.empty()) return 0; const bool q = is_verse(w.dua); const double st = q ? 1.95 : 1.5; if (q) mw = 510, lift += 5; Str fn = face(w.dua, q ? "AmiriQuran-Regular.ttf" : "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * st; if (L.size() > 1) { extra += add - lift; y += add / 2 - lift; } else if (q) extra += 3; return lines(c, L, fn, x, y, col, st);
     }
     // ---- people
     void leaves(Rec& c, const LeafLook& late_look, const Str& late_body, const LeafLook& look, const std::function<Str(int, PyRandom&)>& body, const std::function<void(LeafLook&, int)>& more = nullptr) const {
@@ -57,10 +66,10 @@ struct TreeArt final : Artwork {
         for (auto* p : A) { if (p == f.root() || !p->med()) continue; bool g2 = p->gen == 2; Str fn = face(p->name, F.name); if (p->late && w.on("late")) latecart(c, *p, fn, late_body, late_ink, g2 ? son : Str(), line); else hcart(c, *p, fn, g2 ? son : other, .15, ink, line); }
     }
     void twigs(Rec& c, const Str& a, const Str& b, const Str& stem, const std::function<Str(const Str&)>& line) const {
-        if (!w.on("twigs")) return; foliage(c, A, t.br, t.can.P, a, b, stem, [&](double x, double y, double g, double L, double Wd, const Str& col) { LeafLook k; k.strokes = false; k.veins = 0; k.seed = int64_t(x * 13 + y * 7); k.line = line(col); hleaf(c, x, y, g, L, Wd, col, k); });
+        if (!w.on("twigs")) return; std::vector<Limb> br = t.br; br.insert(br.end(), spare.begin(), spare.end()); foliage(c, A, br, t.can.P, a, b, stem, [&](double x, double y, double g, double L, double Wd, const Str& col) { LeafLook k; k.strokes = false; k.veins = 0; k.seed = int64_t(x * 13 + y * 7); k.line = line(col); hleaf(c, x, y, g, L, Wd, col, k); });
     }
     void wood(Rec& c, const std::vector<Wood>& rt, WoodLook k, double root_bright) const {
-        std::vector<Wood> b; for (auto& q : t.br) b.push_back(wood_of(q)); hwood(c, b, k); if (rt.empty()) return; k.seed = 5; k.bright = root_bright; k.gold.clear(); hwood(c, rt, k);
+        std::vector<Wood> b; if (w.on("twigs")) for (auto& q : spare) b.push_back(wood_of(q)); for (auto& q : t.br) b.push_back(wood_of(q)); hwood(c, b, k); if (rt.empty()) return; k.seed = 5; k.bright = root_bright; k.gold.clear(); hwood(c, rt, k);
     }
     static Path toranj_in(double x, double y, double W_, double H_, double d) { return scale_about(toranj(W_, H_), x, y, 1 - d / W_, 1 - d / H_); }
     // ---- المذهّبة: gilded manuscript
@@ -108,8 +117,8 @@ struct TreeArt final : Artwork {
     }
     double mural_texts(Rec& c, double rise) const {   // prayer, count and legend in the free corner at the left; returns how much lower than the sample the block ends
         double e = -30 - rise; if (w.on("dua") && !w.dua.empty()) {
-            Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) L = fit_lines(w.dua, fn, 11.5, 150, 3, .97);
-            const bool three = L.size() == 3; const double wide = three ? 150 : 136, step = three ? 15 : 18; double y = 62 - rise; for (auto& l : L) { TextOpt o; o.size = std::min(L.size() == 2 ? 13.658 : l.em, em_for_width(l.text, fn, wide)); o.cx = 140; o.cy = y; c.letter(text_path(l.text, fn, o), LINE); y += step; } e = L.size() == 1 ? -14 - rise : y - step - 80;
+            const bool q = is_verse(w.dua); Str fn = face(w.dua, q ? "AmiriQuran-Regular.ttf" : "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) L = fit_lines(w.dua, fn, 11.5, q ? 190 : 150, 3, .97);
+            const bool three = L.size() == 3; const double wide = three ? q ? 190 : 150 : 136, step = three ? q ? 17 : 15 : 18; double y = 62 - rise; for (auto& l : L) { TextOpt o; o.size = std::min(L.size() == 2 ? 13.658 : l.em, em_for_width(l.text, fn, wide)); o.cx = 140; o.cy = y; c.letter(text_path(l.text, fn, o), LINE); y += step; } e = L.size() == 1 ? -14 - rise : y - step - 80;
         }
         if (w.on("count")) small(c, w.count, 140, 97 + e, 3.0, "#5c3d20", 170, &e); else e -= 13; if (w.on("late")) e += legend(c, 140, 110 + e, "#6b471a", 2.9, "#c99a45", gold_leaf(), 112); return e + rise;
     }

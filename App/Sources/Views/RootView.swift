@@ -15,18 +15,18 @@ struct RootView: View {
         .overlay(alignment: .bottom) { NoticeBar() }
         .modifier(Questions())
         .environment(app).environment(\.layoutDirection, app.language == .ar ? .rightToLeft : .leftToRight).environment(\.locale, Locale(identifier: app.language == .ar ? "ar@numbers=latn" : app.language.rawValue))
-        .tint(Color.forest).preferredColorScheme(.light)
+        .tint(Color.forest).preferredColorScheme(app.isOnDark ? .dark : .light)        // the colours are the same, only the clock at the top turns white
         .onOpenURL { open($0) }
-        .onChange(of: phase) { _, p in if p != .active { app.flush() } }
+        .onChange(of: phase) { _, _ in app.flush() }                       // on the way back too: what a full phone refused is tried again
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in Task { await app.studio.forget() } }
         .task { app.shop.start() }
     }
     private func open(_ u: URL) {
-        let guarded = u.startAccessingSecurityScopedResource(); defer { if guarded { u.stopAccessingSecurityScopedResource() } }
-        guard let d = try? Data(contentsOf: u) else { app.alert = .message(FileProblem.damaged.text(app.language)); return }
-        app.receive(d, name: u.lastPathComponent)
-        // a copy that the phone laid into the app's own inbox is not needed any more
-        if u.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: u) }
+        FileKinds.read(.success(u), in: app) { d, name in
+            app.receive(d, name: name)
+            // a copy that the phone laid into the app's own inbox is not needed any more
+            if u.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: u) }
+        }
     }
 }
 
@@ -105,7 +105,7 @@ struct NoticeBar: View {
                 }
                 .padding(.horizontal, 20).frame(minHeight: 58).background(Color.forest, in: RoundedRectangle(cornerRadius: 16)).lifted().padding(.horizontal, 22).padding(.bottom, app.path.isEmpty ? 74 : 20)
                 .transition(.move(edge: .bottom).combined(with: .opacity)).accessibilityElement(children: .contain)
-                .task(id: n.id) { UIAccessibility.post(notification: .announcement, argument: n.text); try? await Task.sleep(nanoseconds: 7_000_000_000); if !Task.isCancelled { app.dismissNotice(n.id) } }
+                .task(id: n.id) { UIAccessibility.post(notification: .announcement, argument: n.text); try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 30_000_000_000 : 7_000_000_000); if !Task.isCancelled { app.dismissNotice(n.id) } }
             }
         }
         .animation(.easeOut(duration: 0.25), value: app.notice)
@@ -114,11 +114,19 @@ struct NoticeBar: View {
 /// Everything that must be read or decided before going on.
 private struct Questions: ViewModifier {
     @Environment(AppModel.self) private var app
+    @State private var asked: Alert?
+    @State private var shown = false
+    private struct Turn: Equatable { let next: Alert?, shown: Bool }
     func body(content: Content) -> some View {
-        let l = app.language, shown = Binding(get: { app.alert != nil }, set: { if !$0 { app.alert = nil } })
-        content.alert(Text(""), isPresented: shown, presenting: app.alert) { a in
+        let l = app.language
+        content.task(id: Turn(next: app.alert, shown: shown)) {
+            // below an open or closing sheet a question would never appear; it waits for its turn
+            guard !shown, app.alert != nil, await Share.nothingAbove(within: 86_400), let a = app.alert else { return }
+            asked = a; shown = true; app.alert = nil
+        }
+        .alert(Text(""), isPresented: $shown, presenting: asked) { a in
             switch a {
-            case .message: Button(T.ok[l]) { app.alert = nil }
+            case .message: Button(T.ok[l]) {}
             case .replace(let f): Button(T.replaceYes[l], role: .destructive) { app.restore(f, replacing: true) }; Button(T.replaceBoth[l]) { app.restoreBeside(f) }; Button(T.cancel[l], role: .cancel) {}
             }
         } message: { a in switch a { case .message(let t): Text(t); case .replace: Text(T.replaceAsk[l]) } }
@@ -127,14 +135,24 @@ private struct Questions: ViewModifier {
 
 /// Kinds of files the app can read.
 enum FileKinds {
-    static let backup = UTType(importedAs: "com.arouma.family")
+    static let backup = UTType(exportedAs: "com.arouma.family")
     static let lists: [UTType] = [UTType(filenameExtension: "xlsx") ?? .data, .commaSeparatedText, .tabSeparatedText, .plainText]
-    /// Reads a chosen file, also when it lies in iCloud or in another app.
-    static func read(_ r: Result<URL, Error>, _ use: (Data, String) -> Void) {
+    /// Reads a chosen file, also when it lies in iCloud (which may take a while) or in another app.
+    @MainActor static func read(_ r: Result<URL, Error>, in app: AppModel, _ use: @escaping @MainActor (Data, String) -> Void) {
         guard case .success(let u) = r else { return }
-        let guarded = u.startAccessingSecurityScopedResource(); defer { if guarded { u.stopAccessingSecurityScopedResource() } }
-        var failed: NSError?, data: Data?
-        NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &failed) { data = try? Data(contentsOf: $0) }
-        use(data ?? Data(), u.lastPathComponent)
+        let guarded = u.startAccessingSecurityScopedResource()
+        Task { @MainActor in
+            let d = await Task.detached(priority: .userInitiated) { load(u) }.value
+            if guarded { u.stopAccessingSecurityScopedResource() }
+            switch d { case .success(let d): use(d, u.lastPathComponent); case .failure(let p): app.alert = .message(p.text(app.language)) }
+        }
+    }
+    private nonisolated static func load(_ u: URL) -> Result<Data, FileProblem> {
+        var failed: NSError?, data: Result<Data, FileProblem> = .failure(.damaged)
+        NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &failed) { v in
+            // a film chosen by mistake must not fill the memory
+            if let n = (try? v.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, n > FamilyFile.maxBytes { data = .failure(.tooBig) } else if let d = try? Data(contentsOf: v) { data = .success(d) }
+        }
+        return data
     }
 }

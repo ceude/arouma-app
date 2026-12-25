@@ -108,8 +108,8 @@ public struct DuplicatePair: Identifiable, Hashable, Sendable {
     public func text(in f: Family, _ l: Language) -> String {
         let a = Lineage.text(first, in: f, l, names: 3)
         switch reason {
-        case .sameFather: return Text3(ar: "«\(a)» مكتوب مرتين عند الأب نفسه", tr: "“\(a)” aynı babanın altında iki kez yazılı", en: "“\(a)” is written twice below the same father")[l]
-        case .similarName: return Text3(ar: "«\(f[first]?.name ?? "")» و«\(f[second]?.name ?? "")» أخوان باسمين متقاربين", tr: "“\(f[first]?.name ?? "")” ve “\(f[second]?.name ?? "")”: kardeş, isimleri çok benziyor", en: "“\(f[first]?.name ?? "")” and “\(f[second]?.name ?? "")” are siblings with almost the same name")[l]
+        case .sameFather: return Text3(ar: "«\(a)» مكتوب مرتين تحت الأب نفسه", tr: "“\(a)” aynı babanın altında iki kez yazılı", en: "“\(a)” is written twice below the same father")[l]
+        case .similarName: return Text3(ar: "«\(f[first]?.name ?? "")» و«\(f[second]?.name ?? "")» \(f[first]?.sex == .female ? "أختان باسمين متقاربين" : "أخوان باسمين متقاربين")", tr: "“\(f[first]?.name ?? "")” ve “\(f[second]?.name ?? "")” kardeş, isimleri de çok benziyor", en: "“\(f[first]?.name ?? "")” and “\(f[second]?.name ?? "")” are siblings with almost the same name")[l]
         case .sameLineage: return Text3(ar: "«\(a)» مكتوب في فرعين", tr: "“\(a)” iki ayrı dalda yazılı", en: "“\(a)” is written in two branches")[l]
         }
     }

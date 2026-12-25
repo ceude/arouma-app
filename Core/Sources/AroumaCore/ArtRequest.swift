@@ -106,10 +106,12 @@ public struct ArtRequest: Sendable {
         case .dua: dua = f.phrase.text?.arabic ?? ""
         case .hadith: dua = f.phrase.text.map { "\($0.arabic) (\($0.source))" } ?? ""                    // a hadith never stands without its source
         case .poem: dua = Phrase.poemLine(f.phrase.first, f.phrase.second); let p = Letters.clean(f.phrase.poet); if !dua.isEmpty, !p.isEmpty { dua += " (\(p))" }
-        case .verse: verse = f.phrase.text?.arabic ?? ""; source = f.phrase.text?.source ?? ""            // has a place of its own at the top
+        case .verse: verse = f.phrase.text?.arabic ?? ""; source = f.phrase.text?.source ?? ""            // on the palm at the top, on the others where the prayer would stand
         case .none: break
         }
-        if off.contains("dua") { dua = "" }
+        if off.contains("dua") { dua = ""; if art != .nakhla { verse = ""; source = "" } }
+        // the lines on the sheet are Arabic, so are the numbers in their sources
+        if [.hadith, .verse].contains(f.phrase.kind) { dua = ArtRequest.easternDigits(dua); source = ArtRequest.easternDigits(source) }
         if art == .nakhla {
             if !verse.isEmpty { offWords.remove("verse") }        // the Quran verse takes the place of the poem of the palm
             else if !off.contains("bayt") { verse = PhraseTexts.palm.first + "\n" + PhraseTexts.palm.second; source = PhraseTexts.palm.poet }
@@ -129,6 +131,8 @@ public struct ArtRequest: Sendable {
         people = order.map(\.id); notShown = gone; unconfirmed = unspelled
         placementKey = JSONText.hash("\(name)|\(f.script.rawValue)|\(seed)|\(title)|\(founder)|" + offWords.sorted().joined(separator: ",") + "|" + body)
     }
+
+    private static func easternDigits(_ s: String) -> String { String(s.map { c in c.isASCII ? c.wholeNumberValue.map { Character(UnicodeScalar(0x660 + UInt32($0))!) } ?? c : c }) }
 
     /// «شجرة حمد بن راشد وذريته، فيها ٣٠٠ اسم، حُرِّرت في رجب ١٤٤٨هـ», "Hamdi Çınar ve soyu, 300 isim. Recep 1448, Aralık 2026"
     public static func countLine(founder: String, sex: Sex = .male, names n: Int, date: Date, zone: TimeZone = .current, _ l: Language) -> String {

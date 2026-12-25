@@ -72,6 +72,8 @@ struct FilesPage: View {
         }
     }
     private func send(_ k: FilesModel.Kind, message: Bool = false) {
+        // daughters were added after the purchase, or the app speaks Arabic since: first their question, then the file
+        if let a = app.files.shownArt, let f = app.family, DaughterRule.mustAsk(f, app: app.language) { app.order.choose(a); app.go(.daughters); return }
         Task { @MainActor in
             UIApplication.shared.isIdleTimerDisabled = true; defer { UIApplication.shared.isIdleTimerDisabled = false }
             guard let u = await app.files.make(k) else { return }
@@ -83,6 +85,7 @@ struct FilesPage: View {
 // MARK: 19 settings
 struct SettingsPage: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.locale) private var locale
     @State private var opening = false
     @State private var deleting = false
     @State private var history: [Family] = []
@@ -112,18 +115,19 @@ struct SettingsPage: View {
             if !app.others.isEmpty || app.family != nil {
                 Card {
                     ForEach(app.others) { o in RowButton(o.title.isEmpty ? o.founder : o.title, Grammar.count(o.count, .name, l), height: 54) { app.flush(); app.open(o.id); app.home() } }
-                    RowButton(T.newTree[l], app.others.isEmpty ? nil : T.otherTrees[l], end: .plus, height: 54, last: true, tint: .forest) { app.closeFamily(); app.go(.start) }
+                    RowButton(T.newTree[l], app.others.isEmpty ? nil : T.otherTrees[l], end: .plus, height: 54, last: true, tint: .forest) { app.go(.start) }
                 }
             }
             Spacer(minLength: 4)
             if app.family != nil { LinkButton(T.deleteTree[l], height: 46, color: .danger) { deleting = true } }
         }
         .onAppear { if let id = app.family?.id { history = app.store.history(id) } }
-        .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
+        .onDisappear { app.shop.message = nil }
+        .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r, in: app) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
         .lowSheet($deleting) { Heading(T.deleteTree[l], 26); Para(T.deleteTreeAsk[l], 16, color: .ink); BigButton(T.delete[l], .outline, color: .danger) { deleting = false; app.deleteFamily() }; LinkButton(T.cancel[l]) { deleting = false } }
         .lowSheet($earlier) {
             Heading(T.earlier[l], 26)
-            ForEach(Array(history.prefix(20).enumerated()), id: \.offset) { _, f in RowButton(f.changed.formatted(date: .abbreviated, time: .shortened), Grammar.count(f.count, .name, l), height: 54) { earlier = false; app.restore(f, replacing: true) } }
+            ForEach(Array(history.prefix(20).enumerated()), id: \.offset) { _, f in RowButton(f.changed.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)), Grammar.count(f.count, .name, l), height: 54) { earlier = false; app.restore(f, replacing: true) } }
         }
     }
     private func bought(_ l: Language) -> String? { let a = app.shop.owned; return a.isEmpty ? nil : a.count == ArtID.allCases.count ? Shop.storeText(Shop.allProduct, l)?.name : Grammar.list(a.map { T.artworkLabel(Artwork.of($0).name, l) }, l) }

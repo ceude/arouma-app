@@ -12,6 +12,6 @@ import SwiftUI
         #if DEBUG
         if let a = TestStart.app(caches, fonts) { return a }
         #endif
-        return AppModel(folder: support, documents: documents, cache: caches, fonts: fonts, prefs: UserDefaults.standard, shop: Shopping(AppStoreShop()))
+        return AppModel(folder: support, documents: documents, cache: caches, fonts: fonts, prefs: UserDefaults.standard, shop: Shopping(AppStoreShop(), prefs: Keychain()))
     }
 }

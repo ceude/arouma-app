@@ -48,6 +48,7 @@ targets:
         NSMicrophoneUsageDescription: Say the names of your family and the app writes them down. Your voice stays on the phone.
         NSSpeechRecognitionUsageDescription: What you say is turned into names on the phone itself.
         NSCameraUsageDescription: Take a photo of your wall to see the artwork on it. The photo stays on the phone.
+        NSPhotoLibraryAddUsageDescription: The picture is saved to your photos only when you choose it. The app does not see your other photos.
         UIAppFonts:
           - fonts/Amiri-Regular.ttf
           - fonts/Amiri-Bold.ttf

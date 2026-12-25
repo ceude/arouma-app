@@ -3,22 +3,28 @@ import XCTest
 /// Walks through the app with a finger, once in Arabic and once in Turkish: from the first name to the finished file.
 final class WalkTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
+    /// What is on the screen at the end of a walk, kept beside the results.
+    override func tearDown() {
+        let d = URL(fileURLWithPath: "/tmp/arouma-walk"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let n = name.split(separator: " ").last.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "]")) } ?? "walk"
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: d.appendingPathComponent("walk-\(n).png"))
+        if testRun?.hasSucceeded == false { try? XCUIApplication().debugDescription.write(to: d.appendingPathComponent("walk-\(n).txt"), atomically: true, encoding: .utf8) }
+    }
 
     private func launch(_ language: String, _ more: [String] = []) -> XCUIApplication {
         let a = XCUIApplication(); a.launchArguments = ["-test-language", language] + more; a.launch(); return a
     }
-    private func at(_ a: XCUIApplication, _ id: String, _ wait: Double = 20, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let e = a.descendants(matching: .any).matching(identifier: id).firstMatch
+    private func at(_ a: XCUIApplication, _ id: String, _ kind: XCUIElement.ElementType = .any, _ wait: Double = 20, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let e = a.descendants(matching: kind).matching(identifier: id).firstMatch
         XCTAssertTrue(e.waitForExistence(timeout: wait), "\(id) is not on the page", file: file, line: line); return e
     }
+    private func write(_ a: XCUIApplication, _ id: String, _ t: String) { let f = at(a, id, .textField); f.tap(); f.typeText(t) }
     private func begin(_ l: String, _ family: String, _ founder: String, _ sons: [String]) {
         let a = launch(l)
         at(a, "start").tap()
-        let f = at(a, "family"); f.tap(); f.typeText(family)
-        let g = at(a, "founder"); g.tap(); g.typeText(founder)
-        if a.keyboards.count > 0 { a.swipeDown() }
+        write(a, "family", family); write(a, "founder", founder + "\n")      // the return key puts the keyboard away
         at(a, "begin").tap()
-        for s in sons { let n = at(a, "name"); n.tap(); n.typeText(s); at(a, "add").tap() }
+        for s in sons { write(a, "name", s); at(a, "add").tap() }
         at(a, "back").tap()
         XCTAssertTrue(at(a, "tab0").exists)
         at(a, "tab1").tap(); at(a, "art-layl").tap(); at(a, "choose-art").tap()
@@ -31,6 +37,8 @@ final class WalkTests: XCTestCase {
     func testFile() {
         let a = launch("ar", ["-test-page", "files", "-test-shop", "all"])
         at(a, "file-chat").tap()
-        XCTAssertTrue(a.otherElements["ActivityListView"].waitForExistence(timeout: 240) || a.collectionViews.firstMatch.waitForExistence(timeout: 5), "the share sheet did not open")
+        // the sheet has other names from one iOS to the next
+        let sheet = a.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'ActivityListView', 'UIActivityContentView', 'shareSheet', 'ShareSheet.RemoteContainerView', 'header.closeButton'}")).firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 200), "the share sheet did not open")
     }
 }

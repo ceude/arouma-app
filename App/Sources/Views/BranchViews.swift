@@ -91,10 +91,11 @@ struct BranchInPage: View {
                 Heading(T.sendBackTo[l], 27); Field(T.yourName[l], $myName, hint: T.yourNameHint[l])
                 BigButton(T.sendBackTo[l], icon: .chat, enabled: !myName.trimmingCharacters(in: .whitespaces).isEmpty) { send(f) }
             }
-        }
+        } else { Page { Header(back: { app.closeFamily() }) } content: { EmptyView() } }
     }
     private func send(_ f: Family) {
-        do { let p = try f.returnBranch(by: myName.trimmingCharacters(in: .whitespaces)), u = try app.temporary(p.fileName()); try p.data().write(to: u, options: .atomic); naming = false; Share.show([T.branchBackNote[app.language], u]) } catch { app.alert = .message((error as? BranchProblem)?.text(app.language) ?? FileProblem.cannotWrite.text(app.language)) }
+        naming = false
+        do { let p = try f.returnBranch(by: myName.trimmingCharacters(in: .whitespaces)), u = try app.temporary(p.fileName()); try p.data().write(to: u, options: .atomic); Share.show([T.branchBackNote[app.language], u]) } catch { app.alert = .message((error as? BranchProblem)?.text(app.language) ?? FileProblem.cannotWrite.text(app.language)) }
     }
 }
 
@@ -123,6 +124,8 @@ struct BranchReviewPage: View {
             }
         }
         .onAppear { if model == nil { model = app.family.flatMap { Reviewing(share, in: $0) }; if model == nil { app.alert = .message(BranchProblem.unknownBranch.text(app.language)) } } }
+        // a newer answer was opened while the older one was being read
+        .onChange(of: app.family?.branches.first { $0.id == share }) { _, s in if let s, s.state == .returned, s != model?.share, let f = app.family { model = Reviewing(share, in: f) } }
         .lowSheet($noting) { Heading(T.backWithNote[l], 27); Field(T.noteField[l], $note); BigButton(T.backWithNote[l], icon: .chat, enabled: !note.trimmingCharacters(in: .whitespaces).isEmpty) { sendBack() } }
     }
     private func change(_ c: BranchReview.Change, _ m: Reviewing, _ l: Language) -> some View {

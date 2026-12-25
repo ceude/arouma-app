@@ -24,19 +24,21 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(try json(ArtRequest(f.with(.names), art: .najd, app: .ar)).wishes["late_line"] as? String, Artwork.of(.najd).lateLine.ar); XCTAssertEqual(try json(ArtRequest(t, art: .najd, app: .tr)).wishes["guide_line"] as? String, "")
     }
     func testOrnamentsOff() throws { var e = FamilyEditor(t); e.setOrnament("dua", of: .shamsa, on: false); e.setOrnament("count", of: .shamsa, on: false); let w = try json(ArtRequest(e.family, art: .shamsa, app: .tr)).wishes; XCTAssertEqual(w["dua"] as? String, ""); XCTAssertEqual(w["count"] as? String, ""); XCTAssertNotEqual(try json(ArtRequest(e.family, art: .najd, app: .tr)).wishes["dua"] as? String, "") }
-    /// Dua, hadith and poem stand at the foot, always with their source; a Quran verse has a place of its own at the top.
+    /// Dua, hadith and poem stand at the foot, always with their source; a Quran verse is handed over apart from them, so that it is never changed.
     func testPhrasePlaces() throws {
         func wishes(_ p: Phrase, _ art: ArtID = .mahtut) throws -> (dua: String, verse: String, source: String) { var e = FamilyEditor(t); e.setPhrase(p); let w = try json(ArtRequest(e.family, art: art, app: .tr)).wishes; return (w["dua"] as! String, w["verse"] as! String, w["verse_source"] as! String) }
-        let h = PhraseTexts.hadiths[0], v = PhraseTexts.verses[0]
-        var w = try wishes(Phrase(kind: .hadith, id: h.id)); XCTAssertEqual(w.dua, "\(h.arabic) (\(h.source))"); XCTAssertFalse(h.source.isEmpty); XCTAssertEqual(w.verse, "")
+        let h = PhraseTexts.hadiths[0], v = PhraseTexts.verses[0]; func eastern(_ s: String) -> String { var o = s; for (i, d) in "٠١٢٣٤٥٦٧٨٩".enumerated() { o = o.replacingOccurrences(of: String(i), with: String(d)) }; return o }
+        var w = try wishes(Phrase(kind: .hadith, id: h.id)); XCTAssertEqual(w.dua, eastern("\(h.arabic) (\(h.source))")); XCTAssertFalse(h.source.isEmpty); XCTAssertEqual(w.verse, "")
         w = try wishes(Phrase(kind: .poem, first: "أول", second: "ثان", poet: "شاعر")); XCTAssertEqual(w.dua, "أول * ثان (شاعر)")
         w = try wishes(Phrase(kind: .poem, first: "أول", second: "ثان")); XCTAssertEqual(w.dua, "أول * ثان")
         w = try wishes(Phrase(kind: .poem, poet: "شاعر")); XCTAssertEqual(w.dua, "")
-        w = try wishes(Phrase(kind: .verse, id: v.id)); XCTAssertEqual(w.dua, ""); XCTAssertEqual(w.verse, v.arabic); XCTAssertEqual(w.source, v.source)
+        w = try wishes(Phrase(kind: .verse, id: v.id)); XCTAssertEqual(w.dua, ""); XCTAssertEqual(w.verse, v.arabic); XCTAssertEqual(w.source, eastern(v.source)); XCTAssertTrue(w.source.contains("٧٤"))
         w = try wishes(Phrase(kind: .none)); XCTAssertEqual(w.dua + w.verse + w.source, "")
         // the palm keeps its own line of poetry at the top until a Quran verse takes the place
         w = try wishes(Phrase(kind: .hadith, id: h.id), .nakhla); XCTAssertEqual(w.verse, PhraseTexts.palm.first + "\n" + PhraseTexts.palm.second); XCTAssertEqual(w.source, PhraseTexts.palm.poet); XCTAssertTrue(w.dua.hasPrefix(h.arabic))
-        w = try wishes(Phrase(kind: .verse, id: v.id), .nakhla); XCTAssertEqual(w.verse, v.arabic); XCTAssertEqual(w.source, v.source)
+        w = try wishes(Phrase(kind: .verse, id: v.id), .nakhla); XCTAssertEqual(w.verse, v.arabic); XCTAssertEqual(w.source, eastern(v.source))
+        // switched off: neither prayer nor verse
+        do { var e = FamilyEditor(t); e.setPhrase(Phrase(kind: .verse, id: v.id)); e.setOrnament("dua", of: .layl, on: false); let q = try json(ArtRequest(e.family, art: .layl, app: .tr)).wishes; XCTAssertEqual(q["verse"] as? String, ""); XCTAssertEqual(q["verse_source"] as? String, "") }
     }
     func testPresets() { for a in Artwork.all { XCTAssertFalse(a.presets.isEmpty); let all = Set(a.ornaments.map(\.id)); XCTAssertEqual(all.count, a.ornaments.count); for p in a.presets { XCTAssertTrue(p.on.isSubset(of: all), a.id.rawValue + p.id) } } }
     func testArabicLettersForTurkishNames() throws { var e = FamilyEditor(t); e.setScript(.arab); let r = try ArtRequest(e.family, art: .mahtut, app: .tr), j = try json(r); XCTAssertTrue(names(j.family).allSatisfy(Letters.hasArabic)); XCTAssertEqual(r.unconfirmed.count, 5); XCTAssertTrue(Letters.hasArabic(j.wishes["title"] as! String)); XCTAssertEqual(j.wishes["script"] as? String, "arab") }

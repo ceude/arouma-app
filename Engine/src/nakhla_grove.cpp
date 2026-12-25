@@ -83,16 +83,29 @@ void Grove::write_names() {
 }
 
 Path plate(const Plaque& m, double k) { Mat t = Mat::Translate(SkScalar(m.x), SkScalar(m.y)); t.preScale(SkScalar((m.w + k) / m.w), SkScalar((m.h + k) / m.h)); return xform(toranj(m.w, m.h), t); }
+/// The blank that cuts a name into two rows of nearly the same width, 0 if there is none.
+static size_t middle_blank(const Str& t, const Str& f) {
+    double best = 1e9; size_t cut = 0; for (size_t i = 1; i + 1 < t.size(); i++) if (t[i] == ' ') { double w = std::max(ink(t.substr(0, i), f).width(), ink(t.substr(i + 1), f).width()); if (w < best) best = w, cut = i; } return cut;
+}
 /// The name set into the plaque so that every stroke and dot keeps `clear` mm from the inner rim; nudged first, then made smaller.
 Path Grove::label(Plaque& m, double clear) const {
-    const double need = rim(m.rank) + .35 + (m.rank == Son ? band(m.rank) + .3 : 0) + clear; Pts R = outline_of(toranj(m.w, m.h)); TextOpt o; o.size = 1; Path t = text_path(m.p->name, font(m.p->name), o); Region h; h.r = {control_points(t)}; const Pts H = h.hull(); double best, bx, by;
-    for (;;) {
-        best = -9; bx = by = 0; for (double dy : {0., .3, -.3, .6, -.6, .9, -.9}) for (double dx : {0., .5, -.5, 1., -1.}) {
-            double d = 1e9; for (auto p : H) { V2 u{p.x * m.em + dx, p.y * m.em + dy}; if (std::abs(u.y) >= m.h || !inside(R, u)) { d = -1; break; } for (size_t k = 0; k < R.size() && d > best; k++) d = std::min(d, seg_dist(u, R[k], R[(k + 1) % R.size()])); if (d <= best) break; } if (d > best + .05) best = d, bx = dx, by = dy;
+    const double need = rim(m.rank) + .35 + (m.rank == Son ? band(m.rank) + .3 : 0) + clear; Pts R = outline_of(toranj(m.w, m.h)); TextOpt o; o.size = 1; const Str f = font(m.p->name); double bx = 0, by = 0, d0 = 0;
+    auto fit = [&](const Path& t, double em) {   // the largest letters, up to em
+        Region h; h.r = {control_points(t)}; const Pts H = h.hull(); double best;
+        for (;;) {
+            best = -9; bx = by = 0; for (double dy : {0., .3, -.3, .6, -.6, .9, -.9}) for (double dx : {0., .5, -.5, 1., -1.}) {
+                double d = 1e9; for (auto p : H) { V2 u{p.x * em + dx, p.y * em + dy}; if (std::abs(u.y) >= m.h || !inside(R, u)) { d = -1; break; } for (size_t k = 0; k < R.size() && d > best; k++) d = std::min(d, seg_dist(u, R[k], R[(k + 1) % R.size()])); if (d <= best) break; } if (d > best + .05) best = d, bx = dx, by = dy;
+            }
+            if (best >= need || em < 2.2) break; em -= em > 5 ? .1 : .05;
         }
-        if (best >= need || m.em < 2.2) break; m.em -= m.em > 5 ? .1 : .05;
+        d0 = best; return em;
+    };
+    Path t = text_path(m.p->name, f, o); const double full = m.em; m.em = fit(t, full);
+    if (size_t cut = middle_blank(m.p->name, f); m.em < full * .55 && cut) {   // a very long name reads better in two rows
+        const double x = bx, y = by, d = d0; Path a = text_path(m.p->name.substr(0, cut), f, o), b = text_path(m.p->name.substr(cut + 1), f, o); const double ha = tight(a).height(), hb = tight(b).height(), top = -(ha + hb + .12) / 2; PB q; q.addPath(place(a, 0, top + ha / 2, 1)); q.addPath(place(b, 0, top + ha + .12 + hb / 2, 1)); Path two = q.detach();
+        const double e = fit(two, full); if (e > m.em * 1.25) m.em = e, t = two; else bx = x, by = y, d0 = d;
     }
-    m.clear = best - need + clear; Mat a = Mat::Translate(SkScalar(m.x + bx), SkScalar(m.y + by)); a.preScale(SkScalar(m.em), SkScalar(m.em)); return xform(t, a);
+    m.clear = d0 - need + clear; Mat a = Mat::Translate(SkScalar(m.x + bx), SkScalar(m.y + by)); a.preScale(SkScalar(m.em), SkScalar(m.em)); return xform(t, a);
 }
 /// The founder's name: one row, or two if a long name would become too small.
 static Path founder_name(const Str& t, const Str& f, double x, double y, double w, double h) {

@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private extension AppModel { func sample(_ a: ArtID) -> String { "art_\(a.rawValue)" + (language == .ar ? "" : "_tr") } }
+private extension AppModel { func sample(_ a: ArtID) -> String { "art_\(a.rawValue)" + T.ofPicture[language] } }
 /// «2 من 5»
 private struct StepHeader: View { let route: Route; @Environment(AppModel.self) private var app; var body: some View { Header(app.order.step(route).map { T.step($0.number, of: $0.of, app.language) } ?? "") } }
 
@@ -44,14 +44,14 @@ struct ArtworkPage: View {
         Page { Header() } content: {
             Button { if job != nil { large = true } } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
             VStack(spacing: 2) { Heading(a.name[l], 32, side: .middle); Para(a.about[l], 16, color: .ink, side: .middle) }
-            VStack(spacing: 6) { CloseUp(job: job, fallback: l == .ar ? "strip" : "strip_tr").frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 16)); Para(T.closeUp[l], 14.5, color: .ink, side: .middle) }
+            VStack(spacing: 6) { CloseUp(job: job, fallback: "strip" + T.ofPicture[l]).frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 16)); Para(T.closeUp[l], 14.5, color: .ink, side: .middle) }
             Spacer(minLength: 4)
             VStack(spacing: 10) {
                 if app.shop.owns(art) { HStack(spacing: 8) { IconView(.check, 18, width: 2.4); Text(T.bought[l]).plex(16, .bold) }.foregroundStyle(Color.forest).frame(maxWidth: .infinity) } else if let p = app.shop.price(art) { Beside(alignment: .firstTextBaseline) { Text(Shop.promise[l]).plex(15).foregroundStyle(Color.ink); Spacer(minLength: 4); Text(p).plex(23, .bold).foregroundStyle(Color.ink) } }
                 BigButton(T.chooseArtwork[l]) { app.order.choose(art); if (app.family?.count ?? 0) < 2 { app.alert = .message(T.needNames[l]) } else { app.go(app.order.next(after: .artwork(art))) } }.accessibilityIdentifier("choose-art")
             }
         }
-        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, watermark: !app.shop.owns(art), title: T.artworkLabel(a.name, l)) } }
+        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, title: T.artworkLabel(a.name, l)) } }
     }
 }
 /// One name from near by, cut out of the family's own sheet.
@@ -62,9 +62,9 @@ private struct CloseUp: View {
     var body: some View {
         GeometryReader { g in
             Group { if let image { Image(uiImage: image).resizable() } else { Image(fallback).resizable() } }.scaledToFill().frame(width: g.size.width, height: g.size.height).clipped().accessibilityHidden(true)
-                .task(id: job?.key) {
+                .task(id: job.map { $0.key + app.shop.look($0.art, app.language).tag }) {
                     guard let job, let s = try? await app.studio.sheet(job), let p = s.spots.dropFirst().filter({ $0.w > 14 }).min(by: { abs($0.y - s.height * 0.45) < abs($1.y - s.height * 0.45) }) else { return }
-                    let w = 88.0, h = w * g.size.height / max(g.size.width, 1), r = try? await app.studio.region(job, x: min(max(p.x - w / 2, 0), s.width - w), y: min(max(p.y - h / 2, 0), s.height - h), width: w, height: h, scale: 12)
+                    let w = 88.0, h = w * g.size.height / max(g.size.width, 1), r = try? await app.studio.region(job, x: min(max(p.x - w / 2, 0), s.width - w), y: min(max(p.y - h / 2, 0), s.height - h), width: w, height: h, scale: 12, look: app.shop.look(job.art, app.language))
                     if let c = r?.cgImage, !Task.isCancelled { image = UIImage(cgImage: c) }
                 }
         }
@@ -101,6 +101,9 @@ struct PhrasePage: View {
     @State private var first = ""
     @State private var second = ""
     @State private var poet = ""
+    /// The family these lines were typed for.
+    @State private var owner: UUID?
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         let l = app.language, p = app.family?.phrase ?? .standard
         Page(spacing: l == .ar ? 14 : 11) { StepHeader(route: .phrase) } content: {
@@ -122,17 +125,17 @@ struct PhrasePage: View {
             Spacer(minLength: 4)
             BigButton(T.next[l]) { keepPoem(); app.go(app.order.next(after: .phrase)) }.accessibilityIdentifier("next")
         }
-        .onAppear { if p.kind == .poem { first = p.first; second = p.second; poet = p.poet } }
-        .onDisappear { keepPoem() }
+        .onAppear { owner = app.family?.id; if p.kind == .poem { first = p.first; second = p.second; poet = p.poet } }
+        .onDisappear { keepPoem() }.onChange(of: phase) { _, _ in keepPoem() }
     }
     private func choose(_ k: PhraseKind) { let p = k == .poem ? Phrase(kind: .poem, first: first, second: second, poet: poet) : Phrase(kind: k, id: Phrase.choices(k).first?.id); app.edit { $0.setPhrase(p) } }
-    private func keepPoem() { guard let p = app.family?.phrase, p.kind == .poem else { return }; let n = Phrase(kind: .poem, first: first, second: second, poet: poet); if n != p { app.edit { $0.setPhrase(n) } } }
+    private func keepPoem() { guard let p = app.family?.phrase, p.kind == .poem, app.family?.id == owner else { return }; let n = Phrase(kind: .poem, first: first, second: second, poet: poet); if n != p { app.edit { $0.setPhrase(n) } } }
     @ViewBuilder private func preview(_ p: Phrase, _ l: Language) -> some View {
         if p.kind == .verse {
             Text(T.verseHere[l]).amiri(18, tight: false).foregroundStyle(Color(hex: 0x5A4526)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 61).background(Color.paper, in: RoundedRectangle(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xB8923F), lineWidth: 1.5) }
         } else {
             let line = p.kind == .poem ? [first, second].filter { !$0.isEmpty }.joined(separator: "  ·  ") : p.text?.arabic ?? "", empty = p.kind == .poem && line.isEmpty
-            Image(l == .ar ? "foot0" : "foot0_tr").resizable().scaledToFill().frame(height: 61).frame(maxWidth: .infinity).clipped()
+            Image("foot0" + T.ofPicture[l]).resizable().scaledToFill().frame(height: 61).frame(maxWidth: .infinity).clipped()
                 .overlay(alignment: .top) { Text(empty ? T.poemHere[l] : line).font(.custom("Amiri-Regular", fixedSize: 16)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(empty ? Color(hex: 0x6B5636) : Color(hex: 0x2B160C)).padding(.horizontal, 34).frame(height: 36).environment(\.layoutDirection, empty && l != .ar ? .leftToRight : .rightToLeft) }
                 .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityElement(children: .ignore).accessibilityLabel(Text(T.phrasePreview[l]))
         }
@@ -173,7 +176,7 @@ struct OrnamentsPage: View {
             Spacer(minLength: 4)
             BigButton(T.tryOnWall[l]) { app.go(app.order.next(after: .ornaments)) }.accessibilityIdentifier("next")
         }
-        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, watermark: !app.shop.owns(a.id), title: T.artworkLabel(a.name, l)) } }
+        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, title: T.artworkLabel(a.name, l)) } }
     }
 }
 
@@ -196,11 +199,11 @@ struct WallPage: View {
                 VStack(spacing: 0) {
                     HStack {
                         Button { app.back() } label: { IconView(.back, 24).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()).lifted() }.buttonStyle(Pressed()).accessibilityLabel(Text(T.back[l])).accessibilityIdentifier("back")
-                        Spacer(); if let s = o.step(.wall) { Text(T.step(s.number, of: s.of, l)).plex(16, .bold).foregroundStyle(Color.ink).padding(.horizontal, 16).frame(minHeight: 36).background(Color.surface, in: Capsule()).lifted() }; Spacer(); Color.clear.frame(width: 48, height: 48)
+                        Spacer(); if let s = o.step(.wall) { Text(T.step(s.number, of: s.of, l)).plex(16, .bold).foregroundStyle(Color.ink).padding(.horizontal, 16).frame(minHeight: 36).background(Color.surface, in: Capsule()).lifted() }; if l != .en { Spacer(); Color.clear.frame(width: 48, height: 48) }      // the longer English text makes the wall lower: aside, so that nothing covers the artwork
                     }
                     .padding(.horizontal, 12).padding(.top, 6)
                     Spacer(minLength: 0)
-                    Shelf(ground: .page) {
+                    Shelf(ground: .page) { Fitting {
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) { Heading(T.tryOnWall[l], 28); Para((own == nil ? T.wallText : T.dragHint)[l], 15.5, color: .ink) }
                             ScrollViewReader { r in ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) { ForEach(WallPage.sizes) { p in size(p, on: p == now, l).id(p.id) } } }.onAppear { r.scrollTo(now.id, anchor: .center) } }.accessibilityElement(children: .contain).accessibilityLabel(Text(T.size[l]))
@@ -211,8 +214,8 @@ struct WallPage: View {
                             }
                         }
                         .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 8)
-                    }
-                    .background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } }
+                    } }
+                    .layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } }
                 }
             }
         }
@@ -223,7 +226,17 @@ struct WallPage: View {
             PhotosPicker(selection: $item, matching: .images) { Text(T.choosePhoto[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(maxWidth: .infinity, minHeight: 54).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.forest, lineWidth: 1.5) } }
         }
         .fullScreenCover(isPresented: $camera) { Camera { i in camera = false; if let i { own = i } }.ignoresSafeArea() }
-        .onChange(of: item) { _, i in guard let i else { return }; Task { if let d = try? await i.loadTransferable(type: Data.self), let u = UIImage(data: d) { own = u }; asking = false; item = nil } }
+        .onChange(of: item) { _, i in guard let i else { return }; Task {
+            // a photo of 48 million pixels would fill 200 MB; it is made smaller while it is read
+            let file = try? app.temporary("wall"), d = try? await i.loadTransferable(type: Data.self)
+            let p = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+                guard let file, let d, (try? d.write(to: file)) != nil else { return nil }
+                defer { try? FileManager.default.removeItem(at: file) }
+                return Raster(file: file, longest: 2600)?.cgImage.map { UIImage(cgImage: $0) }
+            }.value
+            if let p { own = p } else { app.alert = .message(FileProblem.damaged.text(app.language)) }
+            asking = false; item = nil
+        } }
     }
     private func size(_ p: Paper, on: Bool, _ l: Language) -> some View {
         Button { app.order.setPaper(p) } label: { VStack(spacing: 1) { Text(p.title(l)).plex(14.5, .bold).environment(\.layoutDirection, .leftToRight); Text(p.place[l]).plex(13) }.lineLimit(1).foregroundStyle(on ? Color.light : Color.ink).padding(.horizontal, 9).frame(minWidth: 72, minHeight: 58).background(on ? Color.forest : Color.surface, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color.forest : Color.softBorder, lineWidth: 1.5) } }
@@ -236,19 +249,21 @@ private struct RoomPicture: View {
     @Environment(AppModel.self) private var app
     @State private var image: UIImage?
     @State private var shown = ""
+    @State private var failed = false
     var body: some View {
         ZStack {
             if let image { Image(uiImage: image).resizable().scaledToFill() } else if let u = Rooms.file(room, "jpg"), let i = UIImage(contentsOfFile: u.path) { Image(uiImage: i).resizable().scaledToFill() }
-            if shown != id { ProgressView().controlSize(.large).tint(Color.gold) }
+            if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { ProgressView().controlSize(.large).tint(Color.gold) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Text(T.wallPicture[app.language])).accessibilityAddTraits(.isImage)
         .task(id: id) {
-            guard let job, let art = try? await app.studio.whole(job, width: 1100), !Task.isCancelled else { return }
-            let name = room, i = await Task.detached(priority: .userInitiated) { Rooms.hang(art, name) }.value
-            if !Task.isCancelled, let i { image = i; shown = id }
+            failed = false; var art: Raster?; if let job { art = try? await app.studio.whole(job, width: 1100, look: app.shop.look(job.art, app.language)) }
+            let name = room, i = await Task.detached(priority: .userInitiated) { [art] in art.flatMap { Rooms.hang($0, name) } }.value
+            if Task.isCancelled { return }
+            if let i { image = i; shown = id } else { failed = true }
         }
     }
-    private var id: String { (job?.key ?? "") + room }
+    private var id: String { (job.map { $0.key + app.shop.look($0.art, app.language).tag } ?? "") + room }
 }
 enum Rooms {
     static func file(_ n: String, _ e: String) -> URL? { Bundle.main.url(forResource: n, withExtension: e, subdirectory: "Rooms") }
@@ -283,13 +298,14 @@ struct CheckPage: View {
     @Environment(AppModel.self) private var app
     @State private var piece: UIImage?
     @State private var name = ""
+    @State private var failed = false
     var body: some View {
-        let l = app.language, o = app.order, p = o.paper, job = o.job(paper: p), f = app.family!, open = SpellingItem.open(in: f)
+        let l = app.language, o = app.order, p = o.paper, job = o.job(paper: p), f = app.present, open = SpellingItem.open(in: f)
         Page(spacing: 10) { StepHeader(route: .check) } content: {
             Heading(T.checkTitle[l], 30)
             GeometryReader { g in
-                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
-                    .task(id: (job?.key ?? "") + p.id) { await cut(job, p, g.size, f) }
+                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else if failed { Text(T.drawFailed[l]).plex(14, .bold).foregroundStyle(Color.ink) } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
+                    .task(id: (job.map { $0.key + app.shop.look($0.art, app.language).tag } ?? "") + p.id) { await cut(job, p, g.size, f) }
             }
             .frame(height: 262).padding(.horizontal, -22)
             VStack(alignment: .leading, spacing: 6) {
@@ -309,17 +325,20 @@ struct CheckPage: View {
     }
     /// The piece around the smallest name, as large on the glass as it will be on paper.
     private func cut(_ job: ArtJob?, _ p: Paper, _ size: CGSize, _ f: Family) async {
-        guard let job, size.width > 0 else { return }
-        await app.order.measure(); guard let s = try? await app.studio.sheet(job) else { return }
+        guard size.width > 0 else { return }
+        failed = false; guard let job else { failed = true; return }
+        await app.order.measure(); guard let s = try? await app.studio.sheet(job) else { failed = !Task.isCancelled; return }
         let spot = app.order.closest(in: s) ?? s.spots.first, page = PrintPage(p, mural: job.wall), scale = Double(UIScreen.main.scale), k = page.picture(sheet: s.width, s.height).width / s.width
         let w = TrueSize.window(width: size.width, height: size.height, pointsPerMM: TrueSize.pointsPerMM(screenScale: scale), paperScale: k, around: spot.map { ($0.x, $0.y) } ?? (s.width / 2, s.height / 2), sheet: s.width, s.height)
-        let r = try? await app.studio.region(job, x: w.x, y: w.y, width: w.width, height: w.height, scale: size.width * scale / w.width)
-        if let c = r?.cgImage, !Task.isCancelled { piece = UIImage(cgImage: c); name = spot.flatMap(job.person).flatMap { f[$0]?.name } ?? "" }
+        let r = try? await app.studio.region(job, x: w.x, y: w.y, width: w.width, height: w.height, scale: size.width * scale / w.width, look: app.shop.look(job.art, app.language))
+        if Task.isCancelled { return }
+        failed = r == nil
+        if let c = r?.cgImage { piece = UIImage(cgImage: c); name = spot.flatMap(job.person).flatMap { f[$0]?.name } ?? "" }
     }
     private func elders(_ job: ArtJob?, _ f: Family, _ l: Language) {
         Task { @MainActor in
             var items: [Any] = [NameList.message(f, l)]
-            if let job, let u = try? await app.studio.picture(job, longest: 1400, watermark: T.watermark[l]) { items.append(u) }
+            if let job, let u = try? await app.studio.picture(job, longest: 1400, look: .marked(T.watermark[l], strength: 1)) { items.append(u) }
             Share.show(items)
         }
     }
@@ -329,7 +348,7 @@ struct CheckPage: View {
 struct BuyPage: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        let l = app.language, o = app.order, a = Artwork.of(o.art), shop = app.shop, f = app.family!, pale = Color(hex: 0xE9E6DA)
+        let l = app.language, o = app.order, a = Artwork.of(o.art), shop = app.shop, f = app.present, pale = Color(hex: 0xE9E6DA)
         Page(ground: .forest, spacing: 13, side: 24, bottom: 6) { EmptyView() } content: {
             ZStack(alignment: .topLeading) {
                 Color(hex: 0x0B1D16)
@@ -345,7 +364,7 @@ struct BuyPage: View {
                 if let m = shop.message { Para(m[l], 15, color: .gold, weight: .bold, side: .middle) }
                 if shop.owns(a.id) { BigButton(T.buyToFiles[l], .gold) { done(a.id) }.accessibilityIdentifier("open-files") } else {
                     Beside(alignment: .firstTextBaseline) { Text(T.buyOnce[l]).plex(14.5).foregroundStyle(Color(hex: 0xD5DDD6)); Spacer(minLength: 4); Text(shop.price(a.id) ?? "").plex(26, .bold).foregroundStyle(Color.light) }
-                    if shop.missing { Para(T.pricesMissing[l], 14.5, color: .gold, side: .middle); BigButton(T.retry[l], .gold) { Task { await shop.loadPrices() } } } else {
+                    if shop.lacksPrice(a.id) { Para(T.pricesMissing[l], 14.5, color: .gold, side: .middle); BigButton(T.retry[l], .gold) { Task { await shop.loadPrices() } } } else {
                         BigButton(T.buyButton[l], .gold, enabled: shop.price(a.id) != nil, busy: shop.busy) { Task { if await shop.buy(Shop.product(a.id)) { done(a.id) } } }.accessibilityIdentifier("buy")
                     }
                     Beside {
@@ -356,7 +375,7 @@ struct BuyPage: View {
                 }
             }
         }
-        .ignoresSafeArea(edges: .top).background(Color.forest.ignoresSafeArea()).task { await shop.loadPrices() }
+        .ignoresSafeArea(edges: .top).background(Color.forest.ignoresSafeArea()).task { await shop.loadPrices() }.onDisappear { shop.message = nil }
     }
     private func promise(_ t: String) -> some View { HStack(alignment: .top, spacing: 12) { IconView(.check, 19, width: 2.2).foregroundStyle(Color.gold).padding(.top, 2); Text(t).plex(15.5).foregroundStyle(Color.light).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.accessibilityElement(children: .combine) }
     private func done(_ a: ArtID) { app.files.art = a; app.home(.files) }

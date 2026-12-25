@@ -2,7 +2,7 @@ import Foundation
 
 /// Counting and joining words correctly in the three languages.
 public enum Grammar {
-    public enum Noun: Sendable { case name, son, daughter, girl, line, generation, branch, change, grandchild }
+    public enum Noun: Sendable { case name, son, daughter, girl, line, generation, branch, change, grandchild, question }
     /// `object`: after a verb («أضف اسمين»), `subject`: everywhere else («اسمان»).
     public enum Role: Sendable { case subject, object }
 
@@ -18,6 +18,7 @@ public enum Grammar {
         case .branch: return Forms(one: "فرع", oneAcc: "فرعًا", dual: "فرعان", dualAcc: "فرعين", plural: "فروع", many: "فرعًا", hundred: "فرع")
         case .change: return Forms(one: "تغيير", oneAcc: "تغييرًا", dual: "تغييران", dualAcc: "تغييرين", plural: "تغييرات", many: "تغييرًا", hundred: "تغيير")
         case .grandchild: return Forms(one: "حفيد", oneAcc: "حفيدًا", dual: "حفيدان", dualAcc: "حفيدين", plural: "أحفاد", many: "حفيدًا", hundred: "حفيد")
+        case .question: return Forms(one: "سؤال", oneAcc: "سؤالًا", dual: "سؤالان", dualAcc: "سؤالين", plural: "أسئلة", many: "سؤالًا", hundred: "سؤال")
         }
     }
 
@@ -36,11 +37,11 @@ public enum Grammar {
             }
         case .tr:
             let w: String
-            switch noun { case .name: w = "isim"; case .son: w = "oğul"; case .daughter, .girl: w = "kız"; case .line: w = "satır"; case .generation: w = "kuşak"; case .branch: w = "dal"; case .change: w = "değişiklik"; case .grandchild: w = "torun" }
+            switch noun { case .name: w = "isim"; case .son: w = "oğul"; case .daughter, .girl: w = "kız"; case .line: w = "satır"; case .generation: w = "kuşak"; case .branch: w = "dal"; case .change: w = "değişiklik"; case .grandchild: w = "torun"; case .question: w = "soru" }
             return "\(n) \(w)"
         case .en:
             let w: String
-            switch noun { case .name: w = "name"; case .son: w = "son"; case .daughter, .girl: w = "daughter"; case .line: w = "line"; case .generation: w = "generation"; case .branch: return n == 1 ? "1 branch" : "\(n) branches"; case .change: w = "change"; case .grandchild: return n == 1 ? "1 grandchild" : "\(n) grandchildren" }
+            switch noun { case .name: w = "name"; case .son: w = "son"; case .daughter, .girl: w = "daughter"; case .line: w = "line"; case .generation: w = "generation"; case .branch: return n == 1 ? "1 branch" : "\(n) branches"; case .change: w = "change"; case .question: w = "question"; case .grandchild: return n == 1 ? "1 grandchild" : "\(n) grandchildren" }
             return "\(n) \(w)" + (n == 1 ? "" : "s")
         }
     }
@@ -93,6 +94,18 @@ public enum Grammar {
         case .en: return [sons > 0 ? count(sons, .son, .en) : "", daughters > 0 ? count(daughters, .daughter, .en) : ""].filter { !$0.isEmpty }.joined(separator: ", ")
         }
     }
+    /// «لعمر», «للبراء»: the preposition is written together with the name and swallows the alif of the article.
+    public static func arabicTo(_ name: String) -> String {
+        let f = Letters.fold(name), article = f.hasPrefix("ال") && !["الياس", "اليسع", "الهام", "الين", "الما"].contains(String(f.split(separator: " ").first ?? "")) && name.hasPrefix("ال")
+        return Letters.hasArabic(name) ? (article ? "لل" + name.dropFirst(2) : "ل" + name) : "ل\u{0640} " + name
+    }
+    /// "Warif Family" for "The Warif Family", after "the".
+    public static func withoutThe(_ title: String) -> String { title.lowercased().hasPrefix("the ") ? String(title.dropFirst(4)) : title }
+    /// Is this the name of a woman, as far as the list of names knows? For the endings of Arabic verbs only.
+    public static func isWoman(_ name: String) -> Bool {
+        let first = Letters.fold(name).split(separator: " ").first.map(String.init) ?? ""
+        return ["ام", "امي", "العمه", "عمتي", "الخاله", "خالتي", "الجده", "جدتي", "اختي"].contains(first) || KnownNames.isFemale(Letters.key(Lineage.firstName(of: name)))
+    }
     /// Line under a father's name when daughters are only counted: «وله ابنتان», «وله ٣ بنات».
     public static func daughtersNote(_ n: Int, father: Sex, _ l: Language, digits: Digits) -> String {
         guard n > 0 else { return "" }
@@ -106,7 +119,7 @@ public enum Grammar {
 
 /// Turkish endings after a proper name.
 public enum Turkish {
-    private static let soft: Set<String> = ["kemal", "cemal", "celal", "bilal", "hilal", "nihal", "iclal", "ikbal", "talal", "meral", "resul", "iqbal"]
+    private static let soft: Set<String> = ["kemal", "cemal", "celal", "bilal", "hilal", "nihal", "iclal", "ikbal", "talal", "meral", "zuhal", "visal", "abdulcelal", "abdulcemal", "resul", "iqbal"]
     private static func vowel(_ name: String) -> (Character, Bool)? {
         let w = name.lowercased(with: Locale(identifier: "tr_TR")); var last: Character?
         for c in w { if "aeıioöuüâîû".contains(c) { last = c } }

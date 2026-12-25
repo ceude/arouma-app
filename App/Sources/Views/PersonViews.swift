@@ -5,8 +5,8 @@ import SwiftUI
 struct PersonPage: View {
     let id: Person.ID
     @Environment(AppModel.self) private var app
-    @State private var note = ""
-    @State private var loaded = false
+    @Environment(\.scenePhase) private var phase
+    @State private var note = KeptText()
     var body: some View {
         let l = app.language
         if let f = app.family, let p = f[id] {
@@ -32,15 +32,16 @@ struct PersonPage: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(T.notes[l]).plex(15, .bold).foregroundStyle(Color.ink)
-                    TextField(text: $note, prompt: Text(T.notesHint[l]).foregroundStyle(Color.chevron), axis: .vertical) { Text(T.notes[l]) }.plex(15).foregroundStyle(Color.ink).lineLimit(2...8).padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 68, alignment: .top).background(Color.surface, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.border, lineWidth: 1.5) }
+                    TextField(text: $note.text, prompt: Text(T.notesHint[l]).foregroundStyle(Color.chevron), axis: .vertical) { Text(T.notes[l]) }.plex(15).foregroundStyle(Color.ink).lineLimit(2...8).padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 68, alignment: .top).background(Color.surface, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.border, lineWidth: 1.5) }
                 }
                 Spacer(minLength: 4)
                 if id != f.me { BigButton((him ? T.knowRelation : T.knowRelationF)[l], .outline) { app.go(f.me == nil ? .search(.me) : .relation(id)) }.accessibilityIdentifier("relation") }
             }
-            .onAppear { if !loaded { loaded = true; note = p.note } }
-            .onDisappear { let n = note; if loaded, app.family?[id]?.note != n { app.edit { e in if e.family.contains(id) { try e.change(id) { $0.note = n } } } } }
-        } else { Page { Header() } content: { EmptyView() }.onAppear { app.back() } }
+            .onAppear { note.show(p.note, of: f.id) }.onChange(of: p.note) { _, n in note.show(n, of: f.id) }
+            .onDisappear { keep() }.onChange(of: phase) { _, _ in keep() }
+        } else { Page { Header() } content: { EmptyView() }.onAppear { app.leave(.person(id)) } }
     }
+    private func keep() { if let n = note.take(for: app.family?.id), app.family?.contains(id) == true { app.edit { try $0.change(id) { $0.note = n } } } }
     private func line(_ a: String, _ b: String) -> some View {
         Beside(spacing: 14) { Text(a).plex(15).foregroundStyle(Color.muted); Spacer(minLength: 4); Text(b).plex(15.5).foregroundStyle(Color.ink).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.padding(.vertical, 7).frame(minHeight: 52).overlay(alignment: .bottom) { Rule() }.accessibilityElement(children: .combine)
     }
@@ -51,6 +52,8 @@ struct PersonEditPage: View {
     let id: Person.ID
     @Environment(AppModel.self) private var app
     @State private var draft: PersonDraft?
+    /// The person as the draft was taken from him.
+    @State private var taken: PersonDraft?
     @State private var deleting = false
     var body: some View {
         let l = app.language
@@ -77,9 +80,10 @@ struct PersonEditPage: View {
                         RowButton((him ? T.moveToFather : T.moveToFatherF)[l], (him ? T.fatherNow : T.fatherNowF)[l] + (f.father(of: id).map { Lineage.text($0.id, in: f, l) } ?? "")) { save(back: false); app.go(.search(.father(of: id))) }.accessibilityIdentifier("move")
                         RowButton((him ? T.mergeSame : T.mergeSameF)[l]) { save(back: false); app.go(.search(.duplicate(of: id))) }
                     }
-                    RowButton((id == f.me ? T.thisIsMeAlready : T.thisIsMe)[l], T.thisIsMeText[l], end: id == f.me ? .check : .fwd, last: true, tint: id == f.me ? .green : .chevron) { app.edit { $0.setMe(id) } }
+                    RowButton((id == f.me ? T.thisIsMeAlready : T.thisIsMe)[l], T.thisIsMeText[l], end: id == f.me ? .check : .fwd, last: true, tint: id == f.me ? .forest : .chevron) { app.edit { $0.setMe(id) } }
                 }
-                if id != f.rootID || f.children(of: id).count <= 1 { LinkButton(T.deleteName[l], size: 16, color: .danger) { if f.childIDs(of: id).isEmpty { remove(.deleteAll) } else { deleting = true } }.accessibilityIdentifier("delete") }
+                // the head of a branch that was sent has to go back with it
+                if id != f.rootID || (!app.isBranch && f.children(of: id).count <= 1) { LinkButton(T.deleteName[l], size: 16, color: .danger) { if f.childIDs(of: id).isEmpty { remove(.deleteAll) } else { deleting = true } }.accessibilityIdentifier("delete") }
                 Spacer(minLength: 60)
             }
             .lowSheet($deleting) {
@@ -88,14 +92,16 @@ struct PersonEditPage: View {
                 if id != f.rootID { BigButton(T.deleteAll[l] + " (" + Grammar.count(f.branchCount(id), .name, l) + ")", .plain, size: 16, color: .danger) { deleting = false; remove(.deleteAll) } }
                 LinkButton(T.cancel[l]) { deleting = false }
             }
-            .onAppear { if draft == nil { draft = PersonDraft(p, l) } }
-        } else { Page { Header() } content: { EmptyView() }.onAppear { app.back() } }
+            .onAppear { load(p) }.onChange(of: p) { _, p in load(p) }
+        } else { Page { Header() } content: { EmptyView() }.onAppear { app.leave(.editPerson(id)) } }
     }
+    /// The person may change below this page (two people joined, a step undone); a draft in which nothing was typed follows.
+    private func load(_ p: Person) { let n = PersonDraft(p, app.language); if draft == nil || draft == taken { draft = n }; taken = n }
     private func save(back: Bool) {
         if let d = draft, let p = app.family?[id], d != PersonDraft(p, app.language) {
-            guard d.canSave else { if back { app.alert = .message(T.dateWrong[app.language]) }; return }
+            guard d.canSave else { if back { app.alert = .message(d.birthIsWrong || d.deathIsWrong ? T.dateWrong[app.language] : EditProblem.emptyName.text(app.language)) }; return }
             let done: Void? = app.edit(announce: true) { try d.save(id, in: &$0) }; if done == nil { return }
-            draft = app.family?[id].map { PersonDraft($0, app.language) }
+            draft = app.family?[id].map { PersonDraft($0, app.language) }; taken = draft
         }
         if back { app.back() }
     }

@@ -32,13 +32,13 @@ TreePlan place_tree(Family& f, const TreeSpec& s, const Fonts& fn, int seed, con
         int clean = 0, least = 1 << 20; double last = -1;
         for (int k = 0; k < seeds && clean < enough; k++) {
             if (tries-- <= 0 && have && !best.f.five()) break;            // good enough; the last leaf is not worth another minute
-            if (k == (n <= 350 ? 4 : 2) && !clean && least > 2) break;   // no use going on at this size
+            if (k == (n <= 350 ? 4 : 2) && !clean && (least > 2 || (step && n <= 60))) break;   // no use going on at this size
             Faults F = attempt(m, f, fn, uint64_t(seed ? seed + step * 100 : k + 1 + step * 100), iters, clean ? 5 : 10, [&](double t) { part((k + t) / seeds); }); double v = F.cost() * 100 + beauty(m); least = std::min(least, F.five() + std::max(0, F.stray - 2)); clean += !F.sum(); const bool same = std::abs(v - last) < 1e-4; last = v;
             if (v < best.v) best.v = v, best.f = F, best.keep(m), win = m, have = true;
             if (same && k > 1) break;                          // a handful of names has only one good place
         }
         if (!best.f.sum() || (!best.f.five() && (tries <= 0 || (best.f.stray < 3 && extra-- <= 0)))) break;
-        sc *= least > 6 ? .90 : least > 0 ? .94 : .97;    // only a leaf or two away from their father: one more try with letters a little smaller
+        sc *= least > 6 || (least > 0 && step && n <= 60) ? .90 : least > 0 ? .94 : .97;    // only a leaf or two away from their father: one more try with letters a little smaller
     }
     if (!have) throw std::runtime_error("no place found for this family");
     Z.apply(win.sc); best.give(win); out.sc = win.sc; out.trunk = win.trunk; out.can = win.can; out.br = limbs(R, win.base, win.trunk); say(1); return out;

@@ -67,7 +67,7 @@ public struct Artwork: Identifiable, Hashable, Sendable {
                 [Ornament("frame", Text3(ar: "الإطار المزخرف", tr: "Süslü çerçeve", en: "Ornate frame")), Ornament("panel", Text3(ar: "خلفية الاسم", tr: "İsim zemini", en: "Title panel")), Ornament("halo", Text3(ar: "الدائرة الذهبية", tr: "Altın halka", en: "Gold circle")), twigs, roots],
                 calm: ["frame", "roots", "dua", "late"], bare: ["roots", "late"]),
             art(.najd, Text3(ar: "باب نجد", tr: "Necid Kapısı", en: "Najd Gate"),
-                Text3(ar: "من أبواب نجد القديمة: شجرة من جصّ على جدار طيني، ولوحات بيضاء لمن رحل.", tr: "Eski Necid kapılarından: kerpiç duvarda alçıdan bir ağaç, vefat edenler için beyaz levhalar.", en: "From the old doors of Najd: a tree of gypsum on a clay wall, and white boards for those who have passed away."), .white,
+                Text3(ar: "من أبواب نجد القديمة: شجرة من جصّ على جدار طيني، ولوحات بيضاء لمن رحل.", tr: "Eski Necid kapılarından: kerpiç duvarda alçıdan bir ağaç, vefat edenler için beyaz levhalar.", en: "From the old doors of Najd: a tree of gypsum on a clay wall, and white panels for those who have passed away."), .white,
                 [Ornament("parapet", Text3(ar: "الشُّرفات", tr: "Mazgallar", en: "Battlements")), Ornament("bands", Text3(ar: "شريط الاسم", tr: "İsim kuşağı", en: "Bands beside the title")), Ornament("jambs", Text3(ar: "عمودا الباب", tr: "Kapı pervazı", en: "Door jambs")), Ornament("frieze", Text3(ar: "زخرفة الباب", tr: "Kapı süslemesi", en: "Door frieze")), twigs],
                 calm: ["parapet", "jambs", "dua", "late"], bare: ["late"]),
             art(.sadu, Text3(ar: "السدو", tr: "Sadu", en: "Sadu"),
@@ -84,7 +84,7 @@ public struct Artwork: Identifiable, Hashable, Sendable {
                 calm: ["frame", "braid", "dua", "late"], bare: ["late"]),
             art(.nakhla, Text3(ar: "الباسقة", tr: "Hurma", en: "Palm"),
                 Text3(ar: "نخلة باسقة، تحمل كل سعفةٍ منها أبًا وأبناءه، وذهبٌ لمن رحل.", tr: "Her dalı bir babayı ve çocuklarını taşıyan ulu bir hurma. Vefat edenler altın üzerinde.", en: "A tall date palm: each frond carries a father and his children, with gold for those who have passed away."), .gold,
-                [Ornament("frame", Text3(ar: "الإطار", tr: "Çerçeve", en: "Frame")), Ornament("word", Text3(ar: "كلمة «مشجّرة»", tr: "“Şecere” yazısı", en: "The word “Family tree”")), Ornament("bayt", Text3(ar: "بيت الشعر", tr: "Beyit", en: "Line of poetry"), engine: "verse"), Ornament("dates", Text3(ar: "عذوق التمر", tr: "Hurma salkımı", en: "Date clusters")), Ornament("dunes", Text3(ar: "الكثبان", tr: "Kumullar", en: "Dunes")), Ornament("guide", Text3(ar: "دليل القراءة", tr: "Okuma satırı", en: "How to read"))],
+                [Ornament("frame", Text3(ar: "الإطار", tr: "Çerçeve", en: "Frame")), Ornament("word", Text3(ar: "كلمة «مشجّرة»", tr: "“Şecere” yazısı", en: "The word “Family tree”")), Ornament("bayt", Text3(ar: "بيت الشعر", tr: "Beyit", en: "Line of poetry"), engine: "verse"), Ornament("dates", Text3(ar: "عذوق التمر", tr: "Hurma salkımı", en: "Date clusters")), Ornament("dunes", Text3(ar: "الكثبان", tr: "Kumullar", en: "Dunes")), Ornament("guide", Text3(ar: "دليل القراءة", tr: "Okuma rehberi", en: "Reading guide"))],
                 calm: ["frame", "dates", "dua", "late", "guide"], bare: ["dates", "late"], bareTitle: Text3(ar: "النخلة وحدها", tr: "Yalnız hurma", en: "Palm only")),
         ]
     }()

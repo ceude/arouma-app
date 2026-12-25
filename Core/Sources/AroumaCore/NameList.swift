@@ -43,7 +43,7 @@ public enum NameList {
         return [columns.map { $0[l] }] + list.map { p in
             let q = f.father(of: p.id), g = q.flatMap { f.father(of: $0.id) }
             return [String(number[p.id]!), p.name, q.map { String(number[$0.id]!) } ?? "", q?.name ?? "", g?.name ?? "", p.sex == .male ? Text3(ar: "ذكر", tr: "Erkek", en: "Male")[l] : Text3(ar: "أنثى", tr: "Kız", en: "Female")[l],
-                    p.passedAway ? Text3(ar: "متوفى", tr: "Rahmetli", en: "Deceased")[l] : "", p.birth?.text(l) ?? "", p.death?.text(l) ?? "", p.mother ?? "", p.note]
+                    p.passedAway ? Text3(ar: "متوفّى", tr: "Rahmetli", en: "Deceased")[l] : "", p.birth?.text(l) ?? "", p.death?.text(l) ?? "", p.mother ?? "", p.note]
         }
     }
     /// «تصدير الأسماء إلى Excel»: one file with every name. Reading it again gives the same tree.

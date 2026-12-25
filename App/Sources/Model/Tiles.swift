@@ -12,7 +12,8 @@ struct Tile: Hashable, Sendable {
     /// Scales at which tiles are drawn. Below the first one the picture of the whole sheet is sharp enough.
     static let scales: [Double] = [3, 6, 12]
     /// The scale for a zoom, nil when the whole picture will do. `base`: pixels per millimetre of that picture.
-    static func scale(for pixelsPerMM: Double, base: Double) -> Double? {
+    static func scale(for pixelsPerMM: Double, base: Double, look: Look) -> Double? {
+        let scales = look == .clean ? scales : scales.filter { $0 < Look.finest } + [Look.finest]
         guard pixelsPerMM > base * 1.25 else { return nil }
         return scales.first { $0 >= pixelsPerMM * 0.8 } ?? scales.last
     }

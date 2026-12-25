@@ -68,7 +68,7 @@ public enum BranchProblem: Error, Equatable, Sendable {
     case unknownBranch, nothingFound, notABranch
     public func text(_ l: Language) -> String {
         switch self {
-        case .unknownBranch: return Text3(ar: "هذا الفرع لم يُرسل من شجرتكم، أو أُلغي إرساله.", tr: "Bu dal sizin ağacınızdan gönderilmemiş ya da gönderimi iptal edilmiş.", en: "This branch was not sent from your tree, or the sending was cancelled.")[l]
+        case .unknownBranch: return Text3(ar: "هذا الفرع لم يُرسل من شجرتكم، أو أُلغي إرساله.", tr: "Bu dal sizin ağacınızdan gönderilmemiş ya da gönderimi iptal edilmiş.", en: "This branch was not sent from your tree, or it was cancelled.")[l]
         case .nothingFound: return Text3(ar: "لم نجد في الرسالة أسماء هذا الفرع.", tr: "Mesajda bu dalın isimlerini bulamadık.", en: "We did not find the names of this branch in the message.")[l]
         case .notABranch: return Text3(ar: "هذه الشجرة ليست فرعًا وصلك من قريب.", tr: "Bu ağaç, bir akrabanızdan gelen bir dal değil.", en: "This tree is not a branch that a relative sent to you.")[l]
         }
@@ -178,7 +178,7 @@ public struct BranchReview: Sendable {
             var n = 0, s = [p.id]; while let i = s.popLast() { n += 1; s += (kids[i] ?? []).filter { !known($0) } }
             let c = t.children(of: p.id), same = family.children(of: p.father!).contains { sent[$0.id] == nil && Letters.key($0.name) == Letters.key(p.name) && $0.sex == p.sex }
             let gone = !family.contains(p.father!)
-            o.append(Change(id: "n\(p.id)", kind: .new, title: line(p.id), detail: BranchReview.childrenText(c, of: p), conflict: gone ? Text3(ar: "أبوه لم يعد في شجرتك", tr: "Babası artık ağacınızda yok", en: "The father is no longer in your tree") : same ? Text3(ar: "أضفته أنت أيضًا، فيُجمعان في اسم واحد", tr: "Siz de eklemişsiniz, tek isimde birleşir", en: "You added this name too; both become one") : nil, names: n, person: p.id))
+            o.append(Change(id: "n\(p.id)", kind: .new, title: line(p.id), detail: BranchReview.childrenText(c, of: p), conflict: gone ? Text3(ar: "الأب لم يعد في شجرتك", tr: "Babası artık ağacınızda yok", en: "The father is no longer in your tree") : same ? Text3(ar: "أضفته أنت أيضًا، فيُجمعان في اسم واحد", tr: "Siz de eklemişsiniz, tek isimde birleşir", en: "You added this name too; both become one") : nil, names: n, person: p.id))
         }
         // corrected and moved names
         for p in list { guard let s = sent[p.id], let mine = family[p.id] else { continue }
@@ -190,7 +190,7 @@ public struct BranchReview: Sendable {
             if p.id != r.head, let f = p.father, f != s.father, mine.father != f {
                 let from = s.father.flatMap { sent[$0]?.name } ?? "", to = now[f]?.name ?? ""
                 let n = t.branchCount(p.id)
-                o.append(Change(id: "m\(p.id)", kind: .moved, title: line(p.id), detail: Text3(ar: "أبوه الآن \(to) بدل \(from)", tr: "Babası \(from) yerine \(to)", en: "Father is now \(to) instead of \(from)"), conflict: mine.father != s.father ? Text3(ar: "ونقلته أنت أيضًا", tr: "Siz de taşımışsınız", en: "You moved this name too") : nil, names: n, person: p.id))
+                o.append(Change(id: "m\(p.id)", kind: .moved, title: line(p.id), detail: Text3(ar: "\(p.sex == .male ? "أبوه" : "أبوها") الآن \(to) بدل \(from)", tr: "Babası \(from) yerine \(to)", en: "Father is now \(to) instead of \(from)"), conflict: mine.father != s.father ? Text3(ar: "ونقلته أنت أيضًا", tr: "Siz de taşımışsınız", en: "You moved this name too") : nil, names: n, person: p.id))
             }
         }
         // removed names; whoever stood below a removed one belongs to his line
@@ -202,12 +202,12 @@ public struct BranchReview: Sendable {
             let own = family.branch(s.id).filter { sent[$0.id] == nil }.count
             o.append(Change(id: "r\(s.id)", kind: .removed, title: s.father.flatMap { sent[$0] ?? family[$0] }.map { Lineage.join([s.name, $0.name], sexes: [s.sex, $0.sex], l) } ?? s.name,
                             detail: twice ? Text3(ar: "كان مكتوبًا مرتين", tr: "İki kez yazılmıştı", en: "Was written twice") : below > 0 ? Text3(ar: "ومعه \(Grammar.count(below, .name, .ar))", tr: "Altındaki \(below) isimle birlikte", en: "Together with \(Grammar.count(below, .name, .en)) below") : Text3(ar: "", tr: "", en: ""),
-                            conflict: own > 0 ? Text3(ar: "أضفت تحته \(Grammar.count(own, .name, .ar, role: .object))، وتبقى عندك", tr: "Altına \(own) isim eklemişsiniz, onlar kalır", en: "You added \(Grammar.count(own, .name, .en)) below; they stay") : nil, names: below + 1, person: s.id))
+                            conflict: own > 0 ? Text3(ar: "أضفت تحته \(Grammar.count(own, .name, .ar, role: .object))، وما أضفته يبقى", tr: "Altına \(own) isim eklemişsiniz, eklediğiniz kalır", en: "You added \(Grammar.count(own, .name, .en)) below; what you added stays") : nil, names: below + 1, person: s.id))
         }
         // order of brothers and sisters
         for p in list where known(p.id) && family.contains(p.id) {
             let was = share.sent.filter { $0.father == p.id }.sorted { ($0.order, $0.id) < ($1.order, $1.id) }.map(\.id).filter { now[$0]?.father == p.id }, isNow = (kids[p.id] ?? []).filter(Set(was).contains)
-            if was != isNow, family.childIDs(of: p.id).filter(Set(was).contains) != isNow { o.append(Change(id: "o\(p.id)", kind: .order, title: line(p.id), detail: Text3(ar: "تغيّر ترتيب أبنائه", tr: "Çocuklarının sırası değişti", en: "The order of the children changed"), conflict: nil, names: 1, person: p.id)) }
+            if was != isNow, family.childIDs(of: p.id).filter(Set(was).contains) != isNow { o.append(Change(id: "o\(p.id)", kind: .order, title: line(p.id), detail: Text3(ar: "تغيّر ترتيب \(p.sex == .male ? "أبنائه" : "أبنائها")", tr: "Çocuklarının sırası değişti", en: "The order of the children changed"), conflict: nil, names: 1, person: p.id)) }
         }
         changes = o
         accepted = Set(o.filter { !($0.kind == .removed && careful) && !($0.conflict != nil && $0.kind == .new && !family.contains(now[$0.person]?.father ?? -1)) }.map(\.id))
@@ -223,7 +223,7 @@ public struct BranchReview: Sendable {
         var d: [Difference] = []
         if a.name != b.name { d.append(Difference(Text3(ar: "كان: \(a.name)", tr: "Önceki: \(a.name)", en: "Was: \(a.name)"), \.name, b.name)) }
         if a.spelling != b.spelling, let s = b.spelling { d.append(Difference(Text3(ar: "يُكتب: \(s)", tr: "Arapça yazılışı: \(s)", en: "Arabic spelling: \(s)"), \.spelling, s)) }
-        if a.sex != b.sex { d.append(Difference(b.sex == .female ? Text3(ar: "صارت: ابنة", tr: "Kız olarak düzeltildi", en: "Now a daughter") : Text3(ar: "صار: ابنًا", tr: "Erkek olarak düzeltildi", en: "Now a son"), \.sex, b.sex)) }
+        if a.sex != b.sex { d.append(Difference(b.sex == .female ? Text3(ar: "صُحّح إلى ابنة", tr: "Kız olarak düzeltildi", en: "Corrected to daughter") : Text3(ar: "صُحّح إلى ابن", tr: "Erkek olarak düzeltildi", en: "Corrected to son"), \.sex, b.sex)) }
         if a.passedAway != b.passedAway { d.append(Difference(b.passedAway ? (b.sex == .male ? Text3(ar: "صار: رحمه الله", tr: "Rahmetli olarak işaretledi", en: "Marked as passed away") : Text3(ar: "صارت: رحمها الله", tr: "Rahmetli olarak işaretledi", en: "Marked as passed away")) : Text3(ar: "على قيد الحياة", tr: "Hayatta", en: "Living"), \.passedAway, b.passedAway)) }
         if a.birth != b.birth { d.append(Difference(b.birth.map { Text3(ar: "الميلاد: \($0.text(.ar))", tr: "Doğum: \($0.text(.tr))", en: "Born: \($0.text(.en))") } ?? Text3(ar: "حُذف تاريخ الميلاد", tr: "Doğum tarihi silindi", en: "Date of birth removed"), \.birth, b.birth)) }
         if a.death != b.death { d.append(Difference(b.death.map { Text3(ar: "الوفاة: \($0.text(.ar))", tr: "Vefat: \($0.text(.tr))", en: "Died: \($0.text(.en))") } ?? Text3(ar: "حُذف تاريخ الوفاة", tr: "Vefat tarihi silindi", en: "Date of death removed"), \.death, b.death)) }
@@ -248,16 +248,16 @@ public struct BranchReview: Sendable {
     public var removed: Int { total([.removed]) }
     /// First line: «أضاف عثمان 14 اسمًا»; second line: «وعدّل 3 أسماء، وحذف اسمًا واحدًا.» (may be empty).
     public func summary(_ l: Language) -> (first: String, second: String) {
-        let who = Lineage.firstName(of: share.to)
+        let who = Lineage.firstName(of: share.to), she = Grammar.isWoman(who)
         var parts: [String] = []
         for (n, ar, tr, en) in [(added, "أضاف", "ekledi", "added"), (corrected, "عدّل", "düzeltti", "corrected"), (removed, "حذف", "sildi", "removed")] where n > 0 {
             switch l {
-            case .ar: parts.append("\(ar) \(Grammar.count(n, .name, .ar, role: .object))")
+            case .ar: parts.append("\(ar)\(she ? "ت" : "") \(Grammar.count(n, .name, .ar, role: .object))")
             case .tr: parts.append(ar == "أضاف" ? "\(n == 1 ? "bir" : String(n)) isim \(tr)" : "\(n == 1 ? "bir" : String(n)) ismi \(tr)")
             case .en: parts.append("\(en) \(Grammar.count(n, .name, .en))")
             }
         }
-        guard !parts.isEmpty else { return (Text3(ar: who.isEmpty ? "لا تغيير في هذا الفرع" : "لم يغيّر \(who) شيئًا", tr: who.isEmpty ? "Bu dalda değişiklik yok" : "\(who) bir şey değiştirmedi", en: who.isEmpty ? "Nothing changed in this branch" : "\(who) changed nothing")[l], "") }
+        guard !parts.isEmpty else { return (Text3(ar: who.isEmpty ? "لا تغيير في هذا الفرع" : "\(she ? "لم تغيّر" : "لم يغيّر") \(who) شيئًا", tr: who.isEmpty ? "Bu dalda değişiklik yok" : "\(who) bir şey değiştirmedi", en: who.isEmpty ? "Nothing changed in this branch" : "\(who) changed nothing")[l], "") }
         func up(_ s: String) -> String { Grammar.sentence(s, l) }
         let rest = Array(parts.dropFirst())
         switch l {

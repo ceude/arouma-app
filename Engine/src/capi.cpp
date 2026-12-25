@@ -36,18 +36,24 @@ struct File {
     Sink sink() { return [this](const uint8_t* d, size_t n) { if (std::fwrite(d, 1, n, f) != n) throw std::runtime_error("cannot write " + path); }; }
     void keep() { bool ok = std::fflush(f) == 0; ok = std::fclose(f) == 0 && ok; f = nullptr; if (ok) { std::remove(path.c_str()); ok = std::rename(part.c_str(), path.c_str()) == 0; } if (!ok) { std::remove(part.c_str()); throw std::runtime_error("cannot write " + path); } }
 };
-/// Repeated slanting text: pale letters with a thin dark rim, so it can be read on ivory and on night green.
+/// Repeated slanting text: pale letters with a thin dark rim, so it can be read on ivory and on night green. It is anchored in the middle of the
+/// sheet, so pieces of the sheet that are marked one by one fit together.
 struct Watermark {
-    Path one; SkRect box = SkRect::MakeEmpty(); double em = 0; int w, h;
-    Watermark(const std::string& t, int w_, int h_) : w(w_), h(h_) {
+    Path one; SkRect box = SkRect::MakeEmpty(); double em = 0;
+    /// size: of the letters in pixels; widest: the longest a line of text may become.
+    Watermark(const std::string& t, double size, double widest) {
         std::string font = has_arabic(t) ? "Amiri-Bold.ttf" : "Fondamento-Regular.ttf"; if (!font_covers(t, font)) font = "Amiri-Bold.ttf";
-        const double m = std::min(w, h); TextOpt o; em = o.size = m * .066; one = text_path(t, font, o); box = tight(one); if (box.width() > m * .55) { em = o.size = o.size * m * .55 / box.width(); one = text_path(t, font, o); box = tight(one); } if (box.isEmpty()) throw std::runtime_error("empty watermark");
+        TextOpt o; em = o.size = size; one = text_path(t, font, o); box = tight(one); if (box.width() > widest) { em = o.size = o.size * widest / box.width(); one = text_path(t, font, o); box = tight(one); } if (box.isEmpty()) throw std::runtime_error("empty watermark");
     }
-    void draw(uint8_t* rgba, size_t stride, int y0, int n) const {
-        auto s = SkSurfaces::WrapPixels(SkImageInfo::Make(w, n, kRGBA_8888_SkColorType, kPremul_SkAlphaType), rgba, stride); if (!s) throw std::bad_alloc(); auto* c = s->getCanvas(); c->translate(0, float(-y0)); c->translate(w * .5f, h * .5f); c->rotate(-32);
-        const double R = std::hypot(w, h) / 2 + em, dx = box.width() + em * 2.2, dy = em * 3.0; const int nx = int(std::ceil(R / dx)) + 1, ny = int(std::ceil(R / dy)); const float line = float(std::max(.7, em * .030));
-        SkPaint dark = stroke("#1a120a", line * 2, .16), pale = fill("#ffffff", .25);
-        for (int j = -ny; j <= ny; j++) for (int i = -nx; i <= nx; i++) { double x = (i + (j & 1 ? .5 : 0)) * dx, y = j * dy; SkRect b = box.makeOffset(float(x - box.centerX()), float(y - box.centerY())); if (c->quickReject(b.makeOutset(line * 2, line * 2))) continue; c->save(); c->translate(float(x - box.centerX()), float(y - box.centerY())); c->drawPath(one, dark); c->drawPath(one, pale); c->restore(); }
+    /// The one for a whole picture of w × h pixels.
+    static Watermark whole(const std::string& t, int w, int h) { const double m = std::min(w, h); return Watermark(t, m * .074, m * .55); }
+    /// cx, cy: the middle of the sheet in pixels, seen from the corner of this piece.
+    void draw(uint8_t* rgba, size_t stride, int w, int h, double cx, double cy, double strength) const {
+        auto s = SkSurfaces::WrapPixels(SkImageInfo::Make(w, h, kRGBA_8888_SkColorType, kPremul_SkAlphaType), rgba, stride); if (!s) throw std::bad_alloc(); auto* c = s->getCanvas(); c->translate(float(cx), float(cy)); c->rotate(-32);
+        SkMatrix back; if (!c->getTotalMatrix().invert(&back)) return; const SkRect seen = back.mapRect(SkRect::MakeWH(float(w), float(h)));
+        const double dx = box.width() + em * 2.2, dy = em * 3.0; const float line = float(std::max(.8, em * .034)); const int j0 = int(std::floor((seen.top() - em * 2) / dy)), j1 = int(std::ceil((seen.bottom() + em * 2) / dy)), i0 = int(std::floor(seen.left() / dx)) - 2, i1 = int(std::ceil(seen.right() / dx)) + 1;
+        SkPaint dark = stroke("#1a120a", line * 2, .30 * strength), pale = fill("#ffffff", .38 * strength);
+        for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { double x = (i + (j & 1 ? .5 : 0)) * dx, y = j * dy; SkRect b = box.makeOffset(float(x - box.centerX()), float(y - box.centerY())); if (c->quickReject(b.makeOutset(line * 2, line * 2))) continue; c->save(); c->translate(float(x - box.centerX()), float(y - box.centerY())); c->drawPath(one, dark); c->drawPath(one, pale); c->restore(); }
     }
 };
 }  // namespace
@@ -73,6 +79,12 @@ void ar_size(const ar_sheet* s, double* w, double* h) { if (w) *w = s ? s->W : 0
 bool ar_render(ar_sheet* s, double k, int x, int y, int w, int h, uint8_t* rgba, size_t stride, ar_progress cb, void* user) {
     try { return s && rgba && w > 0 && h > 0 && stride >= size_t(w) * 4 && pixels(s, k, x, y, w, h, rgba, stride, progress(cb, user)); } catch (...) { return false; }
 }
+bool ar_mark(const ar_sheet* s, double k, int x, int y, int w, int h, uint8_t* rgba, size_t stride, const char* mark, double size, double strength) {
+    try {
+        if (!s || !rgba || w < 1 || h < 1 || stride < size_t(w) * 4 || !mark || !*mark || !(k > 0) || !(size > 1) || !(strength > 0 && strength <= 1)) return false;
+        Watermark(mark, size, size * 40).draw(rgba, stride, w, h, s->W * k * .5 - x, s->H * k * .5 - y, strength); return true;
+    } catch (...) { return false; }
+}
 bool ar_write_pdf(ar_sheet* s, double k, double bleed, const char* path, const char* title, ar_progress cb, void* user) {
     try {
         if (!s || !path || !(k > 0) || !(bleed >= 0)) return false;
@@ -82,11 +94,11 @@ bool ar_write_pdf(ar_sheet* s, double k, double bleed, const char* path, const c
         f.keep(); if (p) p(1); return true;
     } catch (...) { return false; }
 }
-bool ar_write_jpeg(ar_sheet* s, int longest, int quality, const char* mark, const char* path, ar_progress cb, void* user) {
+bool ar_write_jpeg(ar_sheet* s, int longest, int quality, const char* mark, double strength, const char* path, ar_progress cb, void* user) {
     try {
-        if (!s || !path || longest < 1) return false;
-        File f(path); const Progress p = progress(cb, user); const double k = longest / std::max(s->W, s->H); const int w = std::max(1, int(std::lround(s->W * k))), h = std::max(1, int(std::lround(s->H * k))); std::optional<Watermark> m; if (mark && *mark) m.emplace(mark, w, h);
-        JpegWriter j(f.sink(), w, h, quality, k, true); if (!strips(s, k, 0, 0, w, h, p, [&](uint8_t* px, size_t st, int y, int n) { if (m) m->draw(px, st, y, n); j.rows(px, st, n); })) return false;
+        if (!s || !path || longest < 1 || (mark && *mark && !(strength > 0 && strength <= 1))) return false;
+        File f(path); const Progress p = progress(cb, user); const double k = longest / std::max(s->W, s->H); const int w = std::max(1, int(std::lround(s->W * k))), h = std::max(1, int(std::lround(s->H * k))); std::optional<Watermark> m; if (mark && *mark) m.emplace(Watermark::whole(mark, w, h));
+        JpegWriter j(f.sink(), w, h, quality, k, true); if (!strips(s, k, 0, 0, w, h, p, [&](uint8_t* px, size_t st, int y, int n) { if (m) m->draw(px, st, w, n, w * .5, h * .5 - y, strength); j.rows(px, st, n); })) return false;
         j.finish(); f.keep(); if (p) p(1); return true;
     } catch (...) { return false; }
 }

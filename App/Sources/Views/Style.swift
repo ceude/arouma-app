@@ -119,8 +119,8 @@ struct BigButton: View {
     init(_ t: String, _ kind: Kind = .green, icon: Icon? = nil, size: CGFloat = 17, height: CGFloat = 54, color: Color? = nil, enabled: Bool = true, busy: Bool = false, action: @escaping () -> Void) {
         title = t; self.kind = kind; self.icon = icon; self.size = size; self.height = height; self.color = color; self.enabled = enabled; self.busy = busy; self.action = action
     }
-    private var ground: Color { !enabled ? Color(hex: 0xD3D4CB) : kind == .green ? .green : kind == .gold ? .gold : .clear }
-    private var letters: Color { !enabled ? Color(hex: 0x4E5852) : color ?? (kind == .green ? .light : kind == .gold ? .ink : .green) }
+    private var ground: Color { !enabled ? Color(hex: 0xD3D4CB) : kind == .green ? .forest : kind == .gold ? .gold : .clear }
+    private var letters: Color { !enabled ? Color(hex: 0x4E5852) : color ?? (kind == .green ? .light : kind == .gold ? .ink : .forest) }
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
@@ -138,14 +138,14 @@ struct BigButton: View {
 /// A line of text that can be pressed.
 struct LinkButton: View {
     let title: String, icon: Icon?, size: CGFloat, height: CGFloat, color: Color, action: () -> Void
-    init(_ t: String, icon: Icon? = nil, size: CGFloat = 15.5, height: CGFloat = 48, color: Color = .green, action: @escaping () -> Void) { title = t; self.icon = icon; self.size = size; self.height = height; self.color = color; self.action = action }
+    init(_ t: String, icon: Icon? = nil, size: CGFloat = 15.5, height: CGFloat = 48, color: Color = .forest, action: @escaping () -> Void) { title = t; self.icon = icon; self.size = size; self.height = height; self.color = color; self.action = action }
     var body: some View {
         Button(action: action) { HStack(spacing: 8) { if let icon { IconView(icon, 20) }; Text(title).plex(size, .bold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }.foregroundStyle(color).frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle()) }.buttonStyle(Pressed())
     }
 }
 struct IconButton: View {
     let icon: Icon, label: String, size: CGFloat, color: Color, action: () -> Void
-    init(_ i: Icon, _ label: String, size: CGFloat = 22, color: Color = .green, action: @escaping () -> Void) { icon = i; self.label = label; self.size = size; self.color = color; self.action = action }
+    init(_ i: Icon, _ label: String, size: CGFloat = 22, color: Color = .forest, action: @escaping () -> Void) { icon = i; self.label = label; self.size = size; self.color = color; self.action = action }
     var body: some View { Button(action: action) { IconView(icon, size).foregroundStyle(color).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle()) }.buttonStyle(Pressed()).accessibilityLabel(Text(label)) }
 }
 struct Chip<Label: View>: View {
@@ -216,7 +216,7 @@ struct NameField: View {
     @Binding var text: String
     init(_ sample: String, _ text: Binding<String>, label: String, size: CGFloat = 20, height: CGFloat = 54, ground: Color = .white, strong: Bool = false, onSubmit: (() -> Void)? = nil) { self.sample = sample; _text = text; self.label = label; self.size = size; self.height = height; self.ground = ground; self.strong = strong; self.onSubmit = onSubmit }
     var body: some View {
-        TextField(text: $text, prompt: Text(sample).foregroundStyle(Color.chevron)) { Text(label) }
+        TextField(text: $text, prompt: Text(verbatim: "")) { Text(label) }.example(sample, shown: text.isEmpty)
             .font(.custom("Amiri-Regular", size: size, relativeTo: .body)).foregroundStyle(Color.ink).autocorrectionDisabled().textInputAutocapitalization(.words).onSubmit { onSubmit?() }
             .padding(.horizontal, 16).frame(minHeight: height).background(ground, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(strong ? Color.forest : Color.border, lineWidth: strong ? 2 : 1.5) }
             .accessibilityLabel(Text(label))
@@ -297,7 +297,9 @@ struct Header<Right: View>: View {
         .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 4)
     }
 }
-extension Header where Right == Color { init(_ title: String = "", sub: String? = nil, back: (() -> Void)? = nil) { self.init(title, sub: sub, back: back) { Color.clear } } }
+extension Header where Right == NoButton { init(_ title: String = "", sub: String? = nil, back: (() -> Void)? = nil) { self.init(title, sub: sub, back: back) { NoButton() } } }
+/// As wide as the button on the other side, so that the title stands in the middle.
+struct NoButton: View { var body: some View { Color.clear.frame(width: 48, height: 48).accessibilityHidden(true) } }
 
 /// A page that fills the screen: what stands after a `Spacer` stays at the bottom, and everything scrolls when the letters are large.
 struct Page<Top: View, Content: View>: View {
@@ -320,10 +322,18 @@ struct Shelf<Content: View>: View {
     var body: some View { content.frame(maxWidth: .infinity, alignment: .leading).background { UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius).fill(ground).shadow(color: Color.ink.opacity(0.2), radius: 15, y: -8).ignoresSafeArea(edges: .bottom) } }
 }
 extension View {
+    /// The example in an empty field. The one of the system goes by the language of the phone and stands on the wrong side when the app speaks another one.
+    func example(_ t: String, shown: Bool) -> some View { overlay(alignment: .leading) { if shown { Text(t).foregroundStyle(Color.chevron).lineLimit(1).minimumScaleFactor(0.7).allowsHitTesting(false).accessibilityHidden(true) } } }
     func lifted() -> some View { shadow(color: Color.ink.opacity(0.18), radius: 10, y: 6) }
     func hung() -> some View { shadow(color: Color.ink.opacity(0.22), radius: 9, y: 8) }
     /// Questions and small choices on a sheet from below, in the colours of the app.
     func lowSheet<S: View>(_ shown: Binding<Bool>, @ViewBuilder _ s: @escaping () -> S) -> some View { sheet(isPresented: shown) { LowSheet { s() } } }
+}
+/// The content of a shelf. With very large letters it becomes taller than the screen and is scrolled.
+struct Fitting<Content: View>: View {
+    @ViewBuilder let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View { ViewThatFits(in: .vertical) { content; ScrollView { content }.scrollBounceBehavior(.basedOnSize) } }
 }
 struct LowSheet<Content: View>: View {
     @ViewBuilder let content: Content

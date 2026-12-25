@@ -14,7 +14,7 @@ public enum BranchText {
     /// The message. It is written in the language of the family.
     public static func write(_ p: BranchPackage) -> String {
         let l = p.language, list = numbered(p.people), name = p.people.first?.name ?? ""
-        var o = [Text3(ar: "*\(Lineage.branchName(name, .ar)) من شجرة \(p.title)*", tr: "*\(p.title) ağacından \(Lineage.branchName(name, .tr))*", en: "*\(Lineage.branchName(name, .en)) of the \(p.title) tree*")[l],
+        var o = [Text3(ar: "*\(Lineage.branchName(name, .ar)) من شجرة \(p.title)*", tr: "*\(p.title) ağacından \(Lineage.branchName(name, .tr))*", en: "*\(Lineage.branchName(name, .en)) of the \(Grammar.withoutThe(p.title)) tree*")[l],
                  Text3(ar: "صحّح ما تراه خطأ، واكتب كل اسم ناقص تحت أبيه، ثم أعد الرسالة كاملة. مثال: 1.4 فهد", tr: "Yanlış olanı düzeltin, eksik isimleri babasının altına yazın, sonra mesajın tamamını geri yollayın. Örnek: 1.4 Fatih", en: "Correct what is wrong, write every missing name below the father, then send the whole message back. Example: 1.4 Fahad")[l], ""]
         for (n, q) in list {
             var s = n + " " + q.name

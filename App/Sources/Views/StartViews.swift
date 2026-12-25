@@ -7,17 +7,19 @@ struct WelcomePage: View {
     @Environment(AppModel.self) private var app
     @State private var menu = false
     @State private var opening = false
+    @State private var trees: [FamilyStore.Entry] = []
     var body: some View {
         let l = app.language
         ZStack(alignment: .topLeading) {
             Page(ground: .night, spacing: 8, side: 26, bottom: 8) { EmptyView() } content: {
-                Image(l == .ar ? "welcome" : "welcome_tr").resizable().scaledToFill().frame(height: 440, alignment: .top).clipped()
+                Image("welcome" + T.ofPicture[l]).resizable().scaledToFill().frame(height: 440, alignment: .top).clipped()
                     .overlay(alignment: .bottom) { LinearGradient(colors: [Color.night.opacity(0), .night], startPoint: .top, endPoint: .bottom).frame(height: 72) }
                     .padding(.horizontal, -26).accessibilityLabel(Text(T.welcomePicture[l]))
                 Heading(T.welcomeTitle[l], l == .ar ? 46 : 38, color: .gold, lineHeight: 1.3, side: .middle).padding(.top, 10)
                 Para(T.welcomeText[l], 17, color: Color(hex: 0xE9E6DA), side: .middle)
                 Spacer(minLength: 12)
                 VStack(spacing: 2) {
+                    ForEach(trees.prefix(3)) { e in BigButton(e.title.isEmpty ? T.otherTrees[l] : e.title, .outline, size: 16, height: 48, color: .gold) { app.open(e.id) }.padding(.bottom, 8) }
                     BigButton(T.welcomeStart[l], .gold) { app.go(.start) }.accessibilityIdentifier("start")
                     BigButton(T.welcomeBranch[l], .plain, size: 16, height: 48, color: .gold) { opening = true }
                     BigButton(T.welcomeBackup[l], .plain, size: 15, height: 46, color: Color(hex: 0xE9E6DA)) { opening = true }
@@ -44,7 +46,8 @@ struct WelcomePage: View {
             .padding(.horizontal, 16).padding(.top, 8)
         }
         .background(Color.night.ignoresSafeArea())
-        .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
+        .onAppear { trees = app.others }
+        .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r, in: app) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
     }
 }
 enum LanguageName { static let all: [(Language, String)] = [(.ar, "العربية"), (.tr, "Türkçe"), (.en, "English")] }
@@ -75,14 +78,14 @@ struct StartPage: View {
             Spacer(minLength: 4)
             if editing && !empty { BigButton(T.save[l]) { save() } } else {
                 VStack(spacing: 8) {
-                    BigButton(T.startTree[l]) { if ready { start(); app.path = [.addNames(app.family!.rootID!)] } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
+                    BigButton(T.startTree[l]) { if ready { start() }; if ready, let r = app.family?.rootID { app.path = [.addNames(r)] } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
                     BigButton(T.haveList[l], .outline, size: 16) { start(); app.path = [.paste(nil)] }
                 }
             }
         }
         .onAppear { if !loaded { loaded = true; if editing, let f = app.family { title = f.title; founder = f.founder; script = f.script } } }
     }
-    private var ready: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty && !founder.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var ready: Bool { !Letters.clean(title).isEmpty && !Letters.clean(founder).isEmpty }
     private func start() {
         if app.family?.count == 0 { let t = title, f = founder, s = script, l = app.language; app.edit { e in e.setTitle(t); e.setFounder(f); if l != .ar { e.setScript(s) } }; if app.family?.rootID != nil || f.isEmpty { return } }
         app.begin(title: title, founder: founder, script: app.language == .ar ? nil : script)
@@ -120,7 +123,7 @@ struct TitlePlate: View {
             .task(id: "\(title)|\(script)|\(language)") {
                 try? await Task.sleep(nanoseconds: 350_000_000); if Task.isCancelled { return }
                 let t = title.isEmpty ? T.familyNameSample[language] : title
-                guard let j = try? ArtJob(titleOf: t, founder: T.founderSample[language], language: language, script: script), let r = try? await app.studio.region(j, x: 146.5, y: 61, width: 407, height: 98, scale: 2.6), !Task.isCancelled, let c = r.cgImage else { return }
+                guard let j = try? ArtJob(titleOf: t, founder: T.founderSample[language], language: language, script: script), let r = try? await app.studio.region(j, x: 146.5, y: 61, width: 407, height: 98, scale: 2.6, look: .clean), !Task.isCancelled, let c = r.cgImage else { return }
                 image = UIImage(cgImage: c)
             }
     }
@@ -151,7 +154,7 @@ struct AddNamesPage: View {
                         entry(l, first: kids.isEmpty)
                         kind(l)
                         if kids.isEmpty { ways(l).padding(.top, 24) } else { list(kids, l) }
-                        if !kids.isEmpty, let n = model.next, let f { LinkButton(T.nextKids(Lineage.childrenHeading(of: n.id, in: f, l), l), height: 44) { app.swap(.addNames(n.id)) }.accessibilityIdentifier("next-father") }
+                        if !kids.isEmpty, let n = model.next, let f { LinkButton(T.nextKids(Lineage.childrenHeading(of: n.id, in: f, l), l), height: 44) { if model.canAdd { model.add() }; app.swap(.addNames(n.id)) }.accessibilityIdentifier("next-father") }
                         if !kids.isEmpty { ways(l).padding(.top, 6) }
                     }
                     .padding(.horizontal, 20).padding(.top, kids.isEmpty ? 20 : 14).padding(.bottom, 16)
@@ -162,7 +165,7 @@ struct AddNamesPage: View {
         .background(Color.page.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         .onAppear { if !kids.isEmpty { typing = true } }
         .lowSheet($speaking) { VoiceSheet { n in model.add(n) } }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
     }
     private func leave() { if model.canAdd { model.add() }; app.back() }
     private func entry(_ l: Language, first: Bool) -> some View {

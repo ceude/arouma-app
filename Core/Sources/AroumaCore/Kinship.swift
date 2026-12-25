@@ -69,15 +69,15 @@ public struct Kinship: Hashable, Sendable {
     public func meeting(_ l: Language) -> String? {
         guard stepsUp > 0, stepsDown > 0 else { return nil }
         let f = upSex.last! == .male, n = ancestorLine[l]! + (lateAncestor ? Text3(ar: f ? "، رحمه الله" : "، رحمها الله", tr: ", rahmetli", en: ", deceased")[l] : "")
-        let to = downNames.last!
+        let to = downNames.last!, viaFather = downSex[downSex.count - 2] == .male
         switch l {
         case .ar:
             if stepsUp == stepsDown { return "\(n): " + (stepsUp == 1 ? (f ? "والدكما" : "والدتكما") : stepsUp == 2 ? (f ? "جدّكما" : "جدّتكما") : f ? "من أجدادكما" : "من جدّاتكما") }
-            let w = stepsDown == 1 ? (f ? "والد" : "والدة") : stepsDown == 2 ? (f ? "جدّ" : "جدّة") : stepsDown == 3 ? (f ? "جدّ والد" : "جدّة والد") : f ? "من أجداد" : "من جدّات"
+            let w = stepsDown == 1 ? (f ? "والد" : "والدة") : stepsDown == 2 ? (f ? "جدّ" : "جدّة") : stepsDown == 3 ? (f ? "جدّ " : "جدّة ") + (viaFather ? "والد" : "والدة") : f ? "من أجداد" : "من جدّات"
             return "\(n): \(Kinship.forefather(upSex, .ar))، و\(w) \(to)"
         case .tr:
             if stepsUp == stepsDown { return "\(n): ikinizin de \(stepsUp == 1 ? (f ? "babası" : "annesi") : stepsUp == 2 ? (f ? "dedesi" : "büyükannesi") : "atası")" }
-            let w = stepsDown == 1 ? (f ? "babası" : "annesi") : stepsDown == 2 ? (f ? "dedesi" : "büyükannesi") : stepsDown == 3 ? "babasının dedesi" : "atası"
+            let w = stepsDown == 1 ? (f ? "babası" : "annesi") : stepsDown == 2 ? (f ? "dedesi" : "büyükannesi") : stepsDown == 3 ? (viaFather ? "babasının " : "annesinin ") + (f ? "dedesi" : "büyükannesi") : "atası"
             return "\(n): sizin \(Kinship.forefather(upSex, .tr)), onun \(w)"
         case .en:
             if stepsUp == stepsDown { return "\(n): \(stepsUp == 1 ? (f ? "father" : "mother") : Kinship.great(stepsUp - 2) + (f ? "grandfather" : "grandmother")) of you both" }

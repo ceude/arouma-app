@@ -6,7 +6,7 @@ namespace ar::shamsa {
 using S = size_t;
 static std::string face(const std::string& n, bool latin) {
     std::vector<std::string> F = latin ? std::vector<std::string>{"Fondamento-Italic.ttf", "Amiri-Bold.ttf"} : std::vector<std::string>{"Amiri-Bold.ttf", "Fondamento-Italic.ttf"}; if (latin == has_arabic(n) && has_arabic(n) != has_latin(n)) std::swap(F[0], F[1]);
-    for (auto& f : F) if (font_covers(n, f)) return f; throw std::runtime_error("This name holds a character that cannot be written: " + n);
+    for (auto& f : F) if (font_covers(n, f)) return f; return "Amiri-Bold.ttf";
 }
 static Path centred(const Path& p) { auto b = tight(p); return moved(p, -(b.left() + b.right()) / 2, -(b.top() + b.bottom()) / 2); }
 static Path on_two_lines(const std::string& n, const std::string& font) {   // broken at the space that gives the most even lines; empty if there is none
@@ -15,7 +15,7 @@ static Path on_two_lines(const std::string& n, const std::string& font) {   // b
 static Pts hull_of(const Path& t) { Region g; g.r.emplace_back(); for (auto& r : rings(t, 8, 8)) g.r[0].insert(g.r[0].end(), r.begin(), r.end()); return g.r[0].empty() ? Pts{} : g.hull(); }
 static std::pair<double, double> reach_of(const Pts& H) { double br = 1e9, bs = 1e9, bd = 0; for (int i = -6; i <= 6; i++) { double dy = .02 * i, m = 0; for (auto& q : H) m = std::max(m, std::hypot(q.x, q.y - dy)); if (m + std::abs(dy) * .35 < bs) bs = m + std::abs(dy) * .35, br = m, bd = dy; } return {br, bd}; }
 Kin::Kin(Family& fam, bool latin_) : f(fam), latin(latin_) {
-    if (f.size() < 2) throw std::runtime_error("A family tree needs at least two people."); int n = int(f.size()); for (int i = 0; i < n; i++) ix[f.all[S(i)].get()] = i, G = std::max(G, f.all[S(i)]->gen); lv.resize(S(std::max(G, 4) + 1)); for (auto* p : walk(f.root())) lv[S(p->gen)].push_back(p);
+    if (f.size() == 0) throw std::runtime_error("The family is empty."); int n = int(f.size()); for (int i = 0; i < n; i++) ix[f.all[S(i)].get()] = i, G = std::max(G, f.all[S(i)]->gen); lv.resize(S(std::max(G, 4) + 1)); for (auto* p : walk(f.root())) lv[S(p->gen)].push_back(p);
     house.assign(S(n), -1); NS = int(f.root()->kids.size()); for (int s = 0; s < NS; s++) for (auto* p : walk(f.root()->kids[S(s)])) house[S(at(p))] = s;
     for (int i = 0; i < n; i++) { auto& p = *f.all[S(i)]; if (p.name.find_first_not_of(' ') == std::string::npos) throw std::runtime_error("A person has no name."); font_of.push_back(face(p.name, latin)); TextOpt o; o.size = 1; Path t = text_path(p.name, font_of.back(), o); auto b = tight(t); h.push_back(b.height()); w.push_back(b.width()); hull.push_back(hull_of(t)); if (hull.back().empty()) throw std::runtime_error("This name cannot be written: " + p.name); auto best = reach_of(hull.back()); Path u = t; Pts H = hull.back(); if (p.name.find(' ') != std::string::npos) { Path q = on_two_lines(p.name, font_of.back()); if (!q.isEmpty()) { auto z = reach_of(hull_of(q)); if (z.first < best.first * .9) best = z, u = q, H = hull_of(q); } } for (auto& v : H) v.x *= NARROW; auto thin = reach_of(H); reach2.push_back(thin.first); rise2.push_back(thin.second); reach.push_back(best.first); rise.push_back(best.second); flat.push_back(t); round.push_back(u); }
 }
@@ -32,6 +32,7 @@ double need(const Kin& k, const Ring& g, const Person* p, const Try& t) {
 }
 /// Places everybody. U = pitch between brothers in the outer ring (degrees). False: there is no room this way.
 bool solve(const Kin& k, Plan& P, const Try& t, bool only_test, const std::function<void()>& tick) {
+    if (k.f.size() == 1) { P.at.assign(1, {}); P.div.clear(); P.cost = 0; P.rings.back().pitch = t.U; return true; }   // the founder alone in the middle of the tray
     Program Q; int G = int(k.lv.size()) - 1, NS = k.NS; auto& sons = k.lv[2]; std::vector<Person*> fam; for (auto* p : k.lv[S(G - 1)]) if (!p->kids.empty()) fam.push_back(p); auto R = [&](int g) -> const Ring& { return P.rings[S(g - 3)]; }; const Ring& last = P.rings.back(); bool two = last.two(), wide = !P.dense;
     std::vector<int> v(k.f.size(), -1); for (int g = 3; g < G; g++) for (auto* p : k.lv[S(g)]) v[S(k.at(p))] = Q.var(); std::unordered_map<const Person*, int> comb; for (auto* f : fam) comb[f] = Q.var(); std::vector<int> dv; for (int i = 0; i < NS; i++) dv.push_back(Q.var()); for (auto* s : sons) v[S(k.at(s))] = Q.var(); int own = int(Q.c.size());
     double U = t.U, step = 360. / std::max(1, NS); auto me = [&](const Person* p) { return Program::of(v[S(k.at(p))]); }; auto div = [&](int s) { return Program::of(dv[S(s)]); }; auto span = [&](const Person* f) { return (double(f->kids.size()) - 1) * U; };

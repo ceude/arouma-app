@@ -4,16 +4,33 @@ import UIKit
 /// The share sheet of the phone, shown above whatever is open.
 @MainActor enum Share {
     static func show(_ items: [Any], done: @escaping (Bool) -> Void = { _ in }) {
-        guard !items.isEmpty, let top = topController() else { return }
-        let c = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        c.completionWithItemsHandler = { _, sent, _, _ in done(sent) }
-        c.popoverPresentationController?.sourceView = top.view
-        c.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 40, width: 1, height: 1)
-        top.present(c, animated: true)
+        guard !items.isEmpty else { return }
+        Task { @MainActor in
+            // a small sheet that is just closing would take the share sheet away with it
+            _ = await nothingAbove(within: 1.5)
+            guard let top = topController() else { return }
+            let c = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            c.completionWithItemsHandler = { _, sent, _, _ in done(sent) }
+            c.popoverPresentationController?.sourceView = top.view
+            c.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 40, width: 1, height: 1)
+            top.present(c, animated: true)
+        }
+    }
+    /// Waits until no sheet lies above the pages any more. False when one is still there after so many seconds.
+    static func nothingAbove(within seconds: Double) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while root?.presentedViewController != nil {
+            if Date() > end || Task.isCancelled { return false }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return !Task.isCancelled
+    }
+    private static var root: UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }, windows = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.windows ?? []
+        return (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
     }
     static func topController() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        var c = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.windows.first { $0.isKeyWindow }?.rootViewController
+        var c = root
         while let next = c?.presentedViewController, !next.isBeingDismissed { c = next }
         return c
     }

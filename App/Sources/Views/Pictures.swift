@@ -13,14 +13,14 @@ import UIKit
     }
 }
 
-/// An artwork drawn with the family's own names. Until it is ready a sample or the last picture stands in its place.
+/// An artwork drawn with the family's own names, with a mark across it unless it was bought. Until it is ready a sample or the last picture stands in its place.
 struct ArtPicture: View {
-    let job: ArtJob?, sample: String?, longest: Int, watermark: Bool, lane: ArtStudio.Lane, showsProgress: Bool, label: String
+    let job: ArtJob?, sample: String?, longest: Int, lane: ArtStudio.Lane, showsProgress: Bool, label: String
     @Environment(AppModel.self) private var app
     @State private var image: UIImage?
     @State private var progress: Double?
     @State private var failed = false
-    init(_ job: ArtJob?, sample: String? = nil, longest: Int = 760, watermark: Bool = false, lane: ArtStudio.Lane = .front, showsProgress: Bool = true, label: String) { self.job = job; self.sample = sample; self.longest = longest; self.watermark = watermark; self.lane = lane; self.showsProgress = showsProgress; self.label = label }
+    init(_ job: ArtJob?, sample: String? = nil, longest: Int = 760, lane: ArtStudio.Lane = .front, showsProgress: Bool = true, label: String) { self.job = job; self.sample = sample; self.longest = longest; self.lane = lane; self.showsProgress = showsProgress; self.label = label }
     var body: some View {
         ZStack {
             Color.paper
@@ -29,40 +29,43 @@ struct ArtPicture: View {
             if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Text(label)).accessibilityAddTraits(.isImage)
-        .task(id: job?.key) { await draw() }
+        .task(id: look.map { (job?.key ?? "") + $0.tag }) { await draw() }
     }
+    private var look: Look? { job.map { app.shop.look($0.art, app.language) } }
     private func draw() async {
         failed = false
-        guard let job else { image = nil; progress = nil; return }
-        let mark = watermark ? T.watermark[app.language] : nil, studio = app.studio
-        if let u = studio.known(job, longest: longest, watermark: mark), let i = await Shelfful.load(u) { image = i; progress = nil; return }
+        guard let job, let look else { image = nil; progress = nil; return }
+        let studio = app.studio
+        if let u = studio.known(job, longest: longest, look: look), let i = await Shelfful.load(u) { image = i; progress = nil; return }
         // quick changes one after the other are drawn once
         try? await Task.sleep(nanoseconds: 180_000_000); if Task.isCancelled { return }
         progress = 0
         do {
-            let u = try await studio.picture(job, longest: longest, watermark: mark, lane: lane) { p in Task { @MainActor in if progress != nil { progress = max(progress ?? 0, p) } } }
+            let u = try await studio.picture(job, longest: longest, look: look, lane: lane) { p in Task { @MainActor in if progress != nil { progress = max(progress ?? 0, p) } } }
             if Task.isCancelled { return }
-            let i = await Shelfful.load(u); if !Task.isCancelled { image = i; progress = nil }
+            let i = await Shelfful.load(u); if !Task.isCancelled { image = i ?? image; progress = nil; failed = i == nil }
         } catch { if !Task.isCancelled { progress = nil; failed = true } }
     }
 }
 
 /// The artwork as large as the screen, to be moved and enlarged with the fingers.
 struct FullPicture: View {
-    let job: ArtJob, watermark: Bool, title: String
+    let job: ArtJob, title: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
     @State private var progress = 0.0
+    @State private var failed = false
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color(hex: 0x0B1D16).ignoresSafeArea()
-            if let image { ZoomPicture(image: image, label: title).ignoresSafeArea() } else { VStack(spacing: 12) { ProgressView(value: min(progress, 1)).tint(Color.gold).frame(width: 180); Text(T.drawingPercent(T.drawingArt[app.language], progress)).plex(15).foregroundStyle(Color.light) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if let image { ZoomPicture(image: image, label: title).ignoresSafeArea() } else if failed { Text(T.drawFailed[app.language]).plex(16, .bold).foregroundStyle(Color.light).multilineTextAlignment(.center).padding(40).frame(maxWidth: .infinity, maxHeight: .infinity) } else { VStack(spacing: 12) { ProgressView(value: min(progress, 1)).tint(Color.gold).frame(width: 180); Text(T.drawingPercent(T.drawingArt[app.language], progress)).plex(15).foregroundStyle(Color.light) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
             Button { dismiss() } label: { IconView(.close, 22).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()) }.padding(12).accessibilityLabel(Text(T.close[app.language])).accessibilityIdentifier("close")
         }
         .task {
-            let mark = watermark ? T.watermark[app.language] : nil
-            if let u = try? await app.studio.picture(job, longest: 1800, watermark: mark, progress: { p in Task { @MainActor in progress = max(progress, p) } }) { image = await Shelfful.load(u) }
+            let look = app.shop.look(job.art, app.language)
+            if let u = try? await app.studio.picture(job, longest: look == .clean ? 1800 : 1400, look: look, progress: { p in Task { @MainActor in progress = max(progress, p) } }) { image = await Shelfful.load(u) }
+            if !Task.isCancelled { failed = image == nil }
         }
     }
 }

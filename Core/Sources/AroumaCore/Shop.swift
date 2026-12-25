@@ -33,8 +33,8 @@ public enum Shop {
 
     /// Name and description of a product for the store.
     public static func storeText(_ product: String, _ l: Language) -> (name: String, about: String)? {
-        if product == allProduct { return (Text3(ar: "اللوحات الست كلها", tr: "Altı tablonun hepsi", en: "All six artworks")[l], Text3(ar: "كل اللوحات باسم عائلتك، دفعة واحدة.", tr: "Bütün tablolar ailenizin adıyla, tek ödeme.", en: "Every artwork in your family’s name, one payment.")[l]) }
-        return art(of: product).map { a in let w = Artwork.of(a).name; return (Text3(ar: "لوحة \(w.ar)", tr: "\(w.tr) tablosu", en: w.en)[l], Text3(ar: "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.", tr: "Baskı dosyası. Tek ödeme, isim sınırı yok.", en: "A file for printing. One payment, any number of names.")[l]) }
+        if product == allProduct { return (Text3(ar: "اللوحات الست كلها", tr: "Altı tablonun hepsi", en: "All six artworks")[l], Text3(ar: "الملفات الرقمية للوحات الست، باسم عائلتك.", tr: "Altı tablonun dijital baskı dosyaları.", en: "The digital print files of all six artworks.")[l]) }
+        return art(of: product).map { a in let w = Artwork.of(a).name; return (Text3(ar: "لوحة \(w.ar)", tr: a == .mahtut ? "Tezhipli tablo" : "\(w.tr) tablosu", en: "\(w.en) artwork")[l], Text3(ar: "ملف رقمي للطباعة، مهما كثرت الأسماء.", tr: "Baskı için dijital dosya, isim sınırı yok.", en: "A digital print file, any number of names.")[l]) }
     }
     /// «دفعة واحدة، مهما كثرت الأسماء»
     public static let promise = Text3(ar: "دفعة واحدة، مهما كثرت الأسماء", tr: "Tek ödeme, isim sınırı yok", en: "One payment, any number of names")

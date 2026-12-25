@@ -7,11 +7,11 @@ struct TreePage: View {
     @Environment(AppModel.self) private var app
     @State private var shelf: CGFloat = 220
     var body: some View {
-        let l = app.language, m = app.tree, f = app.family!
+        let l = app.language, m = app.tree, f = app.present
         ZStack(alignment: .top) {
             Color(hex: 0xF0E6CF).ignoresSafeArea()
             if let s = m.shown {
-                TreeMap(shown: s, studio: app.studio, selected: m.selected, bottom: shelf, label: T.treePicture[l]) { id in withAnimation(.easeOut(duration: 0.2)) { m.selected = id } }.ignoresSafeArea()
+                TreeMap(shown: s, studio: app.studio, selected: m.selected, leaf: m.selected.map { NameShape.isLeaf($0, in: f) } ?? false, bottom: shelf, label: T.treePicture[l]) { id in withAnimation(.easeOut(duration: 0.2)) { m.selected = id } }.ignoresSafeArea()
             } else {
                 VStack(spacing: 14) {
                     if m.failed { Text(T.drawFailed[l]).plex(16, .bold); BigButton(T.retry[l], .outline) { m.retry() }.frame(width: 220) } else { ProgressView(value: min(m.progress ?? 0, 1)).tint(Color.forest).frame(width: 180); Text(T.drawing[l]).plex(15, .bold) }
@@ -21,11 +21,13 @@ struct TreePage: View {
             VStack(spacing: 8) {
                 bar(f, l)
                 if m.shown != nil, m.progress != nil { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(T.drawing[l]).plex(13.5, .bold) }.foregroundStyle(Color.ink).padding(.horizontal, 14).frame(minHeight: 34).background(Color.surface, in: Capsule()).lifted() }
+                // the picture still shows the state before the last change
+                if m.shown != nil, m.failed { Button { m.retry() } label: { Text(T.drawFailed[l] + " " + T.retry[l]).plex(13.5, .bold).multilineTextAlignment(.center).foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44).background(Color.surface, in: RoundedRectangle(cornerRadius: 17)).lifted() }.buttonStyle(Pressed()) }
                 Spacer(minLength: 0)
-                Shelf { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) }.background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in shelf = h } } }
+                Shelf { Fitting { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) } }.layoutPriority(1).background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in shelf = h } } }
             }
         }
-        .onAppear { m.refresh() }.onChange(of: app.edition) { m.refresh() }
+        .onAppear { m.refresh() }.onChange(of: app.edition) { m.refresh() }.onChange(of: app.shop.purchased) { m.refresh() }
     }
     private func bar(_ f: Family, _ l: Language) -> some View {
         HStack(spacing: 8) {
@@ -34,8 +36,8 @@ struct TreePage: View {
                     .minimumScaleFactor(0.7).padding(.horizontal, 16).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).background(Color.surface, in: RoundedRectangle(cornerRadius: 16)).lifted()
             }
             .buttonStyle(Pressed()).accessibilityHint(Text(T.editTitle[l]))
-            square(.list, T.nameList[l], .surface, .green, 2) { app.go(.names(nil)) }.accessibilityIdentifier("names")
-            square(.search, T.searchLabel[l], .green, .light, 1.7) { app.go(.search(.browse)) }.accessibilityIdentifier("search")
+            square(.list, T.nameList[l], .surface, .forest, 2) { app.go(.names(nil)) }.accessibilityIdentifier("names")
+            square(.search, T.searchLabel[l], .forest, .light, 1.7) { app.go(.search(.browse)) }.accessibilityIdentifier("search")
         }
         .padding(.horizontal, 14).padding(.top, 8).dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
@@ -54,7 +56,7 @@ struct TreePage: View {
                     LinkButton(T.keepCopy[l], icon: .file, height: 46) { app.keepBackup() }
                 } else {
                     VStack(alignment: .leading, spacing: 2) { Heading(T.tapName[l], 25); Para(T.nextStep[l], 15.5, color: .ink) }
-                    HStack(spacing: 8) { ActionTile(T.continueNames[l], .plus) { app.go(.addNames(app.lastFather)) }; ActionTile(T.branchTitle[l], .share) { app.go(.branches) }; ActionTile(T.keepCopy[l], .file) { app.keepBackup() } }
+                    HStack(spacing: 8) { ActionTile(T.continueNames[l], .plus) { app.go(.addNames(app.lastFather)) }; ActionTile(T.branchTitle[l], .share) { app.go(.branches) }; ActionTile(T.keepCopy[l], .file) { app.keepBackup() } }.fixedSize(horizontal: false, vertical: true)      // all as tall as the tallest
                 }
             }
         }
@@ -62,7 +64,7 @@ struct TreePage: View {
 }
 struct ActionTile: View {
     let title: String, icon: Icon, action: () -> Void; init(_ t: String, _ i: Icon, action: @escaping () -> Void) { title = t; icon = i; self.action = action }
-    var body: some View { Button(action: action) { VStack(spacing: 5) { IconView(icon, 21); Text(title).plex(13.5, .bold).multilineTextAlignment(.center).minimumScaleFactor(0.8) }.foregroundStyle(Color.forest).padding(.horizontal, 4).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 62, maxHeight: .infinity).background(Color.action, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Button(action: action) { VStack(spacing: 5) { IconView(icon, 21); Text(title).plex(13.5, .bold).multilineTextAlignment(.center).minimumScaleFactor(0.8) }.foregroundStyle(Color.forest).padding(.horizontal, 4).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 62, maxHeight: .infinity).background(Color.action, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()) }
 }
 /// The card of the name that was touched.
 private struct PersonCard: View {
@@ -81,29 +83,52 @@ private struct PersonCard: View {
                 }
                 Text(TreeModel.cardLine(person.id, in: family, l)).plex(15.5).foregroundStyle(Color.ink)
             }
-            HStack(spacing: 8) { ActionTile(T.addKids[l], .plus) { app.go(.addNames(person.id)) }.accessibilityIdentifier("add-kids"); ActionTile((him ? T.hisPage : T.herPage)[l], .pen) { app.go(.person(person.id)) }.accessibilityIdentifier("page"); ActionTile((him ? T.sendHisBranch : T.sendHerBranch)[l], .share) { app.go(.branches) } }
+            HStack(spacing: 8) { ActionTile(T.addKids[l], .plus) { app.go(.addNames(person.id)) }.accessibilityIdentifier("add-kids"); ActionTile((him ? T.hisPage : T.herPage)[l], .pen) { app.go(.person(person.id)) }.accessibilityIdentifier("page"); ActionTile((him ? T.sendHisBranch : T.sendHerBranch)[l], .share) { app.go(.branches) } }.fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
+/// The shape in which a name stands on the tree.
+private enum NameShape {
+    /// The outline of a plate or of a leaf as the engine draws it (toranj and leaf_shape in shapes.cpp).
+    static func outline(_ w: CGFloat, _ h: CGFloat, leaf: Bool) -> Path {
+        let half: [CGPoint]
+        if leaf {
+            half = [(-0.5, 0), (-0.35, -0.2), (-0.22, -0.5), (-0.07, -0.5), (0.22, -0.5), (0.36, -0.17), (0.5, 0)].map { CGPoint(x: $0.0 * w, y: $0.1 * h) }
+        } else {
+            let a = w / 2, b = h / 2, wide = a > b * 1.3, m = wide ? a - b * 1.18 : b * 0.12, q = wide ? a - b : b * 0.5
+            let l = [CGPoint(x: -a, y: 0), CGPoint(x: -a + b * 0.2, y: -b * 0.1), CGPoint(x: -a + b * 0.24, y: -b * 0.42), CGPoint(x: -a + b * 0.52, y: -b * 0.6), CGPoint(x: -a + b * 0.62, y: -b * 0.96), CGPoint(x: -q, y: -b), CGPoint(x: -m, y: -b)]
+            // a straight piece on top, written as a curve too
+            half = l + [CGPoint(x: -m, y: -b), CGPoint(x: m, y: -b)] + l.reversed().map { CGPoint(x: -$0.x, y: $0.y) }
+        }
+        var p = Path(); p.move(to: half[0])
+        let round = half + half.dropLast().reversed().map { CGPoint(x: $0.x, y: -$0.y) }
+        for i in stride(from: 1, to: round.count - 2, by: 3) { p.addCurve(to: round[i + 2], control1: round[i], control2: round[i + 1]) }
+        p.closeSubpath(); return p
+    }
+    /// Names without children hang as leaves, except the sons of the founder: they always have a plate.
+    static func isLeaf(_ id: Person.ID, in f: Family) -> Bool { f.childIDs(of: id).isEmpty && id != f.rootID && f[id]?.father != f.rootID }
+}
 /// The drawn tree on a surface that can be moved and enlarged. Near by, sharp pieces are laid over the whole picture.
 struct TreeMap: UIViewRepresentable {
-    let shown: TreeModel.Shown, studio: ArtStudio, selected: Person.ID?, bottom: CGFloat, label: String, tap: (Person.ID?) -> Void
+    let shown: TreeModel.Shown, studio: ArtStudio, selected: Person.ID?, leaf: Bool, bottom: CGFloat, label: String, tap: (Person.ID?) -> Void
     func makeUIView(context: Context) -> TreeSurface { TreeSurface() }
-    func updateUIView(_ v: TreeSurface, context: Context) { v.tap = tap; v.accessibilityLabel = label; v.show(shown, studio, bottom: bottom); v.select(selected) }
+    func updateUIView(_ v: TreeSurface, context: Context) { v.tap = tap; v.accessibilityLabel = label; v.show(shown, studio, bottom: bottom); v.select(selected, leaf: leaf) }
 }
 final class TreeSurface: UIScrollView, UIScrollViewDelegate {
     var tap: (Person.ID?) -> Void = { _ in }
-    private let sheet = UIView(), base = UIImageView(), ring = CAShapeLayer()
-    private var shown: TreeModel.Shown?, studio: ArtStudio?, below: CGFloat = 0, fitted = CGSize.zero, selected: Person.ID?, wantsFocus = false
+    private let sheet = UIView(), base = UIImageView(), around = (0..<4).map { _ in UIImageView() }, ring = CAShapeLayer()
+    private var shown: TreeModel.Shown?, studio: ArtStudio?, below: CGFloat = 0, fitted = CGSize.zero, selected: Person.ID?, leaf = false, wantsFocus = false
+    /// The user has moved or enlarged the tree himself, or a name was brought to the middle: the view is not fitted again.
+    private var moved = false
     private var tiles: [Tile: UIImageView] = [:], order: [Tile] = [], loading: Task<Void, Never>?
 
     init() {
         super.init(frame: .zero)
         delegate = self; showsVerticalScrollIndicator = false; showsHorizontalScrollIndicator = false; contentInsetAdjustmentBehavior = .never; decelerationRate = .fast; backgroundColor = UIColor(Color(hex: 0xF0E6CF)); semanticContentAttribute = .forceLeftToRight
         isAccessibilityElement = true; accessibilityTraits = .image; accessibilityIdentifier = "tree"
-        base.contentMode = .scaleToFill; sheet.addSubview(base); addSubview(sheet)
-        ring.fillColor = UIColor.clear.cgColor; ring.strokeColor = UIColor(Color(hex: 0xF2C14E)).cgColor; ring.lineWidth = 1.6; ring.shadowColor = UIColor(Color(hex: 0xFFC83D)).cgColor; ring.shadowOpacity = 1; ring.shadowRadius = 5; ring.shadowOffset = .zero; ring.zPosition = 10; sheet.layer.addSublayer(ring)
+        base.contentMode = .scaleToFill; around.forEach { $0.contentMode = .scaleToFill; sheet.addSubview($0) }; sheet.addSubview(base); addSubview(sheet)
+        ring.fillColor = UIColor.clear.cgColor; ring.strokeColor = UIColor(Color(hex: 0xF2C14E)).cgColor; ring.lineWidth = 1.6; ring.lineJoin = .round; ring.shadowColor = UIColor(Color(hex: 0xFFC83D)).cgColor; ring.shadowOpacity = 1; ring.shadowRadius = 5; ring.shadowOffset = .zero; ring.zPosition = 10; sheet.layer.addSublayer(ring)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(touched(_:))))
     }
     required init?(coder: NSCoder) { fatalError("made in code only") }
@@ -112,19 +137,30 @@ final class TreeSurface: UIScrollView, UIScrollViewDelegate {
     /// One point of `sheet` is a millimetre of the artwork; the zoom of the scroll view is points per millimetre.
     func show(_ s: TreeModel.Shown, _ a: ArtStudio, bottom: CGFloat) {
         studio = a
-        if abs(below - bottom) > 1 { below = bottom; if selected == nil { fitted = .zero }; setNeedsLayout() }
+        if abs(below - bottom) > 1 { below = bottom; if moved || selected != nil { contentInset.bottom = below + 90 } else { fitted = .zero }; setNeedsLayout() }
         guard s != shown else { return }
         let sameSize = shown.map { $0.width == s.width && $0.height == s.height } ?? false
         shown = s; loading?.cancel(); tiles.values.forEach { $0.removeFromSuperview() }; tiles = [:]; order = []
-        if !sameSize { zoomScale = 1; sheet.frame = CGRect(x: 0, y: 0, width: s.width, height: s.height); base.frame = sheet.bounds; contentSize = sheet.bounds.size; fitted = .zero }
-        Task { [weak self] in let i = await Shelfful.load(s.picture); if let self, self.shown == s { self.base.image = i; self.sharpen() } }
+        if !sameSize { minimumZoomScale = min(minimumZoomScale, 1); zoomScale = 1; moved = false; sheet.frame = CGRect(x: 0, y: 0, width: s.width, height: s.height); base.frame = sheet.bounds; contentSize = sheet.bounds.size; fitted = .zero }
+        Task { [weak self] in let i = await Shelfful.load(s.picture); if let self, self.shown == s { self.base.image = i; self.goOn(i, s); self.sharpen() } }
         drawRing(); setNeedsLayout()
     }
-    func select(_ id: Person.ID?) { guard id != selected else { return }; selected = id; drawRing(); wantsFocus = id != nil; setNeedsLayout() }
+    /// Beyond its edges the paper goes on in the colour it has there: a few points across for each side, drawn out.
+    private func goOn(_ i: UIImage?, _ s: TreeModel.Shown) {
+        guard let c = i?.cgImage else { return }
+        let w = c.width, h = c.height, m = max(w / 60, 4), out = 700.0, one = UIGraphicsImageRendererFormat(); one.scale = 1; one.opaque = true
+        let cut = [CGRect(x: 0, y: 0, width: w, height: m), CGRect(x: 0, y: h - m, width: w, height: m), CGRect(x: 0, y: 0, width: m, height: h), CGRect(x: w - m, y: 0, width: m, height: h)]
+        let to = [CGRect(x: 0, y: -out, width: s.width, height: out + 1), CGRect(x: 0, y: s.height - 1, width: s.width, height: out), CGRect(x: -out, y: 0, width: out + 1, height: s.height), CGRect(x: s.width - 1, y: 0, width: out, height: s.height)]
+        for (k, v) in around.enumerated() {
+            let size = k < 2 ? CGSize(width: 9, height: 1) : CGSize(width: 1, height: 9)
+            v.image = c.cropping(to: cut[k]).map { p in UIGraphicsImageRenderer(size: size, format: one).image { g in g.cgContext.interpolationQuality = .high; UIImage(cgImage: p).draw(in: CGRect(origin: .zero, size: size)) } }
+            v.frame = to[k]
+        }
+    }
+    func select(_ id: Person.ID?, leaf l: Bool) { guard id != selected || l != leaf else { return }; if id != selected { wantsFocus = id != nil }; selected = id; leaf = l; drawRing(); setNeedsLayout() }
     private func drawRing() {
         guard let id = selected, let p = shown?.spot(id) else { ring.path = nil; return }
-        var t = CGAffineTransform(translationX: p.x, y: p.y).rotated(by: p.ang); let r = CGRect(x: -p.w / 2 - 2, y: -p.h / 2 - 2, width: p.w + 4, height: p.h + 4)
-        ring.path = CGPath(roundedRect: r, cornerWidth: min(r.height, r.width) * 0.38, cornerHeight: min(r.height, r.width) * 0.38, transform: &t)
+        ring.path = NameShape.outline(p.w + 2.4, p.h + 2.4, leaf: leaf).applying(CGAffineTransform(translationX: p.x, y: p.y).rotated(by: p.ang)).cgPath
     }
     private var clear: CGRect { CGRect(x: 0, y: 118, width: bounds.width, height: max(bounds.height - 118 - below, 120)) }
     override func layoutSubviews() {
@@ -139,11 +175,13 @@ final class TreeSurface: UIScrollView, UIScrollViewDelegate {
             contentOffset = CGPoint(x: 0, y: (low - top) * z < clear.height ? (top + low) / 2 * z - clear.midY : low * z - clear.maxY); sharpen()
         }
         if wantsFocus, let id = selected, let p = s.spot(id) {
-            wantsFocus = false; let z = min(max(zoomScale, 30 / max(min(p.w, p.h), 4)), 3.4)
+            wantsFocus = false; moved = true; let z = min(max(zoomScale, 30 / max(min(p.w, p.h), 4)), 3.4)
             UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { self.zoomScale = z; self.contentOffset = CGPoint(x: p.x * z - self.bounds.width / 2, y: p.y * z - self.clear.midY) } completion: { _ in self.sharpen() }
         }
     }
     func viewForZooming(in s: UIScrollView) -> UIView? { sheet }
+    func scrollViewWillBeginDragging(_ s: UIScrollView) { moved = true }
+    func scrollViewWillBeginZooming(_ s: UIScrollView, with v: UIView?) { moved = true }
     func scrollViewDidEndDecelerating(_ s: UIScrollView) { sharpen() }
     func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) { if !d { sharpen() } }
     func scrollViewDidEndZooming(_ s: UIScrollView, with v: UIView?, atScale z: CGFloat) { sharpen() }
@@ -154,13 +192,13 @@ final class TreeSurface: UIScrollView, UIScrollViewDelegate {
         loading?.cancel()
         guard let s = shown, let a = studio, bounds.width > 0 else { return }
         let z = zoomScale, screen = Double(traitCollection.displayScale > 0 ? traitCollection.displayScale : 3)
-        guard let k = Tile.scale(for: z * screen, base: s.base) else { tiles.values.forEach { $0.isHidden = true }; return }
+        guard let k = Tile.scale(for: z * screen, base: s.base, look: s.look) else { tiles.values.forEach { $0.isHidden = true }; return }
         for (t, v) in tiles { v.isHidden = t.scale > k * 1.01; v.layer.zPosition = t.scale }
         let want = Tile.covering(x: contentOffset.x / z, y: contentOffset.y / z, width: bounds.width / z, height: bounds.height / z, scale: k, sheet: s.width, s.height).filter { tiles[$0] == nil }
         loading = Task { [weak self] in
             for t in want {
                 if Task.isCancelled { return }
-                guard let r = try? await a.tile(s.job, t), let c = await Task.detached(priority: .userInitiated, operation: { r.cgImage }).value, !Task.isCancelled, let self, self.shown == s else { return }
+                guard let r = try? await a.tile(s.job, t, look: s.look), let c = await Task.detached(priority: .userInitiated, operation: { r.cgImage }).value, !Task.isCancelled, let self, self.shown == s else { return }
                 self.lay(t, UIImage(cgImage: c))
             }
         }
@@ -179,7 +217,7 @@ struct NamesPage: View {
     @State private var branch: Person.ID?
     @State private var checked: Set<Person.ID> = []
     var body: some View {
-        let l = app.language, f = app.family!, heads = f.rootID.map { f.children(of: $0).filter { !f.childIDs(of: $0.id).isEmpty } } ?? [], now = branch.flatMap { b in heads.first { $0.id == b } } ?? heads.first
+        let l = app.language, f = app.present, heads = f.rootID.map { f.children(of: $0).filter { !f.childIDs(of: $0.id).isEmpty } } ?? [], now = branch.flatMap { b in heads.first { $0.id == b } } ?? heads.first
         VStack(spacing: 0) {
             Header(T.nameList[l])
             VStack(alignment: .leading, spacing: 10) {
@@ -206,6 +244,7 @@ struct NamesPage: View {
                 }
                 .padding(.horizontal, 22).padding(.bottom, 12)
             }
+            .id(now?.id)                    // the next branch begins at the top
             VStack(spacing: 2) {
                 if let now {
                     let left = heads.filter { !checked.contains($0.id) && $0.id != now.id }
@@ -235,7 +274,7 @@ struct SearchPage: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 IconButton(.back, T.back[l], size: 24, color: .ink) { app.back() }.accessibilityIdentifier("back")
-                TextField(text: $text, prompt: Text(T.searchLabel[l]).foregroundStyle(Color.chevron)) { Text(T.searchLabel[l]) }.font(.custom("Amiri-Regular", size: 20, relativeTo: .body)).foregroundStyle(Color.ink).autocorrectionDisabled().submitLabel(.search).focused($typing).padding(.horizontal, 16).frame(minHeight: 54).background(Color.white, in: RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.forest, lineWidth: 2) }.accessibilityIdentifier("search-field")
+                TextField(text: $text, prompt: Text(verbatim: "")) { Text(T.searchLabel[l]) }.example(T.searchLabel[l], shown: text.isEmpty).font(.custom("Amiri-Regular", size: 20, relativeTo: .body)).foregroundStyle(Color.ink).autocorrectionDisabled().submitLabel(.search).focused($typing).padding(.horizontal, 16).frame(minHeight: 54).background(Color.white, in: RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.forest, lineWidth: 2) }.accessibilityIdentifier("search-field")
             }
             .padding(.horizontal, 16).padding(.top, 6)
             ScrollView {
@@ -300,6 +339,8 @@ struct RelationPage: View {
     @Environment(AppModel.self) private var app
     @State private var picture: UIImage?
     @State private var scene: ThreadScene?
+    @State private var failed = false
+    @State private var tries = 0
     @State private var shelf: CGFloat = 340
     var body: some View {
         let l = app.language
@@ -307,11 +348,11 @@ struct RelationPage: View {
             let high = max(g.size.height + g.safeAreaInsets.top - shelf + 26, 240), size = CGSize(width: g.size.width, height: high)
             ZStack(alignment: .top) {
                 Color(hex: 0xF4F1E9).ignoresSafeArea()
-                if let f = app.family, let me = f.me, let k = Kinship(me, other, in: f) {
-                    ZStack { if let picture, let scene { GoldenThread(picture: picture, scene: scene) } else { ProgressView().tint(Color.forest) } }.frame(width: size.width, height: size.height).clipped().ignoresSafeArea(edges: .top).accessibilityElement(children: .ignore).accessibilityLabel(Text(T.threadPicture[l]))
-                        .task(id: "\(app.tree.shown?.job.key ?? "")|\(me)|\(Int(high / 20))") { await draw(k, size) }
-                    VStack(spacing: 0) { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6); Spacer(minLength: 0); words(k, f, l).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } } }
-                }
+                if let f = app.family, let me = f.me, me != other, let k = Kinship(me, other, in: f) {
+                    ZStack { if let picture, let scene { GoldenThread(picture: picture, scene: scene, leaves: leaves(k, f)) } else if failed || app.tree.failed { VStack(spacing: 12) { Text(T.drawFailed[l]).plex(16, .bold).foregroundStyle(Color.ink); BigButton(T.retry[l], .outline) { tries += 1; app.tree.retry() }.frame(width: 220) } } else { ProgressView().tint(Color.forest) } }.frame(width: size.width, height: size.height).clipped().ignoresSafeArea(edges: .top).accessibilityElement(children: .ignore).accessibilityLabel(Text(T.threadPicture[l]))
+                        .task(id: "\(app.tree.shown?.job.key ?? "")|\(me)|\(Int(high / 20))|\(tries)") { await draw(k, size, head: min((g.safeAreaInsets.top + 56) / high, 0.4), foot: 34 / high) }
+                    VStack(spacing: 0) { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6); Spacer(minLength: 0); words(k, f, l).layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } } }
+                } else { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6).onAppear { app.leave(.relation(other)) } }
             }
         }
         .toolbar(.hidden, for: .navigationBar).onAppear { app.tree.refresh() }
@@ -319,31 +360,34 @@ struct RelationPage: View {
     private func round(_ l: Language) -> some View { Button { app.back() } label: { IconView(.back, 24).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()).lifted() }.buttonStyle(Pressed()).accessibilityLabel(Text(T.back[l])).accessibilityIdentifier("back") }
     private func words(_ k: Kinship, _ f: Family, _ l: Language) -> some View {
         let n = k.names(l)
-        return Shelf(ground: .forest, radius: 26) {
+        return Shelf(ground: .forest, radius: 26) { Fitting {
             VStack(alignment: .leading, spacing: 12) {
                 Heading(k.headline(l), 29, color: .gold)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { pair(T.you[l], n.me); Button { app.go(.search(.me)) } label: { Text(T.change[l]).plex(15, .bold).underline().foregroundStyle(Color.gold).frame(minWidth: 44, minHeight: 44) }.buttonStyle(Pressed()) }
-                    pair(k.title(l), n.other)
+                    pair(Grammar.sentence(k.title(l), l), n.other)
                     if let m = k.meeting(l) { pair(T.yourMeeting[l], m) }
                 }
                 Para(T.threadText[l], 14.5, color: Color(hex: 0xD5DDD6))
                 BigButton(T.sendRelation[l], .gold, icon: .share, enabled: picture != nil) { send(k, l) }
             }
             .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 10)
-        }
+        } }
     }
-    private func pair(_ a: String, _ b: String) -> some View { Beside(spacing: 16, alignment: .firstTextBaseline) { Text(a).plex(16).foregroundStyle(Color(hex: 0xC6D3CA)).frame(minWidth: 58, alignment: .leading); Text(b).plex(16).foregroundStyle(Color.light).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }.accessibilityElement(children: .combine) }
-    private func draw(_ k: Kinship, _ size: CGSize) async {
-        guard let s = app.tree.shown, let t = ThreadScene(k, shown: s, aspect: size.width / size.height) else { return }
-        let r = try? await app.studio.region(s.job, x: t.x, y: t.y, width: t.width, height: t.height, scale: min(1170 / t.width, 12))
-        if let c = r?.cgImage, !Task.isCancelled { picture = UIImage(cgImage: c); scene = t }
+    private func pair(_ a: String, _ b: String) -> some View { Beside(spacing: 16, alignment: .firstTextBaseline) { Text(a).plex(16).foregroundStyle(Color(hex: 0xC6D3CA)).frame(minWidth: app.language == .ar ? 58 : 94, alignment: .leading); Text(b).plex(16).foregroundStyle(Color.light).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }.accessibilityElement(children: .combine) }
+    private func draw(_ k: Kinship, _ size: CGSize, head: Double, foot: Double) async {
+        failed = false
+        guard let s = app.tree.shown, let t = ThreadScene(k, shown: s, aspect: size.width / size.height, head: head, foot: foot) else { return }
+        let r = try? await app.studio.region(s.job, x: t.x, y: t.y, width: t.width, height: t.height, scale: min(1170 / t.width, 12), look: s.look)
+        if Task.isCancelled { return }
+        if let c = r?.cgImage { picture = UIImage(cgImage: c); scene = t } else { failed = true }
     }
+    private func leaves(_ k: Kinship, _ f: Family) -> [Bool] { k.path.map { NameShape.isLeaf($0, in: f) } }
     /// The picture with the sentence below it, to be sent.
     private func send(_ k: Kinship, _ l: Language) {
         guard let picture, let scene else { return }
         let v = VStack(spacing: 0) {
-            GoldenThread(picture: picture, scene: scene).frame(width: 390, height: 390 * scene.height / scene.width).clipped()
+            GoldenThread(picture: picture, scene: scene, leaves: app.family.map { leaves(k, $0) } ?? []).frame(width: 390, height: 390 * scene.height / scene.width).clipped()
             VStack(spacing: 6) { Text(k.headline(l)).font(.custom("Amiri-Bold", fixedSize: 27)).foregroundStyle(Color.gold).multilineTextAlignment(.center); Text(T.treeOf(app.family?.title ?? "", l) + " · " + T.brand[l]).font(.custom("Amiri-Regular", fixedSize: 16)).foregroundStyle(Color.light) }.padding(18).frame(width: 390).background(Color.forest)
         }
         .environment(\.layoutDirection, l == .ar ? .rightToLeft : .leftToRight)
@@ -354,6 +398,8 @@ struct RelationPage: View {
 /// The tree grows pale; the names on the way and the thread between them stay in full colour.
 private struct GoldenThread: View {
     let picture: UIImage, scene: ThreadScene
+    /// Which of the stops are leaves; the others are plates.
+    let leaves: [Bool]
     var body: some View {
         Canvas { c, size in
             let k = size.width / scene.width, all = CGRect(x: 0, y: 0, width: size.width, height: scene.height * k), image = c.resolve(Image(uiImage: picture)); func at(_ s: Spot) -> CGPoint { CGPoint(x: (s.x - scene.x) * k, y: (s.y - scene.y) * k) }
@@ -362,10 +408,10 @@ private struct GoldenThread: View {
             func stroke(_ w: CGFloat, _ color: Color) { c.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)) }
             stroke(13, Color(hex: 0xFFD35A).opacity(0.28)); stroke(8, Color(hex: 0x7A5312)); stroke(5.6, Color(hex: 0xD9A53A)); stroke(1.8, Color(hex: 0xFFEDB0))
             for (i, s) in scene.stops.enumerated() {
-                let p = at(s), t = CGAffineTransform(translationX: p.x, y: p.y).rotated(by: s.ang), r = CGRect(x: -s.w * k / 2, y: -s.h * k / 2, width: s.w * k, height: s.h * k), shape = Path(roundedRect: r, cornerRadius: min(r.width, r.height) * 0.36).applying(t)
-                if i == scene.top { c.fill(Path(roundedRect: r.insetBy(dx: -6, dy: -6), cornerRadius: min(r.width, r.height) * 0.45).applying(t), with: .color(Color(hex: 0xFFC83D).opacity(0.55))) }
+                let p = at(s), t = CGAffineTransform(translationX: p.x, y: p.y).rotated(by: s.ang), shape = NameShape.outline(s.w * k, s.h * k, leaf: leaves.indices.contains(i) && leaves[i]).applying(t)
+                if i == scene.top { for w in [16.0, 10, 5] { c.stroke(shape, with: .color(Color(hex: 0xFFC83D).opacity(0.3)), style: StrokeStyle(lineWidth: w, lineJoin: .round)) } }
                 c.drawLayer { x in x.clip(to: shape); x.draw(image, in: all) }
-                c.stroke(shape, with: .color(Color(hex: 0xE2B64E)), lineWidth: 1.4)
+                c.stroke(shape, with: .color(Color(hex: 0xE2B64E)), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
             }
         }
         .environment(\.layoutDirection, .leftToRight)

@@ -29,6 +29,8 @@ std::vector<Person*> walk(Person* p);                       // depth first, p in
 std::map<Person*, int> branches_of(Person* root);           // which son of the root everybody belongs to
 
 /// What the customer chose. All texts arrive ready to print; the engine never invents a word.
+/// A verse of the Quran that stands in the place of the prayer: between ornate brackets, with its source behind them.
+inline bool is_verse(const std::string& line) { return line.rfind("\uFD3F", 0) == 0; }
 struct Wishes {
     std::string art;                  // mahtut | layl | najd | nakhla | shamsa | sadu | mural
     std::string script = "arab";      // letters of the names: arab | latn

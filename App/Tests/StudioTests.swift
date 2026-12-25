@@ -17,6 +17,11 @@ import XCTest
         let f = a.family!, me = f.me!, other = f.allPeople.first { $0.name == "بندر" }!, k = Kinship(me, other.id, in: f)!
         let t = try XCTUnwrap(ThreadScene(k, shown: s, aspect: 390.0 / 330)); XCTAssertEqual(t.stops.count, k.path.count); XCTAssertEqual(t.width / t.height, 390.0 / 330, accuracy: 0.001)
         for q in t.stops { XCTAssertTrue(q.x > t.x && q.x < t.x + t.width && q.y > t.y && q.y < t.y + t.height) }
+        // the names stay clear of the clock and of the card, on narrow pictures and on wide ones
+        for (aspect, head, foot) in [(390.0 / 520, 0.22, 0.07), (375.0 / 300, 0.26, 0.11)] {
+            let v = try XCTUnwrap(ThreadScene(k, shown: s, aspect: aspect, head: head, foot: foot)); XCTAssertEqual(v.width / v.height, aspect, accuracy: 0.001)
+            for q in v.stops { XCTAssertTrue(q.y - q.h / 2 > v.y + v.height * head && q.y + q.h / 2 < v.y + v.height * (1 - foot) && q.x - q.w / 2 > v.x && q.x + q.w / 2 < v.x + v.width) }
+        }
         // the same state again is not drawn again; a new name is
         a.tree.refresh(); XCTAssertNil(a.tree.progress)
         a.edit { try $0.add("ضاري", to: other.id) }; a.tree.refresh(after: 0); await a.tree.waitUntilDrawn(); XCTAssertEqual(a.tree.shown?.spots.count, 54)
@@ -26,9 +31,9 @@ import XCTest
     func testTilesMatchTheWhole() async throws {
         let a = newApp(); a.adopt(Demo.family(.ar)); let j = try ArtJob(treeOf: a.family!), s = try await a.studio.sheet(j)
         let t = Tile.covering(x: 300, y: 300, width: 100, height: 160, scale: 3, sheet: s.width, s.height); XCTAssertFalse(t.isEmpty)
-        let one = try await a.studio.tile(j, t[0]), f = t[0].frame
-        let same = try await a.studio.region(j, x: f.x, y: f.y, width: f.size, height: f.size, scale: 3); XCTAssertEqual(one, same)
-        XCTAssertNil(Tile.scale(for: 2, base: 2.048)); XCTAssertEqual(Tile.scale(for: 3.2, base: 2.048), 3); XCTAssertEqual(Tile.scale(for: 40, base: 2.048), 12)
+        let one = try await a.studio.tile(j, t[0], look: .clean), f = t[0].frame
+        let same = try await a.studio.region(j, x: f.x, y: f.y, width: f.size, height: f.size, scale: 3, look: .clean); XCTAssertEqual(one, same)
+        XCTAssertNil(Tile.scale(for: 2, base: 2.048, look: .clean)); XCTAssertEqual(Tile.scale(for: 3.2, base: 2.048, look: .clean), 3); XCTAssertEqual(Tile.scale(for: 40, base: 2.048, look: .clean), 12)
     }
     func testStopAndShare() async throws {
         let a = newApp(); a.adopt(Demo.family(.ar)); let j = try ArtJob(a.family!, art: .nakhla, app: .ar, copy: .home), studio = a.studio
@@ -44,7 +49,7 @@ import XCTest
         let a = newApp(shop: PracticeShop(owned: [Shop.allProduct])); a.adopt(Demo.family(.ar)); a.edit { $0.setDaughters(.names) }
         for id in ArtID.allCases {
             a.order.choose(id); await a.order.measure(); let c = try XCTUnwrap(a.order.check, id.rawValue); XCTAssertGreaterThan(c.smallest, 1)
-            let u = try await a.studio.picture(a.order.previewJob!, longest: 700, watermark: T.watermark[.ar]); XCTAssertEqual(a.studio.known(a.order.previewJob!, longest: 700, watermark: T.watermark[.ar]), u); keep(u, "p_\(id).jpg")
+            let look = Look.marked(T.watermark[.ar], strength: 0.8), u = try await a.studio.picture(a.order.previewJob!, longest: 700, look: look); XCTAssertEqual(a.studio.known(a.order.previewJob!, longest: 700, look: look), u); XCTAssertNil(a.studio.known(a.order.previewJob!, longest: 700, look: .clean)); keep(u, "p_\(id).jpg")
             let s = try await a.studio.sheet(a.order.previewJob!); XCTAssertEqual(s.faults, [:], id.rawValue); XCTAssertNotNil(a.order.closest(in: s))
         }
         // another state of the ornaments uses the same placement
@@ -74,16 +79,16 @@ import XCTest
         for (n, r) in rooms {
             let art: ArtID = n == "hall" ? .najd : n == "large" ? .layl : n == "desk" ? .sadu : .mahtut
             let j = a.order.job(art, paper: n == "wall" ? .wall : .majlis)!
-            let whole = try await a.studio.whole(j, width: 1200), start = Date()
+            let whole = try await a.studio.whole(j, width: 1200, look: .clean), start = Date()
             keep(r.hang(whole, in: try ppm("in_" + n), light: try ppm("in_" + n + "_light")), "room_" + n); print("NOTE room", n, Date().timeIntervalSince(start))
         }
-        let p = Wallpaper.place(screen: 1179, 2556, art: 700, 1000), art = try await a.studio.whole(a.order.job(.layl)!, width: p.width); keep(Wallpaper.compose(screen: 1179, 2556, art: art), "wallpaper")
+        let p = Wallpaper.place(screen: 1179, 2556, art: 700, 1000), art = try await a.studio.whole(a.order.job(.layl)!, width: p.width, look: .clean); keep(Wallpaper.compose(screen: 1179, 2556, art: art), "wallpaper")
     }
     func testThreeHundredNames() async throws {
         let a = newApp(); var e = FamilyEditor(Family(title: "آل وارف", founder: "حمد بن راشد", language: .ar)); var open = [e.family.rootID!], i = 0; let names = ["ناصر", "علي", "عمر", "سليمان", "يوسف", "خالد", "راشد", "سعد", "عبدالله", "محمد", "فهد"]
         while e.family.count < 300 { let f = open.removeFirst(); for _ in 0..<(i % 3 + 2) where e.family.count < 300 { open.append(try e.add(names[i % 11] , to: f)); i += 1 } }
         a.adopt(e.family); let start = Date(); a.tree.refresh(); await a.tree.waitUntilDrawn(); XCTAssertEqual(a.tree.shown?.spots.count, 300); print("NOTE 300 names", Date().timeIntervalSince(start))
-        let s = a.tree.shown!, t0 = Date(); _ = try await a.studio.tile(s.job, Tile(scale: 6, x: 4, y: 5)); print("NOTE tile", Date().timeIntervalSince(t0))
+        let s = a.tree.shown!, t0 = Date(); _ = try await a.studio.tile(s.job, Tile(scale: 6, x: 4, y: 5), look: s.look); print("NOTE tile", Date().timeIntervalSince(t0))
     }
 }
 #endif

@@ -6,6 +6,8 @@ private func t(_ ar: String, _ tr: String, _ en: String) -> Text3 { Text3(ar: ar
 /// Every text of the app that does not come from the core, in Arabic, Turkish and English side by side.
 /// The language is chosen inside the app and changes at once, so the texts are read from here and not from the system's language.
 enum T {
+    /// End of the name of the sample pictures of a language.
+    static let ofPicture = t("", "_tr", "_en")
     // general
     static let back = t("رجوع", "Geri", "Back")
     static let edit = t("تعديل", "Düzelt", "Edit")
@@ -38,10 +40,10 @@ enum T {
     static let editTitle = t("اسم الشجرة", "Ağacın adı", "Name of the tree")
     static let familyName = t("اسم العائلة", "Aile adı", "Family name")
     static let familyNameHint = t("اكتبه كما تحب أن يظهر على اللوحة.", "Tabloda nasıl görünmesini istiyorsanız öyle yazın.", "Write it as you would like it to appear on the artwork.")
-    static let familyNameSample = t("آل وارف", "Çınar Ailesi", "The Warif Family")
+    static let familyNameSample = t("آل وارف", "Çınar Ailesi", "The Al Warif Family")
     static let founder = t("أقدم جدّ تعرفونه", "Bildiğiniz en eski dede", "The oldest ancestor you know")
     static let founderHint = t("وإن عرفتم لاحقًا جدًّا أقدم منه، فأضيفوه فوقه.", "Sonradan daha eskisini öğrenirseniz üstüne eklersiniz.", "If you learn of an older one later, you can add him above.")
-    static let founderSample = t("حمد بن راشد", "Hamdi Çınar", "Hamad son of Rashid")
+    static let founderSample = t("حمد بن راشد", "Hamdi Çınar", "Hamad bin Rashid")
     static let startTree = t("ابدأ الشجرة", "Ağacı başlat", "Start the tree")
     static let haveList = t("عندي قائمة جاهزة: Excel أو واتساب", "Hazır listem var: Excel ya da WhatsApp", "I have a list: Excel or WhatsApp")
     static let whichScript = t("بأي حروف تُكتب الأسماء على اللوحة؟", "Tablodaki isimler hangi yazıyla yazılsın?", "In which letters should the names on the artwork be written?")
@@ -76,7 +78,7 @@ enum T {
     static let voiceStop = t("انتهيت", "Bitirdim", "I am finished")
     static let voiceListening = t("نسمعك الآن", "Dinliyoruz", "Listening")
     static let voiceNoAccess = t("اسمح للتطبيق باستخدام الميكروفون والتعرّف على الكلام من إعدادات الجوال.", "Telefon ayarlarından mikrofona ve konuşma tanımaya izin verin.", "Allow the microphone and speech recognition in the phone’s settings.")
-    static let voiceNotHere = t("الإملاء داخل الجوال غير متاح لهذه اللغة، ونحن لا نرسل صوتك إلى الإنترنت. استعمل زر الميكروفون في لوحة المفاتيح.", "Bu dilde cihaz içi dikte yok ve sesinizi internete göndermiyoruz. Klavyedeki mikrofon tuşunu kullanın.", "Dictation on the phone itself is not available for this language, and we do not send your voice to the internet. Use the microphone key of the keyboard.")
+    static let voiceNotHere = t("لا يستطيع جوالك كتابة الكلام بهذه اللغة دون إنترنت، ونحن لا نرسل صوتك إلى الإنترنت. استخدم زر الميكروفون في لوحة المفاتيح.", "Telefonunuz bu dili kendi başına yazıya çeviremiyor, biz de sesinizi internete göndermiyoruz. Klavyedeki mikrofon tuşunu kullanabilirsiniz.", "Your phone cannot write down speech in this language by itself, and we do not send your voice to the internet. Use the microphone key on the keyboard.")
     static let phoneSettings = t("إعدادات الجوال", "Telefon ayarları", "Phone settings")
 
     // spelling in Arabic letters
@@ -89,7 +91,7 @@ enum T {
     // pasting and files
     static let pasteTitle = t("الصق الأسماء كما هي عندك", "İsimleri yapıştırın", "Paste the names as you have them")
     static let pasteText = t("من الواتساب أو الملاحظات: اسمٌ في كل سطر، أو نسبٌ كامل. ونفهم أيضًا: رحمه الله، ت 1445هـ.", "WhatsApp’tan ya da notlardan, her satıra bir baba ve çocukları. “Rahmetli” ve “ö. 2023” yazabilirsiniz.", "From WhatsApp or your notes: one name on each line, or a full lineage. We also understand “deceased” and “d. 2023”.")
-    static let pasteSample = t("عبدالله بن خالد بن ناصر\nزايد بن خالد\nسليمان بن سعد: فهد، هزاع", "Nasuh oğlu Halit: Abdullah, Ziya, Nasuh\nSadık oğlu Selman: Hasan, Fatih", "Khalid son of Nasir: Abdullah, Zayid\nSulayman son of Saad: Fahd")
+    static let pasteSample = t("عبدالله بن خالد بن ناصر\nزايد بن خالد\nسليمان بن سعد: فهد، هزاع", "Nasuh oğlu Halit: Abdullah, Ziya, Nasuh\nSadık oğlu Selman: Hasan, Fatih", "Khalid son of Nasir: Abdullah, Zayid\nSulayman son of Saad: Fahad")
     static let pasteAdd = t("صحيح، أضفهم", "Doğru, ekle", "Correct, add them")
     static let haveExcel = t("عندي ملف Excel", "Excel dosyam var", "I have an Excel file")
     static let other = t("غيره", "Başkası", "Someone else")
@@ -99,9 +101,9 @@ enum T {
     static let knownColumns = t("عرفنا الأعمدة: ", "Sütunları tanıdık: ", "Columns found: ")
     static let chooseFile = t("اختر ملفًا", "Dosya seçin", "Choose a file")
     static let chooseFileText = t("ملف Excel أو CSV فيه اسم كل فرد واسم أبيه.", "İçinde her kişinin ve babasının ismi olan bir Excel ya da CSV dosyası.", "An Excel or CSV file with each person’s name and the father’s name.")
-    static let skippedLines = t("أسطر لم نأخذها", "Almadığımız satırlar", "Lines we did not take")
-    static let takenAsDaughters = t("حسبناهن بنات من أسمائهن: ", "İsminden kız saydıklarımız: ", "Taken for daughters by their names: ")
-    static let takenAsSons = t("حسبناهم أبناء، فراجعهم: ", "Erkek saydık, bir bakın: ", "Taken for sons, please check: ")
+    static let skippedLines = t("أسطر لم نضفها", "Eklemediğimiz satırlar", "Lines we left out")
+    static let takenAsDaughters = t("حسبناهن بنات من أسمائهن: ", "İsminden kız saydıklarımız: ", "Read as daughters, from their names: ")
+    static let takenAsSons = t("حسبناهم أبناء، فراجعهم: ", "Erkek saydık, bir bakın: ", "Read as sons, please check: ")
     static let changeAnswer = t("غيّر الجواب", "Cevabı değiştir", "Change the answer")
     static let openQuestions = t("أسماء تنتظر جوابك", "Cevabınızı bekleyen isimler", "Names waiting for your answer")
     static let fatherName = t("اسم الأب", "Babasının ismi", "The father’s name")
@@ -119,7 +121,7 @@ enum T {
     static let sendTo = t("لمن ترسله؟", "Kime gönderiyorsunuz?", "Who are you sending it to?")
     static let branchOwn = t("أكملته بنفسي", "Bu dalı kendim tamamladım", "I completed it myself")
     static let branchNotOwn = t("لم يكتمل بعد", "Henüz tamam değil", "Not complete yet")
-    static let branchCancel = t("ألغِ الإرسال", "Gönderimi iptal et", "Cancel the sending")
+    static let branchCancel = t("ألغِ الإرسال", "Gönderimi iptal et", "Cancel sending")
     static let branchAgain = t("أرسله مرة أخرى", "Tekrar gönder", "Send it again")
     static let branchAnswer = t("وصلني الرد في رسالة", "Cevap mesajla geldi", "The answer came as a message")
     static let branchNone = t("أضف أبناء الجد الأول، فيصير لكل واحدٍ منهم فرع.", "Önce en eski dedenin çocuklarını ekleyin. Her biri bir dal olur.", "First add the children of the oldest ancestor. Each of them becomes a branch.")
@@ -135,13 +137,13 @@ enum T {
     static let approveBranch = t("اعتماد الفرع", "Dalı onayla", "Approve the branch")
     static let backWithNote = t("أعده إليه بملاحظة", "Notla geri yolla", "Send it back with a note")
     static let allChanges = t("كل التغييرات", "Bütün değişiklikler", "All changes")
-    static let accept = t("نعم، خذ هذا التغيير", "Bu değişikliği al", "Take this change")
-    static let leave = t("لا، اتركه كما كان", "Alma, eskisi gibi kalsın", "Leave it as it was")
+    static let accept = t("اقبل هذا التغيير", "Bu değişikliği kabul et", "Accept this change")
+    static let leave = t("اتركه كما كان", "Eskisi gibi bırak", "Leave it as it was")
     static let leftAsWas = t("بقي كما كان", "Eskisi gibi kaldı", "Left as it was")
     static let noteField = t("ملاحظتك", "Notunuz", "Your note")
 
     // the tree
-    static let whoAreYou = t("من أنت في الشجرة؟", "Ağaçta hangisi sizsiniz?", "Which one is you?")
+    static let whoAreYou = t("من أنت في الشجرة؟", "Ağaçta hangisi sizsiniz?", "Who are you in the tree?")
     static let whoAreYouText = t("اختر اسمك مرةً واحدة، فنخبرك بصلتك بكل اسم.", "İsminizi seçin, kim neyiniz olur söyleyelim.", "Choose your name once, and we tell you how everyone is related to you.")
     static let chooseMe = t("اختيار اسمي", "İsmimi seç", "Choose my name")
     static let keepCopy = t("احفظ نسخة من الأسماء", "Ağacı yedekle", "Save a copy of the names")
@@ -179,12 +181,12 @@ enum T {
     static let searchTip = t("اكتب النسب لتصل أسرع، مثل: ناصر بن راشد.", "Daha hızlı bulmak için babasıyla yazın: Raşit oğlu Nasuh.", "Write the lineage to find it faster, for example: Nasir son of Rashid.")
     static let searchMe = t("ابحث عن اسمك واختره.", "İsminizi bulup seçin.", "Find your name and choose it.")
     static let searchFather = t("اختر أباه الصحيح.", "Doğru babayı seçin.", "Choose the right father.")
-    static let searchSame = t("اختر الاسم المكرر. يبقى واحدٌ منهما بكل أبنائه.", "Tekrar eden ismi seçin. İkisi, bütün çocuklarıyla tek kişi olur.", "Choose the duplicate. The two become one person with all their children.")
+    static let searchSame = t("اختر الاسم المكرر، فيصير الاسمان شخصًا واحدًا يجمع أبناءهما.", "Tekrar eden ismi seçin. İkisi, bütün çocuklarıyla tek kişi olur.", "Choose the duplicate. The two become one person with all their children.")
 
     // relation
     static let threadPicture = t("خيط ذهبي يصل بينكما على الشجرة", "Ağaçta ikinizi birleştiren altın ip", "A gold thread joining you both on the tree")
     static let change = t("غيّر", "Değiştir", "Change")
-    static let yourMeeting = t("يجمعكما", "Ortak atanız", "You share")
+    static let yourMeeting = t("يجمعكما", "Ortak atanız", "Shared ancestor")
     static let threadText = t("يصل الخيط الذهبي كل واحدٍ منكما بالجد الذي يجمعكما.", "Altın ip ikinizi de ortak atanıza bağlar.", "The gold thread joins each of you to the ancestor you share.")
     static let sendRelation = t("إرسال الصلة صورةً", "Görsel olarak gönder", "Send as a picture")
 
@@ -198,7 +200,7 @@ enum T {
     static let kids = t("الأبناء والبنات", "Çocukları", "Children")
     static let mother = t("الأم (اختياري)", "Annesi (isteğe bağlı)", "Mother (optional)")
     static let motherNote = t("لا يُكتب اسم الأم على اللوحة إلا إذا اخترتم ذلك.", "Annenin ismi, siz istemedikçe tabloya yazılmaz.", "The mother’s name is not written on the artwork unless you choose to.")
-    static let motherOnArt = t("اكتب أسماء الأمهات على اللوحة", "Annelerin isimleri tabloda yazılsın", "Write the mothers’ names on the artwork")
+    static let motherOnArt = t("إظهار أسماء الأمهات على اللوحة", "Annelerin isimleri tabloda yazılsın", "Write the mothers’ names on the artwork")
     static let notes = t("ملاحظات خاصة", "Özel notlar", "Private notes")
     static let notesHint = t("لك وحدك، ولا تُكتب على اللوحة.", "Yalnız size görünür, tabloya yazılmaz.", "Only for you. Never written on the artwork.")
     static let knowRelation = t("اعرف صلتك به", "Neyiniz olduğunu görün", "See how you are related")
@@ -220,16 +222,16 @@ enum T {
     static let thisIsMeText = t("ليعرف التطبيق صلتك بالجميع", "Herkesin neyiniz olduğunu gösterebilelim", "So the app knows how everyone is related to you")
     static let thisIsMeAlready = t("هذا اسمك في الشجرة", "Ağaçta bu sizsiniz", "This is your name in the tree")
     static let deleteName = t("حذف الاسم", "İsmi sil", "Delete the name")
-    static let deleteAsk = t("ماذا نفعل بأبنائه؟", "Çocukları ne olsun?", "What about the children?")
-    static let deleteOnly = t("احذف الاسم وحده، ويبقى أبناؤه مع جدّهم", "Yalnız bu ismi sil, çocukları dedelerine bağlansın", "Delete only this name; the children stay with their grandfather")
-    static let deleteAll = t("احذفه مع كل من تحته", "Altındaki herkesle birlikte sil", "Delete with everyone below")
+    static let deleteAsk = t("وماذا عن الأبناء؟", "Çocukları ne olacak?", "What about the children?")
+    static let deleteOnly = t("احذف هذا الاسم وحده، ويبقى الأبناء في الشجرة", "Yalnız bu ismi sil, çocukları ağaçta kalsın", "Delete only this name; the children stay in the tree")
+    static let deleteAll = t("احذف الاسم مع كل من تحته", "Altındaki herkesle birlikte sil", "Delete with everyone below")
     static let arabicSpelling = t("كتابته بالعربية", "Arapça yazılışı", "In Arabic letters")
 
     // collection
     static let collection = t("المجموعة", "Koleksiyon", "Collection")
     static let collectionText = t("ست لوحات، لكلٍّ منها أصلٌ في تراثنا، وكلها باسم عائلتك.", "Altı tablo, her biri köklü bir gelenekten gelir. Hepsi ailenizin adıyla.", "Six artworks, each rooted in our heritage, all in your family’s name.")
     static func eachPrice(_ p: String, _ l: Language) -> String { t("كل لوحة \(p)، دفعة واحدة، مهما كثرت الأسماء", "Her tablo \(p). Tek ödeme, isim sınırı yok.", "Each artwork \(p). One payment, any number of names.")[l] }
-    static func artworkLabel(_ name: Text3, _ l: Language) -> String { t("لوحة \(name.ar)", "\(name.tr) tablosu", "\(name.en) artwork")[l] }
+    static func artworkLabel(_ name: Text3, _ l: Language) -> String { t("لوحة \(name.ar)", name.tr == "Tezhipli" ? "Tezhipli tablo" : "\(name.tr) tablosu", "\(name.en) artwork")[l] }      // an adjective, not the name of a thing
     static let bought = t("لديك هذه اللوحة", "Bu tablo sizin", "You own this artwork")
     static let closeUp = t("الاسم عن قرب، كأنه مكتوب باليد.", "İsim yakından böyle görünür, elle yazılmış gibi.", "A name up close, as if written by hand.")
     static let chooseArtwork = t("اختيار هذه اللوحة", "Bu tabloyu seç", "Choose this artwork")
@@ -242,7 +244,7 @@ enum T {
     static func step(_ n: Int, of m: Int, _ l: Language) -> String { t("\(n) من \(m)", "\(n) / \(m)", "\(n) of \(m)")[l] }
 
     // daughters (Arabic app only; the other languages never show this page)
-    static let daughtersTitle = t("بنات العائلة على اللوحة", "Kızların isimleri", "Daughters on the artwork")
+    static let daughtersTitle = t("بنات العائلة على اللوحة", "", "")
     static let daughtersText = t("كيف تظهر البنات في نسخة المجلس؟ لكل عائلة ما اعتادت عليه، ويمكن تغييره في أي وقت.", "", "")
     static let twoCopies = t("نسختان ضمن الشراء نفسه", "", "")
     static let twoCopiesText = t("نسخة المجلس كما تُعلَّق أمام الضيوف، ونسخة البيت بكل الأسماء.", "", "")
@@ -252,17 +254,17 @@ enum T {
     static let phraseTitle = t("ماذا يُكتب مع الشجرة؟", "Ağaçla birlikte ne yazılsın?", "What should be written with the tree?")
     static let phrasePreview = t("معاينة العبارة أسفل اللوحة", "Tablonun altındaki yazının önizlemesi", "Preview of the words below the artwork")
     static let phraseKind = t("نوع العبارة", "Söz türü", "Kind of words")
-    static let phraseVerseNote = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، في موضعٍ مستقل أعلى اللوحة، ولا يمكن تعديلها.", "Tabloya yalnız Arapçası yazılır. Ayetler mushaftaki yazımıyla, üstte ayrı bir yerde durur, değiştirilemez.", "Only the Arabic is written on the artwork. Verses keep the spelling of the Mushaf, in a place of their own at the top, and cannot be changed.")
-    static let phraseVerseNote2 = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، في موضعٍ مستقل، ولا يمكن تعديلها.", "Tabloya yalnız Arapçası yazılır, değiştirilemez.", "Only the Arabic is written on the artwork, and it cannot be changed.")
-    static let phraseHadithNote = t("يُكتب مصدر الحديث تحته دائمًا.", "Hadisin altına kaynağı da yazılır. Tabloya yalnız Arapçası yazılır.", "The source of the hadith is always written below it. Only the Arabic is written on the artwork.")
+    static let phraseVerseNote = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، ومعها مصدرها، ولا يمكن تعديلها.", "Tabloya yalnız Arapçası yazılır. Ayetler mushaftaki yazımıyla ve kaynağıyla yazılır, değiştirilemez.", "Only the Arabic is written on the artwork. Verses keep the spelling of the Mushaf, stand with their source and cannot be changed.")
+    static let phraseVerseNote2 = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، ومعها مصدرها، ولا يمكن تعديلها.", "Tabloya yalnız Arapçası yazılır, kaynağı yanında durur, değiştirilemez.", "Only the Arabic is written on the artwork, with its source, and it cannot be changed.")
+    static let phraseHadithNote = t("يُكتب مصدر الحديث معه دائمًا.", "Hadisin yanına kaynağı da yazılır. Tabloya yalnız Arapçası yazılır.", "The source is always written beside the hadith. Only the Arabic is written on the artwork.")
     static let phraseNone = t("تبقى الشجرة واسم العائلة. ويمكنكم إخفاء التاريخ والعدد في الخطوة التالية.", "Yalnız ağaç ve aile adı kalır. Tarihi ve sayıyı da bir sonraki adımda kapatabilirsiniz.", "Only the tree and the family name remain. You can also hide the date and the number in the next step.")
-    static let verseHere = t("هنا تُكتب الآية، أعلى اللوحة", "Ayet burada, tablonun üstünde durur", "The verse stands here, at the top of the artwork")
+    static let verseHere = t("هنا تُكتب الآية", "Ayet buraya yazılır", "The verse is written here")
     static let poemHere = t("يظهر بيتكم هنا", "Şiiriniz burada görünür", "Your verse appears here")
     static let poemFirst = t("بيت الشعر", "Şiir", "Line of poetry")
     static let poemFirstHint = t("اكتبوا البيت كما تحفظونه", "Bildiğiniz gibi yazın", "Write it as you know it")
     static let poemSecond = t("الشطر الثاني", "İkinci mısra", "Second half")
     static let poet = t("اسم الشاعر", "Şairin adı", "Name of the poet")
-    static let poetHint = t("يُكتب تحت البيت", "Şiirin altına yazılır", "Written below the line")
+    static let poetHint = t("يُكتب بعد البيت", "Şiirin yanına yazılır", "Written after the line")
 
     // ornaments
     static let ornamentsTitle = t("زيّنها كما تحب", "Süslemeleri seçin", "Ornament it as you like")
@@ -311,8 +313,8 @@ enum T {
     static let restore = t("استعادة المشتريات", "Satın alımları geri yükle", "Restore purchases")
     static let restoreShort = t("استعادة المشتريات", "Geri yükle", "Restore")
     static let restoredNone = t("لم نجد مشتريات سابقة في حسابك.", "Hesabınızda önceki bir satın alım bulamadık.", "We found no earlier purchases in your account.")
-    static let restoredSome = t("عادت مشترياتك.", "Satın alımlarınız geri geldi.", "Your purchases are back.")
-    static let pricesMissing = t("المتجر لا يجيب الآن. تأكد من الاتصال ثم حاول مرة أخرى.", "Mağaza şu an cevap vermiyor. Bağlantınızı kontrol edip tekrar deneyin.", "The store is not answering. Check your connection and try again.")
+    static let restoredSome = t("استُعيدت مشترياتك.", "Satın aldıklarınız geri yüklendi.", "Your purchases are back.")
+    static let pricesMissing = t("تعذّر الوصول إلى المتجر. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.", "Mağazaya şu an ulaşılamıyor. İnternet bağlantınızı kontrol edip tekrar deneyin.", "The store cannot be reached right now. Check your internet connection and try again.")
     static let buyPending = t("الشراء ينتظر الموافقة. تجد لوحتك هنا بعد اكتماله.", "Satın alma onay bekliyor. Tamamlanınca tablonuz burada olacak.", "The purchase is waiting for approval. Your artwork will be here once it is complete.")
     static let buyFailed = t("لم يكتمل الشراء، ولم يُخصم شيء.", "Satın alma tamamlanmadı, ücret alınmadı.", "The purchase was not completed, and nothing was charged.")
 
@@ -341,7 +343,7 @@ enum T {
     static let sendHome = t("أرسل نسخة البيت إلى المطبعة", "Matbaaya gönder", "Send to the print shop")
     static let sendShop = t("أرسل إلى المطبعة", "Matbaaya gönder", "Send to the print shop")
     static let whichSize = t("اختر المقاس", "Ölçüyü seçin", "Choose the size")
-    static let making = t("نُعدّ الملف، ابقَ في التطبيق قليلًا", "Dosya hazırlanıyor, uygulamada kalın", "Preparing the file, please stay in the app")
+    static let making = t("نُعدّ الملف، ابقَ في التطبيق قليلًا", "Dosya hazırlanıyor, lütfen uygulamadan çıkmayın", "Preparing the file, please stay in the app")
     static let makingFailed = t("لم نتمكن من إعداد الملف. تأكد من وجود مساحة في الجوال ثم حاول مرة أخرى.", "Dosya hazırlanamadı. Telefonda yer olduğundan emin olup tekrar deneyin.", "The file could not be made. Check that the phone has free space and try again.")
     static let otherArtworks = t("لوحاتك", "Tablolarınız", "Your artworks")
 
@@ -352,7 +354,7 @@ enum T {
     static let scriptNowLatin = t("الآن: الحروف اللاتينية", "Şimdi: Türkçe harfler", "Now: Latin letters")
     static let scriptNowArabic = t("الآن: الحروف العربية", "Şimdi: Arap harfleri", "Now: Arabic letters")
     static let onlyHere = t("أسماء عائلتك في جوالك فقط", "Ailenizin isimleri yalnız telefonunuzda", "Your family’s names stay on your phone")
-    static let onlyHereText = t("لا تحتاج إلى حساب، ولا تُرفع الأسماء إلى الإنترنت. لا تخرج من جوالك إلا إذا أرسلتها أنت. احفظ نسخة منها لتبقى للأجيال.", "Hesap gerekmez, isimler internete yüklenmez. Siz göndermedikçe telefonunuzdan çıkmaz.", "No account is needed, and the names are never uploaded. They leave your phone only when you send them. Save a copy for the generations to come.")
+    static let onlyHereText = t("لا تحتاج إلى حساب، ولا تُرفع الأسماء إلى الإنترنت. لا تخرج من جوالك إلا إذا أرسلتها أنت. احفظ نسخة منها لتبقى للأجيال.", "Hesap gerekmez, isimler internete yüklenmez. Siz göndermedikçe telefonunuzdan çıkmaz. Gelecek nesiller için bir kopyasını saklayın.", "No account is needed, and the names are never uploaded. They leave your phone only when you send them. Save a copy for the generations to come.")
     static let backup = t("حفظ نسخة من الشجرة", "Ağacı yedekle", "Save a copy of the tree")
     static let openBackup = t("استعادة من نسخة محفوظة", "Yedekten geri yükle", "Restore from a saved copy")
     static let openBackupText = t("من ملفات الجوال أو iCloud", "Telefondaki dosyalardan ya da iCloud’dan", "From the phone’s files or iCloud")
@@ -361,31 +363,34 @@ enum T {
     static let fontSize = t("حجم الخط داخل التطبيق", "Uygulamadaki yazı boyu", "Text size in the app")
     static let fontSizeText = t("كما هو في إعدادات الجوال", "Telefonunuzun ayarındaki gibi", "The same as in the phone’s settings")
     static let deleteTree = t("حذف الشجرة من هذا الجوال", "Ağacı bu telefondan sil", "Delete the tree from this phone")
-    static let deleteTreeAsk = t("هل تحذف الشجرة وكل أسمائها من هذا الجوال؟ لا يمكن التراجع، إلا من نسخة محفوظة.", "Ağaç bütün isimleriyle bu telefondan silinsin mi? Yalnız bir yedekten geri getirilebilir.", "Delete the tree with all its names from this phone? It can only be brought back from a saved copy.")
+    static let deleteTreeAsk = t("هل تريد حذف الشجرة بكل أسمائها من هذا الجوال؟ لا يمكن استعادتها إلا من نسخة محفوظة.", "Ağaç bütün isimleriyle bu telefondan silinsin mi? Yalnız bir yedekten geri getirilebilir.", "Delete the tree with all its names from this phone? It can only be brought back from a saved copy.")
     static let otherTrees = t("أشجار أخرى في هذا الجوال", "Bu telefondaki diğer ağaçlar", "Other trees on this phone")
     static let newTree = t("ابدأ شجرة جديدة", "Yeni bir ağaç başlat", "Start another tree")
-    static let earlier = t("ارجع إلى حالة سابقة", "Önceki bir hale dön", "Go back to an earlier state")
+    static let earlier = t("الرجوع إلى نسخة سابقة", "Önceki bir kayda dön", "Go back to an earlier version")
     static let replaceAsk = t("هذه الشجرة موجودة في الجوال. هل تحل النسخة محلها؟", "Bu ağaç telefonda zaten var. Yedek onun yerine geçsin mi?", "This tree is already on the phone. Should the copy take its place?")
     static let replaceYes = t("نعم، استبدلها", "Evet, yerine geçsin", "Yes, replace it")
     static let replaceBoth = t("احتفظ بالاثنتين", "İkisi de kalsın", "Keep both")
-    static let recovered = t("تعذّر فتح آخر ملف، فعدنا إلى آخر نسخة سليمة من الأسماء.", "Son dosya açılamadı, sağlam olan en son hale döndük.", "The latest file could not be opened, so we went back to the last good state of the names.")
-    static let restoredTree = t("عادت شجرتك من النسخة المحفوظة.", "Ağacınız yedekten geri geldi.", "Your tree is back from the saved copy.")
+    static let recovered = t("تعذّر فتح آخر ملف، فعدنا إلى آخر نسخة سليمة من الأسماء.", "Son kayıt açılamadı, isimlerin sağlam olan son kaydına döndük.", "The latest file could not be opened, so we went back to the last good copy of the names.")
+    static let restoredTree = t("عادت شجرتك من النسخة المحفوظة.", "Ağacınız yedekten geri yüklendi.", "Your tree is back from the saved copy.")
     static let privacy = t("الخصوصية", "Gizlilik", "Privacy")
 
     // small sentences with numbers
-    static func addCount(_ n: Int, _ l: Language) -> String { t("أضف \(Grammar.count(n, .name, .ar, role: .object))", "\(n) ismi ekle", "Add \(Grammar.count(n, .name, .en))")[l] }
-    static func linesLeft(_ n: Int, _ l: Language) -> String { n == 0 ? allRead[l] : t(n == 1 ? "بقي سؤال واحد يحتاج جوابك." : n == 2 ? "بقي سؤالان يحتاجان جوابك." : "بقيت \(n) \(n <= 10 ? "أسئلة" : "سؤالًا") تحتاج جوابك.", "\(n) soru için cevabınız gerekiyor.", n == 1 ? "One question needs your answer." : "\(n) questions need your answer.")[l] }
-    static func moreQuestions(_ n: Int, _ l: Language) -> String { t(n == 1 ? "وبقي سؤال واحد بعده." : n == 2 ? "وبقي سؤالان بعده." : "وبقيت \(n) \(n <= 10 ? "أسئلة" : "سؤالًا") بعده.", "Bundan sonra \(n) soru daha var.", n == 1 ? "One more question after this." : "\(n) more questions after this.")[l] }
+    static func addCount(_ n: Int, _ l: Language) -> String { n == 0 ? save[l] : t("أضف \(Grammar.count(n, .name, .ar, role: .object))", "\(n) ismi ekle", "Add \(Grammar.count(n, .name, .en))")[l] }
+    static func linesLeft(_ n: Int, _ l: Language) -> String { n == 0 ? allRead[l] : t(n == 2 ? "بقي سؤالان يحتاجان جوابك." : few(n) ? "بقيت \(Grammar.count(n, .question, .ar)) تحتاج جوابك." : "بقي \(Grammar.count(n, .question, .ar)) يحتاج جوابك.", "\(n) soru için cevabınız gerekiyor.", n == 1 ? "One question needs your answer." : "\(n) questions need your answer.")[l] }
+    /// «3 أسئلة» to «10 أسئلة»: the verb before them is feminine.
+    private static func few(_ n: Int) -> Bool { (3...10).contains(n % 100) }
+    static func moreQuestions(_ n: Int, _ l: Language) -> String { t("\(few(n) ? "وبقيت" : "وبقي") \(Grammar.count(n, .question, .ar)) بعده.", "Bundan sonra \(n) soru daha var.", n == 1 ? "One more question after this." : "\(n) more questions after this.")[l] }
     static func nextKids(_ who: String, _ l: Language) -> String { t("التالي: \(who)", "Sıradaki: \(who)", "Next: \(who)")[l] }
     static func treeOf(_ title: String, _ l: Language) -> String { l == .ar && !title.isEmpty && !title.hasPrefix("شجرة") ? "شجرة \(title)" : title }
     static func treeLine(_ title: String, _ founder: String, _ l: Language) -> String { t("شجرة \(title) · ذرية \(founder)", "\(title) · \(founder) soyu", "\(title) · descendants of \(founder)")[l] }
     static func sendBranchOf(_ name: String, _ l: Language) -> String { t("أرسل فرع \(name) عبر الواتساب", "\(Turkish.genitive(name)) dalını WhatsApp’tan gönder", "Send \(name)’s branch by WhatsApp")[l] }
-    static func branchInTitle(_ name: String, _ title: String, _ l: Language) -> String { t("هذا فرع \(name) من شجرة \(title)", "\(title) ağacından \(Turkish.genitive(name)) dalı", "\(name)’s branch of the \(title) tree")[l] }
-    static func branchInText(_ sender: String, _ l: Language) -> String { sender.isEmpty ? t("أكمل من تعرفهم، ثم أعده إلى المُرسل.", "Bildiklerinizi ekleyin, sonra gönderene geri yollayın.", "Add those you know, then send it back.")[l] : t("أرسله إليك \(sender). أكمل من تعرفهم، ثم أعده إليه.", "Size \(sender) gönderdi. Bildiklerinizi ekleyin, sonra ona geri yollayın.", "\(sender) sent it to you. Add those you know, then send it back.")[l] }
-    static func addChildTo(_ name: String, _ l: Language) -> String { t("إضافة ابن أو ابنة لـ\(name)", "\(Turkish.dative(name)) bir çocuk daha ekle", "Add a son or daughter of \(name)")[l] }
+    static func branchInTitle(_ name: String, _ title: String, _ l: Language) -> String { t("هذا فرع \(name) من \(treeOf(title, .ar))", "\(title) ağacından \(Turkish.genitive(name)) dalı", "\(name)’s branch of the \(Grammar.withoutThe(title)) tree")[l] }
+    static func branchInText(_ sender: String, _ l: Language) -> String { sender.isEmpty ? t("أكمل من تعرفهم، ثم أعده إلى المُرسل.", "Bildiklerinizi ekleyin, sonra gönderene geri yollayın.", "Add those you know, then send it back.")[l] : t(Grammar.isWoman(sender) ? "أرسلته إليك \(sender). أكمل من تعرفهم، ثم أعده إليها." : "أرسله إليك \(sender). أكمل من تعرفهم، ثم أعده إليه.", "Size \(sender) gönderdi. Bildiklerinizi ekleyin, sonra ona geri yollayın.", "\(sender) sent it to you. Add those you know, then send it back.")[l] }
+    static func addChildTo(_ name: String, _ l: Language) -> String { t("إضافة ابن أو ابنة \(Grammar.arabicTo(name))", "\(Turkish.dative(name)) bir çocuk daha ekle", "Add a son or daughter of \(name)")[l] }
     static func checkedBranch(_ name: String, _ l: Language) -> String { t("راجعتُ فرع \(name)، التالي", "\(Turkish.genitive(name)) dalı tamam, sıradaki", "\(name)’s branch is checked, next")[l] }
-    static func drawingPercent(_ s: String, _ f: Double) -> String { "\(s) %\(Int((min(max(f, 0), 1) * 100).rounded()))" }
+    /// "%45" in Turkish, "45%" in Arabic and English.
+    static func drawingPercent(_ s: String, _ f: Double) -> String { let n = Int((min(max(f, 0), 1) * 100).rounded()); return s + (s == drawing.tr || s == drawingArt.tr ? " %\(n)" : " \(n)%") }
     static func pendingNames(_ n: Int, _ l: Language) -> String { t(n == 1 ? "اسم واحد ينتظر جوابك" : n == 2 ? "اسمان ينتظران جوابك" : "\(Grammar.count(n, .name, .ar)) تنتظر جوابك", "\(n) isim cevabınızı bekliyor", n == 1 ? "One name is waiting for your answer" : "\(n) names are waiting for your answer")[l] }
-    static func spellAsk(_ name: String, _ l: Language) -> String { t("\(name) يُكتب بأكثر من صورة. أيها كتابتكم؟", "\(name) iki türlü yazılır. Sizinki hangisi?", "\(name) can be written in two ways. Which is yours?")[l] }
+    static func spellAsk(_ name: String, _ l: Language) -> String { t("\(name) يُكتب بأكثر من صورة. أيها كتابتكم؟", "\(name) birkaç türlü yazılır. Sizinki hangisi?", "\(name) can be written in more than one way. Which is yours?")[l] }
     static func aroundName(_ name: String, _ l: Language) -> String { t("قطعة من اللوحة بحجمها الحقيقي على الورق: اسم \(name) وما حوله", "Tablodan gerçek boyutunda bir parça: \(name) ve çevresi", "A piece of the artwork in its true size: \(name) and what is around")[l] }
 }

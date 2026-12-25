@@ -7,7 +7,7 @@ import Observation
     @ObservationIgnored weak var app: AppModel?
     /// What is on the screen. While a new state is being drawn the last picture stays.
     struct Shown: Equatable {
-        let job: ArtJob, picture: URL, width: Double, height: Double, spots: [Spot]
+        let job: ArtJob, look: Look, picture: URL, width: Double, height: Double, spots: [Spot]
         /// Longest side of the picture in pixels.
         let pixels: Int
         var base: Double { Double(pixels) / max(width, height) }
@@ -21,6 +21,7 @@ import Observation
     var selected: Person.ID?
     @ObservationIgnored private var drawing: Task<Void, Never>?
     @ObservationIgnored private var wanted: ArtJob?
+    @ObservationIgnored private var wantedLook: Look?
     static let pixels = 2048
 
     func reset() { drawing?.cancel(); drawing = nil; wanted = nil; shown = nil; progress = nil; failed = false; selected = nil }
@@ -30,9 +31,12 @@ import Observation
         guard let app, let f = app.family, f.count > 0 else { return }
         if let s = selected, !f.contains(s) { selected = nil }
         guard let job = try? ArtJob(treeOf: f) else { return }
-        if job == wanted, !failed { return }
-        wanted = job; drawing?.cancel(); failed = false
-        if shown?.job == job { progress = nil; return }
+        let look = app.shop.treeLook(app.language)
+        // the picture lies in the caches folder, which the phone may empty
+        if let s = shown, !FileManager.default.fileExists(atPath: s.picture.path) { shown = nil; wanted = nil }
+        if job == wanted, look == wantedLook, !failed { return }
+        wanted = job; wantedLook = look; drawing?.cancel(); failed = false
+        if shown?.job == job, shown?.look == look { progress = nil; return }
         progress = progress ?? 0
         let studio = app.studio, first = shown == nil
         drawing = Task { [weak self] in
@@ -40,11 +44,11 @@ import Observation
             guard !Task.isCancelled else { return }
             do {
                 let note: @Sendable (Double) -> Void = { p in Task { @MainActor in if let self, self.wanted == job, self.progress != nil { self.progress = max(self.progress ?? 0, p) } } }
-                let url = try await studio.picture(job, longest: TreeModel.pixels, progress: note), s = try await studio.sheet(job)
-                guard !Task.isCancelled, let self, self.wanted == job else { return }
-                self.shown = Shown(job: job, picture: url, width: s.width, height: s.height, spots: s.spots, pixels: TreeModel.pixels); self.progress = nil
+                let url = try await studio.picture(job, longest: TreeModel.pixels, look: look, progress: note), s = try await studio.sheet(job)
+                guard !Task.isCancelled, let self, self.wanted == job, self.wantedLook == look else { return }
+                self.shown = Shown(job: job, look: look, picture: url, width: s.width, height: s.height, spots: s.spots, pixels: TreeModel.pixels); self.progress = nil
             } catch {
-                guard !Task.isCancelled, let self, self.wanted == job else { return }
+                guard !Task.isCancelled, let self, self.wanted == job, self.wantedLook == look else { return }
                 self.progress = nil; self.failed = true
             }
         }
@@ -73,15 +77,15 @@ struct ThreadScene: Equatable, Sendable {
     /// The piece of the sheet that is shown, in millimetres.
     let x: Double, y: Double, width: Double, height: Double
 
-    /// `aspect`: width divided by height of the picture on the page.
-    init?(_ k: Kinship, shown: TreeModel.Shown, aspect: Double) {
+    /// `aspect`: width divided by height of the picture on the page. `head` and `foot`: the parts of its height that lie under the clock with the button and under the card, 0…1.
+    /// The names stand in what is free between them; beyond the edges of the sheet its paper goes on.
+    init?(_ k: Kinship, shown: TreeModel.Shown, aspect: Double, head: Double = 0, foot: Double = 0) {
         let s = k.path.compactMap(shown.spot); guard s.count == k.path.count, s.count > 1 else { return nil }
         stops = s; top = k.stepsUp
-        let pad = 26.0, x0 = s.map { $0.x - $0.w / 2 }.min()! - pad, x1 = s.map { $0.x + $0.w / 2 }.max()! + pad, y0 = s.map { $0.y - $0.h / 2 }.min()! - pad, y1 = s.map { $0.y + $0.h / 2 }.max()! + pad
-        var w = max(x1 - x0, 150), h = max(y1 - y0, 150 / aspect)
-        if w / h < aspect { w = h * aspect } else { h = w / aspect }
-        if w > shown.width { w = shown.width; h = w / aspect }
-        width = w; height = h
-        x = min(max((x0 + x1) / 2 - w / 2, 0), shown.width - w); y = h >= shown.height ? (shown.height - h) / 2 : min(max((y0 + y1) / 2 - h / 2, 0), shown.height - h)
+        func half(_ p: Spot) -> (Double, Double) { let c = abs(cos(p.ang)), n = abs(sin(p.ang)); return ((p.w * c + p.h * n) / 2, (p.w * n + p.h * c) / 2) }
+        let pad = 10.0, free = max(1 - head - foot, 0.2)
+        let x0 = s.map { $0.x - half($0).0 }.min()! - pad, x1 = s.map { $0.x + half($0).0 }.max()! + pad, y0 = s.map { $0.y - half($0).1 }.min()! - pad, y1 = s.map { $0.y + half($0).1 }.max()! + pad
+        let w = max(x1 - x0, 150, (y1 - y0) / free * aspect), h = w / aspect
+        width = w; height = h; x = (x0 + x1) / 2 - w / 2; y = (y0 + y1) / 2 - h * (head + free / 2)
     }
 }

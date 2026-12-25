@@ -25,10 +25,20 @@ protocol Prefs: AnyObject { func text(_ key: String) -> String?; func set(_ valu
 final class MemoryPrefs: Prefs { private var d: [String: String] = [:]; func text(_ k: String) -> String? { d[k] }; func set(_ v: String?, _ k: String) { d[k] = v } }
 extension UserDefaults: Prefs { func text(_ k: String) -> String? { string(forKey: k) }; func set(_ v: String?, _ k: String) { set(v as Any?, forKey: k) } }
 
-/// Writes families one after the other, away from the screen. Only the newest state counts.
-actor Saver {
-    private let store: FamilyStore; init(_ s: FamilyStore) { store = s }
-    func save(_ f: Family) -> FileProblem? { do { try store.save(f); return nil } catch { return error as? FileProblem ?? .cannotWrite } }
+/// Writes families one after the other, from any thread. Every state has a number, so an older one never takes the place of a newer one.
+final class Saver: @unchecked Sendable {
+    private let store: FamilyStore, lock = NSLock(); private var written: [UUID: Int] = [:]
+    init(_ s: FamilyStore) { store = s }
+    /// Nil: this state, or a newer one, is on the disk.
+    func save(_ f: Family, _ number: Int) -> FileProblem? {
+        do { try alone(f.id, number) { try store.save(f) }; return nil } catch { return error as? FileProblem ?? .cannotWrite }
+    }
+    /// Anything else that writes or removes a family; what was still on its way with a lower number is dropped.
+    func alone(_ id: UUID, _ number: Int, _ work: () throws -> Void) throws {
+        lock.lock(); defer { lock.unlock() }
+        guard number > written[id] ?? 0 else { return }
+        try work(); written[id] = number
+    }
 }
 
 /// The state of the whole app: language, the open family, where the user is.
@@ -57,7 +67,9 @@ actor Saver {
     private(set) var edition = 0
     @ObservationIgnored private var noticeNumber = 0
     @ObservationIgnored private var saving: Task<Void, Never>?
-    @ObservationIgnored private var toSave: Family?
+    /// States that are not on the disk yet. One that could not be written stays here and is tried again.
+    @ObservationIgnored private var unsaved: [UUID: (family: Family, number: Int)] = [:]
+    @ObservationIgnored private var stateNumber = 0
     @ObservationIgnored private var searchKept: (edition: Int, search: NameSearch)?
 
     init(folder: URL, documents: URL, cache: URL, fonts: URL?, prefs: Prefs, shop: Shopping, preferred: [String] = Locale.preferredLanguages, region: String? = nil) {
@@ -68,7 +80,10 @@ actor Saver {
         language = prefs.text("language").flatMap(Language.init(rawValue:)) ?? AppModel.firstLanguage(preferred, region: region ?? Locale.current.region?.identifier)
         tree = TreeModel(); order = OrderModel(); files = FilesModel(folder: documents, index: folder.appendingPathComponent("files.json"))
         tree.app = self; order.app = self; files.app = self
-        if let id = prefs.text("family").flatMap(UUID.init(uuidString:)) ?? store.list().first(where: { $0.problem == nil })?.id { open(id) }
+        try? FileManager.default.removeItem(at: outbox)                    // what was shared last time
+        let last = prefs.text("family").flatMap(UUID.init(uuidString:))
+        if let last, store.contains(last) { open(last) }
+        if editor == nil, let id = store.list().first(where: { $0.problem == nil && $0.id != last })?.id { open(id) }
     }
 
     /// Arabic comes first: whoever has Arabic among the languages of the phone, or lives where it is spoken, gets Arabic; then Turkish; then English.
@@ -84,11 +99,13 @@ actor Saver {
     func setLanguage(_ l: Language) {
         guard l != language else { return }
         language = l; prefs.set(l.rawValue, "language")
-        if family != nil, family!.origin == nil { editor!.setLanguage(l); changed() }
+        if family != nil, family!.origin == nil { editor!.setLanguage(l); notice = nil; changed() }
     }
 
     // MARK: families
     func open(_ id: UUID) {
+        flush()
+        if let kept = unsaved[id]?.family { editor = FamilyEditor(kept); prefs.set(id.uuidString, "family"); settle(); return }      // the disk was full
         do {
             let r = try store.load(id); editor = FamilyEditor(r.family); prefs.set(id.uuidString, "family"); settle()
             if r.recoveredFrom != nil { alert = .message(T.recovered[language]) }
@@ -100,16 +117,26 @@ actor Saver {
     }
     func adopt(_ f: Family) { flush(); editor = FamilyEditor(f); prefs.set(f.id.uuidString, "family"); settle(); changed() }
     private func settle() { edition += 1; notice = nil; importing = nil; searchKept = nil; tree.reset(); order.reset(); files.reset() }
-    func closeFamily() { flush(); editor = nil; prefs.set(nil, "family"); path = []; tab = .tree; settle() }
+    /// Leaves the open tree. A tree of one's own, if there is one, takes its place; a tree in which nothing was ever written is not kept.
+    func closeFamily() {
+        guard let f = family else { return }
+        if f.count == 0, f.title.isEmpty { deleteFamily(); return }
+        flush(); leaveFamily(f.id)
+    }
     func deleteFamily() {
         guard let id = family?.id else { return }
-        toSave = nil; let next = store.list().first { $0.id != id && $0.problem == nil }?.id
-        do { try store.delete(id) } catch { alert = .message(FileProblem.cannotWrite.text(language)) }
-        if let s = saving { Task { [store] in await s.value; if store.contains(id) { try? store.delete(id) } } }       // a save that was still running
-        editor = nil; path = []; tab = .tree; prefs.set(nil, "family"); settle()
-        if let next { open(next) }
+        unsaved[id] = nil; stateNumber += 1
+        do { try saver.alone(id, stateNumber) { try store.delete(id) } } catch { alert = .message(FileProblem.cannotWrite.text(language)) }
+        leaveFamily(id)
     }
-    var others: [FamilyStore.Entry] { store.list().filter { $0.id != family?.id && $0.problem == nil } }
+    private func leaveFamily(_ id: UUID) {
+        editor = nil; path = []; tab = .tree; prefs.set(nil, "family"); settle()
+        if let own = others.first(where: { e in e.id != id && (try? store.load(e.id))?.family.origin == nil }) { open(own.id) }
+    }
+    var others: [FamilyStore.Entry] { store.list().filter { $0.id != family?.id && $0.problem == nil && ($0.count > 0 || !$0.title.isEmpty) } }
+
+    /// For pages that exist only with a family: while they slide away it may already be gone.
+    var present: Family { family ?? Family(title: "", founder: "", language: language) }
 
     // MARK: editing
     /// Runs one change on the family. If it fails nothing has changed and the reason is shown.
@@ -119,7 +146,8 @@ actor Saver {
             let before = e.family, r = try work(&e)
             guard e.family != before else { editor = e; return r }
             editor = e; changed()
-            if announce, let n = e.lastNote { say(n.text(language), undo: true) }
+            // "undo" on the line below belongs to the last step only
+            if announce, let n = e.lastNote { say(n.text(language), undo: true) } else if notice?.canUndo == true { notice = nil }
             return r
         } catch {
             alert = .message((error as? EditProblem)?.text(language) ?? (error as? BranchProblem)?.text(language) ?? (error as? FileProblem ?? .cannotWrite).text(language)); return nil
@@ -132,15 +160,20 @@ actor Saver {
     private func changed() {
         edition += 1; searchKept = nil
         guard let f = family else { return }
-        toSave = f
+        stateNumber += 1; unsaved[f.id] = (f, stateNumber)
         guard saving == nil else { return }
         saving = Task { [saver] in
-            while let f = toSave { toSave = nil; if let p = await saver.save(f) { alert = .message(p.text(language)) } }
+            while let (id, s) = unsaved.first {
+                let p = await Task.detached(priority: .userInitiated) { saver.save(s.family, s.number) }.value
+                if let p { if unsaved[id]?.number == s.number { alert = .message(p.text(language)); break } } else if unsaved[id]?.number == s.number { unsaved[id] = nil }
+            }
             saving = nil
         }
     }
-    /// Writes at once, when the app goes to the background.
-    func flush() { if let f = toSave { toSave = nil; do { try store.save(f) } catch { alert = .message((error as? FileProblem ?? .cannotWrite).text(language)) } } }
+    /// Writes at once what is not on the disk yet: before another tree is opened, and when the app goes to the background.
+    func flush() {
+        for (id, s) in unsaved { if let p = saver.save(s.family, s.number) { alert = .message(p.text(language)) } else { unsaved[id] = nil } }
+    }
     /// Where entering names goes on: the first father of the newest generation without children, or the oldest ancestor.
     var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return f.walk(r).first { $0.sex == .male && f.childIDs(of: $0.id).isEmpty && f.generation(of: $0.id) < f.generations }?.id ?? r }
     func waitForSaving() async { await saving?.value }
@@ -152,41 +185,66 @@ actor Saver {
     }
 
     // MARK: moving about
-    func go(_ r: Route) { path.append(r) }
+    func go(_ r: Route) { if path.last != r { path.append(r) } }              // a quick second tap opens nothing twice
     func back() { if !path.isEmpty { path.removeLast() } }
+    /// A page whose person or list is gone closes itself, and only itself: while it slides away another page is already the last one.
+    func leave(_ r: Route) { if path.last == r { path.removeLast() } }
     /// Back to the first page with this tab.
     func home(_ t: Tab = .tree) { path = []; tab = t }
     /// Replaces the page that is shown.
     func swap(_ r: Route) { if path.isEmpty { path = [r] } else { path[path.count - 1] = r } }
     /// The branch a relative sent has its own first page.
     var isBranch: Bool { family?.origin != nil }
+    /// The page that is shown is dark at the top, so the clock of the phone has to be white.
+    var isOnDark: Bool { path.isEmpty ? family == nil : path.last == .buy }
 
     // MARK: files that are opened
     /// Any file handed to the app: a backup, a branch, a list of names.
     func receive(_ data: Data, name: String) {
-        guard name.lowercased().hasSuffix("." + FamilyFile.fileExtension) else { importing = nil; if family == nil { begin(title: "", founder: "", script: nil) }; if startImport(data, name: name) { go(.importFile) }; return }
+        flush()                                         // below, the trees on the phone are looked through
+        guard name.lowercased().hasSuffix("." + FamilyFile.fileExtension) else {
+            importing = nil; let new = family == nil; if new { begin(title: "", founder: "", script: nil) }
+            if startImport(data, name: name) { go(.importFile) } else if new { closeFamily() }
+            return
+        }
         do {
             switch try FamilyFile.open(data) {
             case .family(let f): restore(f)
             case .branch(let p):
                 if p.isReturn { takeBack(p) } else {
                     // the same branch opened twice goes on where it was left
-                    if let e = store.list().first(where: { e in e.problem == nil && (try? store.load(e.id).family.origin?.share) == p.share }) { path = []; flush(); open(e.id) } else { path = []; adopt(p.family()) }
+                    if let e = store.list().first(where: { e in e.problem == nil && (try? store.load(e.id).family.origin?.share) == p.share }) {
+                        path = []; open(e.id)
+                        if let m = p.message, !m.isEmpty, m != family?.origin?.message { alert = .message((p.sender.isEmpty ? "" : p.sender + ":\n") + m) }     // the remark with which it was sent once more
+                    } else { path = []; tab = .tree; adopt(p.family()) }
                 }
             }
         } catch { alert = .message((error as? FileProblem ?? .damaged).text(language)) }
     }
     private func takeBack(_ p: BranchPackage) {
         // the branch may belong to a tree that is not open at the moment
-        if family?.branches.contains(where: { $0.id == p.share }) != true, let e = store.list().first(where: { e in e.problem == nil && (try? store.load(e.id).family.branches.contains { $0.id == p.share }) == true }) { flush(); open(e.id) }
+        if family?.branches.contains(where: { $0.id == p.share }) != true, let e = store.list().first(where: { e in e.problem == nil && (try? store.load(e.id).family.branches.contains { $0.id == p.share }) == true }) { open(e.id) }
         guard editor != nil else { alert = .message(BranchProblem.unknownBranch.text(language)); return }
         if let s = edit({ try $0.receive(p) }) { path = [.branches, .branchReview(s.id)] }
     }
     func restore(_ f: Family, replacing: Bool = false) {
+        flush()
+        if !replacing, store.contains(f.id) { if f == family { path = []; say(T.restoredTree[language]) } else { alert = .replace(f) }; return }
+        stateNumber += 1
         do {
-            if try store.restore(f, replacing: replacing) == nil { if f == family { path = []; say(T.restoredTree[language]) } else { alert = .replace(f) }; return }
-            toSave = nil; path = []; tab = .tree; open(f.id); say(T.restoredTree[language])
+            try saver.alone(f.id, stateNumber) { keepPresent(f.id); _ = try store.restore(f, replacing: true) }
+            unsaved[f.id] = nil; path = []; tab = .tree; open(f.id); say(T.restoredTree[language])
         } catch { alert = .message((error as? FileProblem ?? .cannotWrite).text(language)) }
+    }
+    /// Lays the present state among the copies of the days before another one takes its place; otherwise the next change would push it out. A state that lies there already is not kept twice.
+    private func keepPresent(_ id: UUID, now: Date = Date()) {
+        let fm = FileManager.default, days = store.home(id).appendingPathComponent("days", isDirectory: true)
+        guard let d = try? Data(contentsOf: store.home(id).appendingPathComponent("family.json")) else { return }
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(secondsFromGMT: 0); f.dateFormat = "yyyy-MM-dd"
+        let today = f.string(from: now); f.dateFormat = "yyyy-MM-dd-HHmmss"
+        let kept = ((try? fm.contentsOfDirectory(atPath: days.path)) ?? []).filter { $0.hasSuffix(".json") && $0 != today + ".json" }       // the copy of today is written over
+        guard !kept.contains(where: { (try? Data(contentsOf: days.appendingPathComponent($0))) == d }) else { return }
+        try? fm.createDirectory(at: days, withIntermediateDirectories: true); try? d.write(to: days.appendingPathComponent(f.string(from: now) + ".json"), options: .atomic)
     }
     func restoreBeside(_ f: Family) { path = []; tab = .tree; adopt(f.asNewCopy()); say(T.restoredTree[language]) }
 

@@ -47,14 +47,14 @@ const Fit& Size::fit(const std::string& t, int kind) const {
     auto key = std::make_pair(t, kind); if (auto i = F.find(key); i != F.end()) return i->second; bool tall = !has_arabic(t) && kind != Leaf && latin; const double clr = kind == Leaf ? .6 : kind == G2 ? 1.6 : kind == Root ? .75 : 1.1, vc = tall ? std::max(vm[kind], GAPV) : vm[kind], rv = tall ? std::max(clr * .7, GAPV) : clr * .7; const int h = H[kind], rg = ring[kind]; Vec ins; ins.reserve(size_t(h));
     for (int i = 0; i < h; i++) { int m = 0; for (int d = -rg; d <= rg; d++) m = std::max(m, i + d >= 0 && i + d < h ? inset(kind, h, i + d) : kind == Leaf ? 0 : 999); ins.push_back(std::min(m, 400) * PW); }   // what the woven border leaves free, row by row
     bool have = false; std::array<double, 5> best{}; const int l0 = kind == Leaf ? 0 : rg;
-    for (double k : {1., .97, .94, .91, .88, .84, .80, .75, .70}) {
+    for (double k : {1., .97, .94, .91, .88, .84, .80, .75, .70, .64, .58, .52, .46, .40}) {
         Prof p = profile(name(t, kind, k, 0, 0)); if (p.y.empty()) throw std::runtime_error("empty name in the family"); double dy0 = tall ? clip(-.35 * (p.y.front() + p.y.back()), -PH / 2, PH / 2) : 0;
         for (int s = 0; s < 61; s++) {
             double dy = -3 + s * .1; double a = p.y.front() + dy + h * PH / 2, b = p.y.back() + dy + h * PH / 2; if (a < rg * PH + vc || b > (h - rg) * PH - vc) continue; double R = -1e9, Lq = -1e9;
             for (size_t i = 0; i < p.y.size(); i++) { double yy = p.y[i] + dy + h * PH / 2, m = 0; for (double d : {-rv, rv, 0.}) m = std::max(m, ins[size_t(std::clamp(int((yy + d) / PH), l0, h - 1 - l0))]); R = std::max(R, p.r[i] + m); Lq = std::max(Lq, -p.l[i] + m); }
             double L = R + Lq + 2 * (rg * PW + clr); std::array<double, 5> c{L + .35 * std::abs(dy - dy0), L, -(R - Lq) / 2, dy, k}; if (!have || c < best) best = c, have = true;
         }
-        if (have) break;
+        if (have && (best[1] <= 200 || k <= .40)) break; have = false;   // a very long name gets smaller letters: its plate must stay inside the field
     }
     if (!have) throw std::runtime_error("name too tall for its plate: " + t); static const double ml[5] = {28, 32, 44, 60, 0}; Fit f; f.L = std::max(2 * int(std::ceil(best[1] / PW / 2)), 2 * ev(ml[kind] * K[kind] / K0[kind] / 2)); f.dx = best[2]; f.dy = best[3]; f.k = best[4]; return F[key] = f;
 }
@@ -154,7 +154,7 @@ std::vector<std::pair<int, std::pair<int, int>>> band_cells(const Limb& M) {
 }
 // ---------------------------------------------------------------- the sheet
 std::vector<const Person*> chain_of(const Person* r) { std::vector<const Person*> c{r}; while (c.back()->kids.size() == 1 && !c.back()->kids[0]->kids.empty()) c.push_back(c.back()->kids[0]); return c; }
-bool turkish_text(const Family& f, const Wishes& w) { auto has = [](const std::string& t) { for (const char* c : {"ı", "İ", "ş", "Ş", "ğ", "Ğ"}) if (t.find(c) != std::string::npos) return true; return false; }; for (auto* t : {&w.title, &w.founder, &w.count, &w.late_line}) if (has(*t)) return true; for (auto& p : f.all) if (has(p->name)) return true; return false; }
+bool turkish_text(const Family& f, const Wishes& w) { auto has = [](const std::string& t) { for (const char* c : {"ı", "İ", "ş", "Ş", "ğ", "Ğ"}) if (t.find(c) != std::string::npos) return true; return false; }; for (auto* t : {&w.title, &w.founder, &w.count, &w.late_line}) if (has(*t)) return true; for (const char* q : {" ve soyu", " isim", "Ailesi", "ailesi", "AILESI"}) if (w.title.find(q) != std::string::npos || w.count.find(q) != std::string::npos) return true; for (auto& p : f.all) if (has(p->name)) return true; return false; }
 static std::string founder_name(const Person* root, const Wishes& w) { return w.founder.empty() ? root->name : w.founder; }
 Path founder_text(const Person* root, const Wishes& w, bool turkish) { const std::string t = founder_name(root, w); return has_arabic(t) ? thread_text(t, 20, 0, 0, 620) : stitches(cells(t, turkish), 1, 0, 0, size_t(std::count_if(t.begin(), t.end(), [](char c) { return (c & 0xC0) != 0x80; }))); }
 double founder_height(const Person* root, const Wishes& w) { return !w.on("late") || w.founder_note.empty() ? 17 : has_arabic(founder_name(root, w)) ? 14.6 : 13.2; }

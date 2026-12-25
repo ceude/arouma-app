@@ -11,9 +11,34 @@ import Foundation
         let d = caches.appendingPathComponent("Test-" + UUID().uuidString, isDirectory: true), page = value("-test-page")
         let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : []))
         let m = AppModel(folder: d.appendingPathComponent("support"), documents: d.appendingPathComponent("documents"), cache: caches, fonts: fonts, prefs: MemoryPrefs(), shop: shop, preferred: [l.rawValue], region: "")
-        if value("-test-family") == "demo" { m.adopt(Demo.family(l)) }
+        if let f = value("-test-family") { if let g = f == "demo" ? Demo.family(l) : large(f, l) { m.adopt(g) } }
         if let page { open(page, m, l) }
         return m
+    }
+
+    /// The invented family of 300 names for the pictures in the store (Store/pictures/family-ar.json).
+    private struct Kin: Decodable { let name: String, sex: Sex, late: Bool, kids: [Kin] }
+    static func large(_ path: String, _ l: Language) -> Family? {
+        guard let d = FileManager.default.contents(atPath: path), let k = try? JSONDecoder().decode(Kin.self, from: d) else { return nil }
+        var e = FamilyEditor(Family(title: T.familyNameSample[l], founder: T.founderSample[l], language: l, script: l == .ar ? nil : .latn, now: Date(timeIntervalSince1970: 1_790_000_000)))
+        guard let root = e.family.rootID else { return nil }
+        func put(_ kids: [Kin], _ f: Person.ID) { for c in kids { if let id = try? e.add(c.name, sex: c.sex, to: f, passedAway: c.late) { put(c.kids, id) } } }
+        put(k.kids, root)
+        var me = root; for i in [1, 0, 0] { let c = e.family.children(of: me).filter { $0.sex == .male }; if let n = c.indices.contains(i) ? c[i] : c.first { me = n.id } }
+        e.setMe(me); return e.family
+    }
+    /// What the page for pasting begins with.
+    static var typed: String?
+    /// Branches in every state: one's own, taken over, come back, sent.
+    private static func share(_ m: AppModel, _ sons: [Person], _ l: Language) {
+        let who = l == .ar ? ["جابر بن علي", "عثمان بن عمر", "عبدالعزيز بن سليمان"] : l == .tr ? ["Cabir", "Osman", "Aziz"] : ["Jabir", "Uthman", "Abdulaziz"], new = l == .ar ? ["وائل", "غازي"] : l == .tr ? ["Vahit", "Gazi"] : ["Adam", "Ghazi"]
+        for (i, s) in sons.prefix(4).enumerated() {
+            if i == 0 { m.edit { $0.markOwnBranch(s.id) }; continue }
+            guard let p = m.edit({ try $0.sendBranch(s.id, to: who[i - 1]) }), i < 3 else { continue }
+            var e = FamilyEditor(p.family()); if let r = e.family.rootID, let c = e.family.childIDs(of: r).last { for n in new { _ = try? e.add(n, sex: .male, to: c) } }
+            guard let back = try? e.family.returnBranch(by: who[i - 1]), let x = m.edit({ try $0.receive(back) }) else { continue }
+            if i == 1, let f = m.family { _ = Reviewing(x.id, in: f)?.approve(in: m) }
+        }
     }
 
     /// Opens one page straight away, with the invented family in it.
@@ -22,7 +47,7 @@ import Foundation
         case "welcome": return
         case "start": m.go(.start); return
         case "first":
-            m.begin(title: l == .ar ? "آل وارف" : l == .tr ? "Çınar" : "Harb", founder: l == .ar ? "حمد بن راشد" : l == .tr ? "Hamdi Çınar" : "Hamad Harb", script: l == .ar ? nil : .latn)
+            m.begin(title: l == .ar ? "آل وارف" : l == .tr ? "Çınar" : "Al Warif", founder: l == .ar ? "حمد بن راشد" : l == .tr ? "Hamdi Çınar" : "Hamad bin Rashid", script: l == .ar ? nil : .latn)
             m.path = [.addNames(m.family!.rootID!)]; return
         case "script": m.adopt(Demo.family(l, script: .arab)); m.path = [.script]; return
         default: break
@@ -34,6 +59,10 @@ import Foundation
         case "person-card": m.tree.selected = one
         case "add": m.path = [.addNames(sons.first?.id ?? root)]
         case "paste": m.path = [.paste(nil)]
+        case "paste-full":
+            // names that stand once in the family of 300, so that everything is understood
+            typed = l == .ar ? "ريان بن هشام بن خالد\nيزيد بن حاتم بن إبراهيم\nغازي وفواز ابنا متعب" : l == .tr ? "Kemal oğlu Yiğit\nTarık: Yunus, Vedat, Çınar\nOrhan oğlu Vahit" : "Rayan son of Hisham\nHatim: Yazid, Zayn, Adam\nMutaib: Ghazi"
+            m.path = [.paste(nil)]
         case "import":
             let list = l == .ar ? "هزاع بن سليمان بن حمد\nزياد بن خالد بن ناصر\nنايف بن راشد\nقصي بن فلان" : l == .tr ? "Selman oğlu Hamza\nHalit oğlu Ziya\nRaşit oğlu Nail\nAhmet oğlu Kasım" : f.childIDs(of: root).prefix(3).compactMap { f[$0]?.name }.map { "Adam, son of " + $0 }.joined(separator: "\n") + "\nSam, son of Oliver"
             if m.startImport(Data(list.utf8), name: "list.txt") { m.path = [.importFile] }
@@ -42,7 +71,7 @@ import Foundation
         case "relation": m.path = [.relation(one)]
         case "person": m.path = [.person(one)]
         case "person-edit": m.path = [.person(one), .editPerson(one)]
-        case "branches": if let s = sons.last { _ = m.edit { try $0.sendBranch(s.id, to: l == .ar ? "أحمد" : l == .tr ? "Ahmet" : "Ahmad") } }; m.path = [.branches]
+        case "branches": share(m, sons, l); m.path = [.branches]
         case "branch-in", "branch-review":
             guard let s = sons.last, let p = m.edit({ try $0.sendBranch(s.id, to: l == .ar ? "أحمد" : l == .tr ? "Ahmet" : "Ahmad") }) else { return }
             if page == "branch-in" { if let d = try? p.data() { m.receive(d, name: "branch.arouma") }; return }

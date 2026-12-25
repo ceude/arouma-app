@@ -105,6 +105,10 @@ final class TextImportTests: XCTestCase {
         let f = family("ناصر(راشد(علي),خالد(علي))"), r = read("أبناء علي: فهد، سعد", into: f)
         var p = ImportProposal(pendingOf: r.family); let q = try XCTUnwrap(p.questions.first); p.answer(q.id, .person(2)); var e = FamilyEditor(p.family); try p.apply(to: &e)
         XCTAssertEqual(shape(e.family), "ناصر(راشد(علي(فهد,سعد)),خالد(علي))"); XCTAssertTrue(e.family.pending.isEmpty)
+        // the app applies the answers to the family that still holds the open names: they must not stay open
+        e = FamilyEditor(r.family); try p.apply(to: &e); XCTAssertEqual(shape(e.family), "ناصر(راشد(علي(فهد,سعد)),خالد(علي))"); XCTAssertTrue(e.family.pending.isEmpty)
+        // without an answer nothing is lost and nothing is doubled
+        let open = ImportProposal(pendingOf: r.family); e = FamilyEditor(r.family); try open.apply(to: &e); XCTAssertEqual(e.family.pending.map(\.name).sorted(), r.family.pending.map(\.name).sorted())
     }
     func testUnknownFather() throws {
         let f = family("ناصر(راشد,خالد)"), r = read("أبناء جابر: فهد، سعد", into: f)

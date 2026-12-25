@@ -55,9 +55,12 @@ struct PastePage: View {
         .onAppear {
             guard model == nil, let f = app.family else { return }
             let m = Importing(textInto: f, childrenOf: context); model = m; app.importing = m
+            #if DEBUG
+            if let t = TestStart.typed { TestStart.typed = nil; put(t) }
+            #endif
         }
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(T.done[l]) { typing = false } } }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
     }
     /// The answer of a relative who has no iPhone carries the code of his branch.
     private var isBranchText: Bool { app.family?.share(inText: text) != nil }
@@ -135,6 +138,6 @@ struct ImportPage: View {
                     BigButton(T.addCount(m.proposal.additions.count, l), enabled: m.canAdd) { if m.apply(in: app) { app.importing = nil; app.home() } }.accessibilityIdentifier("import-add")
                 }
             }
-        } else { Page { Header() } content: { EmptyView() }.onAppear { app.back() } }
+        } else { Page { Header() } content: { EmptyView() }.onAppear { app.leave(app.path.last == .pending ? .pending : .importFile) } }
     }
 }

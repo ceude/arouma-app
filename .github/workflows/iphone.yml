@@ -53,7 +53,7 @@ jobs:
           gh release upload xcode out/Arouma-Xcode.zip --clobber
       - name: Pictures of every page
         if: ${{ github.event_name == 'push' || inputs.screens }}
-        timeout-minutes: 50
+        timeout-minutes: 60
         run: ./scripts/screens.sh build/dd/Build/Products/Debug-iphonesimulator/Arouma.app out/screens
       - name: A walk through the app
         id: walk
@@ -61,12 +61,15 @@ jobs:
         timeout-minutes: 25
         run: |
           set -o pipefail; id=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([v['udid'] for l in json.load(sys.stdin)['devices'].values() for v in l][0])")
-          mkdir -p out/screens; xcodebuild test-without-building -project Arouma.xcodeproj -scheme Arouma -destination "id=$id" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|Executed|\*\* TEST" | tee out/screens/walk.txt
+          mkdir -p out/screens; xcodebuild test-without-building -project Arouma.xcodeproj -scheme Arouma -destination "id=$id" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|Executed|\*\* TEST" | tee out/screens/walk.txt || r=$?
+          cp /tmp/arouma-walk/* out/screens/ 2>/dev/null || true; exit ${r:-0}
       - name: Lay the pictures into the branch "ci-results"
         if: always()
         run: |
           [ -d out/screens ] || exit 0
           cd out/screens; cp ../../build/app.log app-log.txt 2>/dev/null || true
+          # full size only for the pictures of the App Store
+          for f in *-all.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           for f in *.png; do sips -Z 1400 "$f" > /dev/null; done
           git init -q -b ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results

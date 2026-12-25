@@ -29,18 +29,21 @@ private final class Feed: @unchecked Sendable {
     @ObservationIgnored private let feed = Feed()
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var round = 0
+    @ObservationIgnored private var connected = false
 
     private static func locales(_ l: Language) -> [String] { switch l { case .ar: return ["ar-SA", "ar-AE", "ar"]; case .tr: return ["tr-TR"]; case .en: return ["en-US", "en-GB"] } }
 
     func start(_ l: Language) async {
         guard state != .listening, state != .asking else { return }
         state = .asking; names = []; kept = []
-        guard await Feed.mayListen(), await AVAudioApplication.requestRecordPermission() else { state = .noAccess; return }
+        let may: Bool; if await Feed.mayListen() { may = await AVAudioApplication.requestRecordPermission() } else { may = false }
+        guard state == .asking, !Task.isCancelled else { return }                    // closed while the phone was asking: the microphone stays off
+        guard may else { state = .noAccess; return }
         guard let r = Voice.locales(l).lazy.compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }) else { state = .notHere; return }
         do {
             let s = AVAudioSession.sharedInstance(); try s.setCategory(.record, mode: .measurement, options: .duckOthers); try s.setActive(true, options: .notifyOthersOnDeactivation)
-            let input = engine.inputNode, format = input.outputFormat(forBus: 0); guard format.sampleRate > 0 else { state = .notHere; return }
-            feed.connect(input, format); engine.prepare(); try engine.start(); state = .listening; listen(r)
+            let input = engine.inputNode, format = input.outputFormat(forBus: 0); guard format.sampleRate > 0, format.channelCount > 0 else { stop(); state = .notHere; return }
+            feed.connect(input, format); connected = true; engine.prepare(); try engine.start(); state = .listening; listen(r)
         } catch { stop(); state = .notHere }
     }
     private func listen(_ r: SFSpeechRecognizer) {
@@ -61,8 +64,10 @@ private final class Feed: @unchecked Sendable {
     func stop() {
         round += 1
         if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0); feed.set(nil); task?.cancel(); task = nil
-        if state == .listening || state == .asking { state = .off }
+        if connected { engine.inputNode.removeTap(onBus: 0); connected = false }
+        feed.set(nil); task?.cancel(); task = nil
+        guard state == .listening || state == .asking else { return }
+        state = .off
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
     /// Takes one wrong name out, after listening has ended.

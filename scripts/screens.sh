@@ -12,7 +12,7 @@ xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --bat
 xcrun simctl install "$SIM" "$APP"
 shot() {   # language, page, seconds, shop
   xcrun simctl terminate "$SIM" $ID 2>/dev/null || true
-  xcrun simctl launch "$SIM" $ID -test-language $1 -test-page $2 -test-shop ${4:-none} > /dev/null
+  xcrun simctl launch "$SIM" $ID -test-language $1 -test-page $2 -test-shop ${4:-none} ${FAMILY:+-test-family "$FAMILY"} > /dev/null
   sleep $3; xcrun simctl io "$SIM" screenshot --type=png "$OUT/$1-$2${4:+-$4}.png" > /dev/null 2>&1 || echo "no picture: $1 $2"
 }
 for l in ${LANGS:-ar tr en}; do
@@ -22,6 +22,10 @@ for l in ${LANGS:-ar tr en}; do
   for p in person-card relation branch-in collection artwork-mahtut artwork-najd artwork-sadu artwork-layl artwork-shamsa artwork-nakhla phrase ornaments wall check; do shot $l $p ${WAIT:-22}; done
   [ $l = ar ] && shot $l daughters 22; [ $l != ar ] && shot $l script 6
   shot $l files 5; shot $l files 12 all
+  # for the pictures of the App Store (Store/pictures/make.js): a family of 300 names, as a buyer sees it
+  FAMILY=$(cd "$(dirname "$0")/.." && pwd)/Store/pictures/family-$l.json
+  shot $l tree 60 all; for p in relation wall; do shot $l $p 30 all; done; for p in paste-full branches; do shot $l $p 8 all; done
+  FAMILY=
 done
 xcrun simctl spawn "$SIM" log show --last 60m --style compact --predicate "process == \"Arouma\" AND messageType >= 16" 2>/dev/null | tail -200 > "$OUT/log.txt" || true
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i arouma >> "$OUT/log.txt" || true

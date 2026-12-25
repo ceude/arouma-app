@@ -93,5 +93,6 @@ struct TextOpt { double size = 0, width = 0, height = 0, cx = 0, cy = 0, angle =
 Path text_path(const std::string& text, const std::string& font, const TextOpt& o);
 SkRect ink(const std::string& text, const std::string& font, const Feats& f = {});
 bool font_covers(const std::string& text, const std::string& font);   // every character has a glyph
-struct Missing : std::runtime_error { using std::runtime_error::runtime_error; };
+std::string printable(const std::string& text);          // the text with only such characters as the fonts hold: accents composed, old Arabic forms made plain, emoji dropped
+std::vector<uint32_t> code_points(const std::string& utf8); std::string to_utf8(const std::vector<uint32_t>& c); bool has_arabic_letter(const std::string& t);
 }  // namespace ar

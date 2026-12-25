@@ -1,5 +1,6 @@
 // The Sadu cloth as an artwork: plan, woven grid, texts, tassels. The pixels are made in sadu_cloth.cpp.
 #include "sadu.h"
+#include "kit.h"
 #include "nlohmann/json.hpp"
 #include <mutex>
 namespace ar {
@@ -47,9 +48,9 @@ private:
         const double ref = ar_ ? 21.93 : 102.5, base = ar_ ? 250 : 330, room = W_ - 2 * (pl.fr.sbw + 14) * PW, wd = std::min(room, base * std::pow(std::max(1., b.width() / ref), .62)); HEAD = fit_box(p, 350, cy, wd, h);   // long names get a wider board
     }
     void foot() {
-        struct L { std::string t; double z; }; std::vector<L> l; if (w.on("dua") && !w.dua.empty()) l.push_back({w.dua, 13.0}); if (w.on("count") && !w.count.empty()) l.push_back({w.count, 9.2}); if (w.on("late") && !w.late_line.empty()) l.push_back({w.late_line, 9.2});
-        static const double step[4] = {0, 17.5, 15, 15}; const double F0 = (pl.fr.yroot + pl.fr.root_rows) * PH + (w.on("tassels") ? 42 : 12), F1 = (NR - pl.fr.hbh) * PH - 5, room = W_ - 2 * (pl.fr.sbw + 16) * PW; double hh = 0; for (size_t i = 1; i < l.size(); i++) hh += step[i]; double y = F0 + (F1 - F0 - hh) / 2 + (l.size() < 3 ? 0 : 1);
-        for (size_t i = 0; i < l.size(); i++) { y += step[i]; bool ar_ = has_arabic(l[i].t); Path p = ar_ ? thread_text(airy(l[i].t), l[i].z, 350, y) : latin_line(l[i].t, pl.turkish, 350, y, l[i].z); auto b = tight(p); if (b.width() > room) p = fit_box(p, 350, (b.top() + b.bottom()) / 2, room, 0); FOOT.push_back({p, true}); }
+        struct L { std::string t; double z; std::string quran; }; std::vector<L> l; if (w.on("dua") && is_verse(w.dua)) { const std::string Q = kit::face(w.dua, "AmiriQuran-Regular.ttf"); for (auto& v : kit::fit_lines(w.dua, Q, 11.4, W_ - 2 * (pl.fr.sbw + 22) * PW, 2, .97)) l.push_back({v.text, v.em, Q}); } else if (w.on("dua") && !w.dua.empty()) l.push_back({w.dua, 13.0, ""}); if (w.on("count") && !w.count.empty()) l.push_back({w.count, 9.2, ""}); if (w.on("late") && !w.late_line.empty()) l.push_back({w.late_line, 9.2, ""});
+        const double step[4] = {0, 17.5, 15, 15}; const double F0 = (pl.fr.yroot + pl.fr.root_rows) * PH + (w.on("tassels") ? 42 : 12), F1 = (NR - pl.fr.hbh) * PH - 5, room = W_ - 2 * (pl.fr.sbw + 16) * PW; double hh = 0; for (size_t i = 1; i < l.size(); i++) hh += step[i]; double y = F0 + (F1 - F0 - hh) / 2 + (l.size() < 3 ? 0 : 1);
+        for (size_t i = 0; i < l.size(); i++) { y += step[i] + (i && !l[i - 1].quran.empty() && l[i].quran.empty() ? 1.5 : 0); bool ar_ = has_arabic(l[i].t); TextOpt o; o.size = l[i].z; o.cx = 350; o.cy = y; Path p = !l[i].quran.empty() ? text_path(l[i].t, l[i].quran, o) : ar_ ? thread_text(airy(l[i].t), l[i].z, 350, y) : latin_line(l[i].t, pl.turkish, 350, y, l[i].z); auto b = tight(p); if (b.width() > room) p = fit_box(p, 350, (b.top() + b.bottom()) / 2, room, 0); FOOT.push_back({p, true}); }
     }
     void build() {
         std::vector<BoxC> B; auto box = [&](const SkRect& b, int c, int r0, int r1) { return BoxC{int(b.left() / PW) - c, r0, int(b.right() / PW) + c + 1, r1}; }; const Frame& fr = pl.fr; int rb = fr.yroot + fr.root_rows; if (!HEAD.isEmpty()) { auto b = tight(HEAD); B.push_back(box(b, 8, fr.hbh, int(b.bottom() / PH) + 4)); } if (w.on("tassels")) { int e = std::max(60, fr.topL / 2 - 10); B.push_back({CX - e, rb, CX + e, rb + 35}); } for (auto& [p, _] : FOOT) { auto b = tight(p); B.push_back(box(b, 8, int(b.top() / PH) - 3, int(b.bottom() / PH) + 4)); }

@@ -9,7 +9,7 @@ public struct Paper: Identifiable, Hashable, Sendable {
     public let place: Text3
     public static let a4 = Paper(id: "a4", width: 210, height: 297, place: Text3(ar: "للتجربة", tr: "Deneme", en: "To try"))
     public static let a3 = Paper(id: "a3", width: 297, height: 420, place: Text3(ar: "للمكتب", tr: "Masaya", en: "For a desk"))
-    public static let salon = Paper(id: "50x70", width: 500, height: 700, place: Text3(ar: "للصالة", tr: "Salon", en: "For a hall"))
+    public static let salon = Paper(id: "50x70", width: 500, height: 700, place: Text3(ar: "للصالة", tr: "Salon", en: "Living room"))
     public static let majlis = Paper(id: "70x100", width: 700, height: 1000, place: Text3(ar: "للمجلس", tr: "Baş köşe", en: "For the majlis"))
     public static let large = Paper(id: "100x140", width: 1000, height: 1400, place: Text3(ar: "لمجلسٍ كبير", tr: "Büyük salon", en: "For a large majlis"))
     /// «جدارية»: at least twice the size of the sheet; the real size is measured on the wall.
@@ -86,7 +86,7 @@ public struct PrintCheck: Sendable {
     public func advice(_ p: Paper, _ l: Language) -> String {
         let d = PrintCheck.distanceText(distance(p), l)
         if verdict(p) == .tooSmall {
-            let b = best.title(l)
+            let b = best.id == "wall" ? best.title(l) : "\u{2066}" + best.title(l) + "\u{2069}"
             return Text3(ar: "الأسماء صغيرة على هذا المقاس. الأنسب \(b)\(best.id == "wall" ? "" : " سم") أو أكبر.", tr: "Bu ölçüde isimler küçük kalır. \(b)\(best.id == "wall" ? "" : " cm") ya da daha büyüğü daha iyi.", en: "The names get small at this size. \(b)\(best.id == "wall" ? "" : " cm") or larger is better.")[l]
         }
         let read = Text3(ar: "تُقرأ الأسماء \(d).", tr: "İsimler \(d) okunur.", en: "The names can be read \(d).")[l]
@@ -105,7 +105,7 @@ public struct PrintCheck: Sendable {
     /// Larger picture suggested for many names; nil when the usual 70 × 100 is enough.
     public func largerAdvice(_ l: Language) -> String? {
         guard letter(.majlis) < 4 else { return nil }
-        return Text3(ar: "شجرتكم كبيرة: مقاس 70 × 100 سم جيد، و100 × 140 سم أفضل.", tr: "Ağacınız büyük: 70 × 100 cm iyi, 100 × 140 cm daha iyi.", en: "Your tree is large: 70 × 100 cm is good, 100 × 140 cm is better.")[l]
+        return Text3(ar: "شجرتكم كبيرة: مقاس \u{2066}70 × 100\u{2069} سم جيد، ومقاس \u{2066}100 × 140\u{2069} سم أفضل.", tr: "Ağacınız büyük: 70 × 100 cm iyi, 100 × 140 cm daha iyi.", en: "Your tree is large: 70 × 100 cm is good, 100 × 140 cm is better.")[l]
     }
 }
 

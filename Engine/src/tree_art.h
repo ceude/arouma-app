@@ -1,6 +1,8 @@
 // Titles of the tree sheets. The family name is set by hand: every word on one baseline, long last stroke if the last letter has one.
 #pragma once
 #include "kit.h"
+#include "treeplan.h"
+#include <memory>
 namespace ar::tree {
 using kit::Rec;
 struct TitleBox { double em, w, h, grow = 1.18; };                  // letter size of the sample, widest and highest ink allowed; a short name may be set larger by `grow`
@@ -16,3 +18,7 @@ void najd_bands(Rec& c, double cy, double from);                     // triangle
 void najd_board(Rec& c, const Person& p, const std::string& font, bool late);   // name board of athl wood
 void najd_founder_board(Rec& c, double x, double y, double w, double h);
 }  // namespace ar::tree
+namespace ar {
+/// Boughs without names for the empty parts of the crown of a small family. `air` keeps the nameless people they end at.
+std::vector<Limb> spare_boughs(const std::vector<Person*>& A, const std::vector<Limb>& br, const Canopy& can, std::vector<std::unique_ptr<Person>>& air);
+}  // namespace ar

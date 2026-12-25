@@ -8,7 +8,6 @@ namespace ar::sadu {
 namespace {
 using U32 = std::u32string;
 U32 decode(const std::string& s) { U32 o; for (size_t i = 0; i < s.size();) { uint8_t c = uint8_t(s[i]); size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; char32_t u = n == 1 ? c : c & (0xFF >> (n + 1)); for (size_t k = 1; k < n && i + k < s.size(); k++) u = (u << 6) | (uint8_t(s[i + k]) & 0x3F); o.push_back(u); i += n; } return o; }
-std::string encode(char32_t u) { std::string s; if (u < 0x80) s += char(u); else if (u < 0x800) { s += char(0xC0 | (u >> 6)); s += char(0x80 | (u & 63)); } else { s += char(0xE0 | (u >> 12)); s += char(0x80 | ((u >> 6) & 63)); s += char(0x80 | (u & 63)); } return s; }
 Pts parse(const char*& c) { Pts p; for (;;) { char* e; double x = strtod(c, &e); c = e + 1; double y = strtod(c, &e); c = e; p.push_back({x, y}); if (*c == ' ') { c++; continue; } return p; } }
 std::vector<Pts> glyph_of(const char* c) { std::vector<Pts> g; while (*c) { g.push_back(parse(c)); if (*c == ';') c++; } return g; }
 #define RING15 "2.5,1 1,2.5 1,7.5 2.5,9 3.5,9 5,7.5 5,2.5 3.5,1 2.5,1"
@@ -41,8 +40,8 @@ char32_t upper(char32_t c, bool tr) {
     if (c == 'i') return tr ? 0x130 : 'I'; if (c == 0x131) return 'I'; if (c >= 'a' && c <= 'z') return c - 32; if (c >= 0xE0 && c <= 0xFE && c != 0xF7) return c - 32; if (c == 0xFF) return 0x178; if (c == 0x259) return 0x18F; if (c == 0x219 || c == 0x21B) return c - 1;
     if ((c >= 0x100 && c <= 0x137) || (c >= 0x14A && c <= 0x177)) return c == 0x130 ? c : c & ~1u; if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E)) return (c & 1) ? c : c - 1; if (c == 0x2019 || c == 0x2018 || c == 0x2BC || c == 0x2BB || c == 0x60 || c == 0xB4) return '\''; if (c == 0x2013 || c == 0x2014 || c == 0x2010 || c == 0x2011) return '-'; if (c == 0xA0 || c == '\t') return ' '; return c;
 }
-U32 upper(const std::string& t, bool tr) { U32 o; for (char32_t c : decode(t)) { if (c == 0x307) { if (!o.empty() && o.back() == 'I') o.back() = 0x130; continue; } if (c >= 0x200B && c <= 0x200F) continue; o.push_back(upper(c, tr)); } return o; }
-const Letter& letter(char32_t c) { auto i = letters().find(c); if (i == letters().end()) throw Missing("no woven letter for \"" + encode(c) + "\""); return i->second; }
+U32 upper(const std::string& t, bool tr) { U32 o; for (char32_t c : decode(t)) { if (c == 0x307) { if (!o.empty() && o.back() == 'I') o.back() = 0x130; continue; } if (c == 0x2026) { o.insert(o.end(), 3, U'.'); continue; } const char32_t u = upper(c, tr); if (u == ' ' || letters().count(u)) o.push_back(u); } if (o.empty() && !t.empty()) o.assign(3, U'.'); return o; }   // what cannot be woven is left out
+const Letter& letter(char32_t c) { return letters().at(c); }
 /// Stroke with mitred corners and butt ends; a closed stroke comes back as two rings.
 Path bar(const Pts& P, double w) {
     size_t n = P.size(); Pts N; for (size_t i = 0; i + 1 < n; i++) N.push_back((P[i + 1] - P[i]).unit().perp()); bool closed = (P[0] - P[n - 1]).len() < 1e-6; Pts l, r;

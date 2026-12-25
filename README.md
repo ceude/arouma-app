@@ -20,7 +20,21 @@ Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatla
 - Ücretli uygulama sözleşmesini ve banka bilgisini doldur (Business bölümü).
 - Yedi adet "Non-Consumable" ürün aç. Ürün kimlikleri: `arouma.art.mahtut`, `arouma.art.najd`, `arouma.art.sadu`, `arouma.art.layl`, `arouma.art.shamsa`, `arouma.art.nakhla`, `arouma.art.all`.
 - Fiyatlar: tek tablo 74,99 SAR · 74,99 AED · 799,99 TL · diğer ülkeler 19,99 USD. Altısı birden 149,99 SAR · 149,99 AED · 1.599,99 TL · 39,99 USD.
+- Mağaza metinleri üç dilde hazır: [Store/magaza-metinleri.md](Store/magaza-metinleri.md).
+- Mağaza görselleri hazır: `Store/pictures/ar`, `tr` ve `en` klasörlerindeki dokuzar resmi, numara sırasıyla, ilgili dilin **iPhone 6.9" Display** bölümüne sürükle. Diğer iPhone boyları için ayrı resim gerekmez.
+- **Pricing and Availability** sayfasının altında "iPhone and iPad Apps on Apple Silicon Macs" ve "Apple Vision Pro" seçeneklerini **kapat**. Dosyaları Mac'te kurcalamak telefondakinden kolaydır.
+- **Gizlilik sayfasını açmak** (Apple zorunlu tutar): GitHub'da `arouma-site` adlı yeni ve **herkese açık** küçük bir repo aç, `docs` klasörünün içindekileri oraya yükle (**Add file › Upload files**). O repoda **Settings › Pages**, "Branch" olarak `main` seç, **Save**. Birkaç dakika sonra çıkan adresi App Store Connect'te hem "Privacy Policy URL" hem "Support URL" alanına yaz.
+- **Bu repoyu gizli yap**: **Settings › General**, en alttaki "Danger Zone" bölümünde **Change visibility › Make private**. Bkz. "Çalınmaya karşı koruma".
 - Xcode'da **Product › Archive**, sonra **Distribute App** ile gönder.
+
+## Çalınmaya karşı koruma
+
+- Bir tablo satın alınmadan önce, ailenin isimlerini taşıyan her resimde filigran vardır. Biri bütün tabloyu ekran ekran toplasa bile eline filigranlı ve baskının yarısından düşük çözünürlükte bir resim geçer. Bu kural ekranlara tek tek yazılmamıştır; resmi veren tek yerdedir (`Shopping.look`), oradan geçmeden resim alınamaz.
+- Ağaç sayfası ilk satın almaya kadar hafif filigranlıdır; isimler rahat okunur.
+- Baskı dosyası, WhatsApp görseli ve duvar kâğıdı yalnız satın alınan tablo için üretilir. Filigransız hiçbir şey önceden hazırlanıp telefonda saklanmaz.
+- Satın alma bilgisi Apple'ın imzasıyla doğrulanır, telefonun şifreli alanında (Keychain) durur. İade edilen tablo yeniden filigranlanır.
+- Ekran görüntüsü engellenmez. Görüntüde yalnız filigranlı ve küçük resim vardır.
+- **Repo herkese açık kaldıkça** kodu indiren biri uygulamayı kendisi derleyip satın alma adımını atlayabilir. Satışa çıkmadan önce repoyu gizli yap. Gizli repoda Mac derlemeleri ücretsiz dakikalardan on kat hızla düşer; o yüzden yalnız gerektiğinde çalıştır.
 
 ## Klasörler
 
@@ -30,6 +44,7 @@ Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatla
 | `Core` | Aile bilgisi: kayıt, yapıştırılan listeyi ve Excel'i okuma, akrabalık, hicri tarih, dal gönderme, yedek |
 | `Engine` | Tabloları çizen motor (C++) ve yazı tipleri |
 | `Reference` | Motorun karşılaştırıldığı ilk çizim programları |
+| `Store`, `docs` | Mağaza metinleri ve görselleri; gizlilik ve yardım sayfası |
 | `scripts` | Motoru derleme, ekran resimleri alma |
 | `project.yml` | Xcode projesinin tarifi |
 

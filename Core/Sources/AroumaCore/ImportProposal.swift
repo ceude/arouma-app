@@ -49,7 +49,7 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
             if count < 2 { return Text3(ar: "في الشجرة \(sharedName). هل هو \(many ? "أبوهم" : "أبوه")؟", tr: "Ağaçta \(sharedName) var. \(many ? "Babaları" : "Babası") o mu?", en: "\(sharedName) is in the tree. Is he the father?")[l] }
             let n = Grammar.numberWord(count, l)
             switch l {
-            case .ar: return "عندكم \(n) باسم \(sharedName). \(many ? "أيهم أبوهم؟" : "أيهم أبوه؟")"
+            case .ar: return "عندكم \(n) باسم \(sharedName). \(count == 2 ? "أيهما" : "أيهم") \(many ? "أبوهم" : "أبوه")؟"
             case .tr: return "Ağaçta \(n) \(sharedName) var. \(many ? "Babaları" : "Babası") hangisi?"
             case .en: return "There are \(n) people named \(sharedName). Which one is the father?"
             }
@@ -190,6 +190,14 @@ public struct ImportProposal: Sendable {
     /// «فهمنا 4 أسماء من 5», "8 isimden 7’sini anladık"
     public func summary(_ l: Language) -> String {
         let a = understood, b = total
+        if a == 0 {
+            if b == 0 { return Text3(ar: "لم نجد أسماء بعد", tr: "Henüz bir isim bulamadık", en: "No names found yet")[l] }
+            switch l {
+            case .ar: return "\(Grammar.count(b, .name, .ar)) " + (b == 1 ? "ينتظر" : b == 2 ? "ينتظران" : "تنتظر") + " جوابك"
+            case .tr: return "\(b) isim cevabınızı bekliyor"
+            case .en: return b == 1 ? "One name is waiting for your answer" : "\(b) names are waiting for your answer"
+            }
+        }
         if reading.isTable {
             switch l {
             case .ar: return a == b ? "قرأنا \(Grammar.count(a, .name, .ar, role: .object))" : "قرأنا \(Grammar.count(a, .name, .ar, role: .object)) من \(b)"
@@ -272,6 +280,8 @@ public struct ImportProposal: Sendable {
             }
             let left = plan.waiting
             e.with { f in
+                // names that waited with the family and were looked through now: only those that are still open go back
+                if case .entries = plan.source { let read = Set(plan.reading.entries.map(\.id)); f.pending.removeAll { read.contains($0.id) } }
                 let shift = (f.pending.map(\.id).max() ?? -1) + 1
                 f.pending += left.map { var x = $0; x.id += shift; x.father = x.father.map { $0 + shift }; return x }
             }

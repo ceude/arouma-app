@@ -12,6 +12,9 @@ import Observation
     private(set) var text = ""
     @ObservationIgnored private var family: Family
     @ObservationIgnored private var reading: Task<Void, Never>?
+    /// The text behind `proposal`, and the questions that were answered so far.
+    @ObservationIgnored private var read = ""
+    @ObservationIgnored private var asked: [ImportQuestion.ID: ImportQuestion] = [:]
 
     init(_ p: ImportProposal, fileName: String) { proposal = p; source = .file(fileName); context = nil; family = p.family }
     init(textInto f: Family, childrenOf id: Person.ID?) { proposal = ImportProposal(text: "", into: f, childrenOf: id); source = .text; context = id; family = f }
@@ -22,29 +25,38 @@ import Observation
         text = t; reading?.cancel()
         let f = family, c = context
         reading = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 250_000_000); guard !Task.isCancelled else { return }
-            let p = await Task.detached(priority: .userInitiated) { ImportProposal(text: t, into: f, childrenOf: c) }.value
-            guard !Task.isCancelled, let self, self.text == t else { return }
-            self.proposal = p
+            try? await Task.sleep(nanoseconds: 250_000_000); guard !Task.isCancelled, let self, self.read != t else { return }
+            let old = self.proposal, asked = self.asked, grown = t.hasPrefix(self.read)
+            let p = await Task.detached(priority: .userInitiated) { Importing.keep(old.answers, asked, in: ImportProposal(text: t, into: f, childrenOf: c), grown: grown) }.value
+            // an answer that was given in the meantime is not thrown away either
+            guard !Task.isCancelled, self.text == t else { return }
+            self.proposal = self.proposal.answers == old.answers ? p : Importing.keep(self.proposal.answers, self.asked, in: p, grown: grown); self.read = t
         }
     }
     /// At once, for pasted text and for tests.
-    func set(_ t: String) { reading?.cancel(); text = t; proposal = ImportProposal(text: t, into: family, childrenOf: context) }
+    func set(_ t: String) { reading?.cancel(); text = t; proposal = Importing.keep(proposal.answers, asked, in: ImportProposal(text: t, into: family, childrenOf: context), grown: t.hasPrefix(read)); read = t }
 
     var questions: [ImportQuestion] { proposal.questions }
     func question(_ id: String) -> ImportQuestion? { proposal.questions.first { $0.id == id } }
-    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { proposal.answer(q, a) }
+    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; proposal.answer(q, a) }
     func withdraw(_ q: ImportQuestion.ID) { proposal.withdraw(q) }
     var canAdd: Bool { !proposal.additions.isEmpty || !proposal.updates.isEmpty }
 
     /// Puts everything that is clear into the tree; the rest waits in the family for an answer.
     func apply(in app: AppModel) -> Bool {
         reading?.cancel()
-        if source == .text, text != "" { proposal = answersKept(ImportProposal(text: text, into: family, childrenOf: context)) }
+        // typed after the last reading, or the tree was changed since
+        if source == .text, text != read || app.family.map({ $0 != family }) == true { if let f = app.family { family = f }; set(text) }
         let p = proposal
         return app.edit(announce: true, { try p.apply(to: &$0) }) != nil
     }
-    private func answersKept(_ n: ImportProposal) -> ImportProposal { var n = n; for (q, a) in proposal.answers { n.answer(q, a) }; return n }
+    /// Gives the answers to a new reading of the text. The names are numbered line by line, so an answer counts only where the same question about the same names comes up again;
+    /// `grown`: the text only became longer, so that the numbers of the earlier names are still right. How a line is to be read comes first, it brings up the other questions.
+    nonisolated private static func keep(_ answers: [ImportQuestion.ID: ImportAnswer], _ asked: [ImportQuestion.ID: ImportQuestion], in n: ImportProposal, grown: Bool) -> ImportProposal {
+        var n = n, open = answers.filter { x in switch x.value { case .entry, .childOfEntry: return grown; default: return true } }
+        while let q = n.questions.first(where: { q in guard open[q.id] != nil, let was = asked[q.id] else { return false }; return was.kind == q.kind && was.subject == q.subject && was.names == q.names }) { n.answer(q.id, open.removeValue(forKey: q.id)!) }
+        return n
+    }
 }
 
 /// Entering names one after the other below one father.
@@ -107,11 +119,21 @@ enum Dictation {
     }
 }
 
-/// The page "Edit": what was typed, checked before anything changes.
+/// A longer text on a page (a note, a poem). It is written down when the page goes away or the app does, and only if something was typed.
+struct KeptText {
+    var text = ""
+    private var written: String?, family: UUID?
+    /// What the family holds now. It appears on the page unless something else was typed there.
+    mutating func show(_ t: String, of f: UUID?) { if family != f || written == nil || text == written { text = t }; written = t; family = f }
+    /// What is to be written. Nil: nothing was typed, or another tree is open by now.
+    mutating func take(for f: UUID?) -> String? { guard let w = written, f == family, text != w else { return nil }; written = text; return text }
+}
+
+/// The page "Edit": what was typed, checked before anything changes. Notes are written on the page of the person and are left alone here.
 struct PersonDraft: Equatable {
-    var name: String, spelling: String, sex: Sex, late: Bool, birth: String, death: String, mother: String, note: String
+    var name: String, spelling: String, sex: Sex, late: Bool, birth: String, death: String, mother: String
     init(_ p: Person, _ l: Language) {
-        name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""; note = p.note
+        name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""
         birth = p.birth?.text(l) ?? ""; death = p.death?.text(l) ?? ""
     }
     private static func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.parse(t).map { .some($0) } }
@@ -126,13 +148,12 @@ struct PersonDraft: Equatable {
         guard self != was, canSave else { return }
         if name != was.name || spelling != was.spelling { try e.rename(id, to: name, spelling: spelling.isEmpty ? nil : spelling) }
         let d = self
-        guard d.sex != was.sex || d.late != was.late || d.birth != was.birth || d.death != was.death || d.mother != was.mother || d.note != was.note else { return }
+        guard d.sex != was.sex || d.late != was.late || d.birth != was.birth || d.death != was.death || d.mother != was.mother else { return }
         try e.change(id) { p in
             p.sex = d.sex; p.passedAway = d.late
             if d.birth != was.birth { p.birth = PersonDraft.date(d.birth) ?? nil }
             if d.death != was.death || d.late != was.late { p.death = d.late ? PersonDraft.date(d.death) ?? nil : nil }
             let m = d.mother.trimmingCharacters(in: .whitespacesAndNewlines); p.mother = m.isEmpty ? nil : m
-            p.note = d.note
         }
     }
 }
@@ -142,7 +163,8 @@ struct PersonDraft: Equatable {
     var review: BranchReview
     let share: BranchShare
     init?(_ share: UUID, in f: Family) {
-        guard let s = f.branches.first(where: { $0.id == share }), let r = try? BranchReview(s, in: f) else { return nil }
+        // a name that did not come back is taken out only if the owner ticks it: a message may have been cut off, or he added it himself after sending
+        guard let s = f.branches.first(where: { $0.id == share }), let r = try? BranchReview(s, in: f, careful: true) else { return nil }
         self.share = s; review = r
     }
     func takes(_ c: BranchReview.Change) -> Bool { review.accepted.contains(c.id) }

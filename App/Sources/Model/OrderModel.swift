@@ -12,7 +12,7 @@ import Observation
     @ObservationIgnored private var checked: String?
 
     func reset() { art = .mahtut; copy = .majlis; check = nil; checked = nil }
-    func choose(_ a: ArtID) { if a != art { art = a; check = nil; checked = nil }; if app?.family?.artworks[a] == nil { check = nil } }
+    func choose(_ a: ArtID) { if a != art { art = a; check = nil; checked = nil } }
 
     // MARK: steps
     /// The question about daughters belongs to the Arabic app and to families with daughters.
@@ -74,6 +74,8 @@ import Observation
     /// Pixels of the phone's screen, for the wallpaper.
     @ObservationIgnored var screen = (width: 1179, height: 2556)
     @ObservationIgnored private var work: Task<URL?, Never>?
+    /// Number of the file that is being made; a cancelled one that ends late must not touch the next.
+    @ObservationIgnored private var run = 0
 
     init(folder: URL, index: URL) {
         self.folder = folder; self.index = index
@@ -100,13 +102,16 @@ import Observation
         guard let a = shownArt, let m = made[place(a, k)], job(a, k, m.date)?.key == m.key else { return nil }
         let u = folder.appendingPathComponent(m.file); return FileManager.default.fileExists(atPath: u.path) ? u : nil
     }
-    private func name(_ a: ArtID, _ k: Kind) -> String {
+    private func name(_ a: ArtID, _ k: Kind, _ place: String) -> String {
         guard let app, let f = app.family else { return "Arouma" }
         let l = app.language, size: String
         switch k { case .page(let p): size = p.id == "wall" ? p.title(l) : p.id.uppercased().replacingOccurrences(of: "X", with: "x"); case .chat: size = "WhatsApp"; case .wallpaper: size = T.fileWallpaper[l] }
-        let parts = [f.title.isEmpty ? f.founder : f.title, Artwork.of(a).name[l]] + (hasTwoCopies ? [copy.title[l]] : []) + [size]
-        let clean = parts.joined(separator: " - ").map { "/\\:*?\"<>|\n".contains($0) ? "-" : String($0) }.joined()
-        if case .page = k { return clean + ".pdf" }; return clean + ".jpg"
+        let parts = [String((f.title.isEmpty ? f.founder : f.title).prefix(60)), Artwork.of(a).name[l]] + (hasTwoCopies ? [copy.title[l]] : []) + [size]
+        let clean = String(parts.joined(separator: " - ").map { "/\\:*?\"<>|".contains($0) || $0.isNewline ? "-" : String($0) }.joined().drop { $0 == "." || $0 == " " })
+        var ending = ".jpg"; if case .page = k { ending = ".pdf" }
+        // two trees may carry the same title; each keeps files of its own
+        var n = 1, file = clean + ending; while made.contains(where: { $0.key != place && $0.value.file == file }) { n += 1; file = "\(clean) \(n)\(ending)" }
+        return file
     }
 
     /// Makes the file, or gives back the one that is still right.
@@ -114,14 +119,15 @@ import Observation
         if let u = ready(k) { return u }
         guard making == nil, let app, let a = shownArt, app.shop.owns(a) else { return nil }
         let now = Date(); guard let j = job(a, k, now) else { failed = true; return nil }
-        failed = false; making = (k, 0)
-        let key = place(a, k), file = name(a, k), u = folder.appendingPathComponent(file), studio = app.studio, folder = folder, screen = screen
+        failed = false; making = (k, 0); run += 1
+        let mine = run, key = place(a, k), file = name(a, k, key), u = folder.appendingPathComponent(file), studio = app.studio, folder = folder, screen = screen
         let title = (app.family?.title).flatMap { $0.isEmpty ? nil : $0 } ?? app.family?.founder ?? "Arouma"
-        let note: @Sendable (Double) -> Void = { p in Task { @MainActor [weak self] in if let self, let m = self.making, m.kind == k, p > m.progress { self.making = (k, p) } } }
+        let note: @Sendable (Double) -> Void = { p in Task { @MainActor [weak self] in if let self, self.run == mine, let m = self.making, p > m.progress { self.making = (k, p) } } }
         let t = Task { () -> URL? in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let part = folder.appendingPathComponent("." + Key.of(key)); defer { try? FileManager.default.removeItem(at: part) }
+                // the half-finished file does not lie where the user sees his files
+                let part = try app.temporary(Key.of(key) + "-\(mine)"); defer { try? FileManager.default.removeItem(at: part) }
                 switch k {
                 case .page(let p): try await studio.writePDF(j, page: PrintPage(p, mural: OrderModel.isMural(a, p)), title: title, to: part, progress: note)
                 case .chat: try await studio.writeJPEG(j, longest: 2400, to: part, progress: note)
@@ -133,13 +139,13 @@ import Observation
         }
         work = t
         let r = await t.value
-        making = nil; work = nil
-        guard let r else { failed = !t.isCancelled; return nil }
+        if run == mine { making = nil; work = nil }
+        guard let r else { if run == mine { failed = !t.isCancelled }; return nil }
         if let old = made[key], old.file != file, !made.contains(where: { $0.key != key && $0.value.file == old.file }) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(old.file)) }
         made[key] = Made(file: file, key: j.key, date: now); keep()
-        return r
+        return t.isCancelled ? nil : r
     }
-    func cancel() { work?.cancel(); work = nil; making = nil }
+    func cancel() { work?.cancel(); work = nil; making = nil; run += 1 }
     private func keep() { if let d = try? JSONEncoder().encode(made) { try? d.write(to: index, options: .atomic) } }
     /// The message for the print shop.
     func message(_ order: PrintOrder) -> String { order.message(app?.language ?? .ar) }

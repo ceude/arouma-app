@@ -41,7 +41,7 @@ public struct EditNote: Hashable, Sendable {
         case .merge: return Text3(ar: "دُمج الاسمان: \(name)", tr: "\(name) birleştirildi", en: "\(name) merged")[l]
         case .delete: return also(f ? "حُذفت" : "حُذف", "silindi", "removed")
         case .settings: return Text3(ar: "حُفظ التعديل", tr: "Kaydedildi", en: "Saved")[l]
-        case .importNames: return Text3(ar: "أُضيف \(Grammar.count(others, .name, .ar))", tr: "\(others) isim eklendi", en: "\(Grammar.count(others, .name, .en)) added")[l]
+        case .importNames: return others == 0 ? Text3(ar: "حُفظ التعديل", tr: "Kaydedildi", en: "Saved")[l] : Text3(ar: "\((3...10).contains(others % 100) ? "أُضيفت" : "أُضيف") \(Grammar.count(others, .name, .ar))", tr: "\(others) isim eklendi", en: "\(Grammar.count(others, .name, .en)) added")[l]
         case .branch: return Text3(ar: "اعتُمد فرع \(name)", tr: "\(Turkish.genitive(name)) dalı onaylandı", en: "\(name)’s branch approved")[l]
         }
     }

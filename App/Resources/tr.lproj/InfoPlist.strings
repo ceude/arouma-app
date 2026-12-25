@@ -2,5 +2,6 @@
 "NSMicrophoneUsageDescription" = "Ailenizdeki isimleri söyleyin, uygulama yazsın. Sesiniz telefonda kalır.";
 "NSSpeechRecognitionUsageDescription" = "Söyledikleriniz telefonun içinde isme çevrilir, hiçbir yere gönderilmez.";
 "NSCameraUsageDescription" = "Tabloyu duvarınızda görmek için duvarın fotoğrafını çekin. Fotoğraf telefonda kalır.";
+"NSPhotoLibraryAddUsageDescription" = "Görsel yalnız siz seçince Fotoğraflar’a kaydedilir. Uygulama diğer fotoğraflarınızı görmez.";
 "Arouma family" = "Arouma ailesi";
 "List of names" = "İsim listesi";
