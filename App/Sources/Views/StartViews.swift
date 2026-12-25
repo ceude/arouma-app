@@ -114,11 +114,10 @@ struct StartPage: View {
     }
     private var ready: Bool { !Letters.clean(title).isEmpty && !Letters.clean(founder).isEmpty }
     private func start() {
-        began = true; app.begun = ("", "", true, nil)
-        if app.family?.count == 0 { let t = title, f = founder, s = script, l = app.language; app.edit { e in e.setTitle(t); e.setFounder(f); if l != .ar { e.setScript(s) } }; if app.family?.rootID != nil || f.isEmpty { return setLate() } }
-        app.begin(title: title, founder: founder, script: app.language == .ar ? nil : script); setLate()
+        began = true; app.begun = ("", "", true, nil); let on = late
+        if app.family?.count == 0 { let t = title, f = founder, s = script, l = app.language; app.edit { e in e.setTitle(t); e.setFounder(f, passedAway: on); if l != .ar { e.setScript(s) } }; if app.family?.rootID != nil || f.isEmpty { return } }
+        app.begin(title: title, founder: founder, script: app.language == .ar ? nil : script, late: on)
     }
-    private func setLate() { let on = late; if let r = app.family?.root, r.passedAway != on { app.edit { try $0.setPassedAway(r.id, on) } } }
     /// Keeps what was changed on this page. `leaving`: without the button "save", so a line says it and offers to take it back.
     @discardableResult private func save(leaving: Bool = false) -> Bool {
         guard let was = app.family, was.count > 0 else { return true }

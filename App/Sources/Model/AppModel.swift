@@ -123,9 +123,9 @@ final class Saver: @unchecked Sendable {
             if r.recoveredFrom != nil { alert = .message(T.recovered[language]) }
         } catch { alert = .message((error as? FileProblem ?? .damaged).text(language)) }
     }
-    /// Begins a tree. `ready`: a list will be pasted or read, so the oldest ancestor may still be unknown.
-    func begin(title: String, founder: String, script: Script?) {
-        flush(); editor = FamilyEditor(Family(title: title, founder: founder, language: language, script: language == .ar ? nil : script)); prefs.set(family!.id.uuidString, "family"); settle(); changed()
+    /// Begins a tree. The founder may still be unknown, when a list will be pasted. `late`: what was ticked for him; nil: only what the text says.
+    func begin(title: String, founder: String, script: Script?, late: Bool? = nil) {
+        flush(); editor = FamilyEditor(Family(title: title, founder: founder, language: language, script: language == .ar ? nil : script, founderPassedAway: late)); prefs.set(family!.id.uuidString, "family"); settle(); changed()
     }
     func adopt(_ f: Family) { flush(); editor = FamilyEditor(f); prefs.set(f.id.uuidString, "family"); settle(); changed() }
     private func settle() { edition += 1; notice = nil; importing = nil; searchKept = nil; tree.reset(); order.reset(); files.reset() }
@@ -189,7 +189,9 @@ final class Saver: @unchecked Sendable {
         for (id, s) in unsaved { if let p = saver.save(s.family, s.number) { alert = .message(p.text(language)) } else { unsaved[id] = nil } }
     }
     /// Where entering names goes on: the first father of the newest generation without children, or the oldest ancestor.
-    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return f.walk(r).first { $0.sex == .male && f.childIDs(of: $0.id).isEmpty && f.generation(of: $0.id) < f.generations }?.id ?? r }
+    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return NameList.open(in: f, app: language)?.id ?? r }
+    /// The same, or nil when everybody was asked about.
+    var nextFather: Person.ID? { family.flatMap { NameList.open(in: $0, app: language)?.id } }
     /// "Who are you in the tree?" is asked until somebody was chosen or the question was put aside.
     var asksWho: Bool { guard let f = family else { return false }; return f.me == nil && !isBranch && whoLater != f.id }
     private var whoLater: UUID?

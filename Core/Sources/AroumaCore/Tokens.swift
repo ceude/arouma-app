@@ -112,15 +112,15 @@ struct Tokenizer {
             guard j < t.count, let end = dateEnd(t, j) else { o.append(t[i]); i += 1; continue }
             let lead = Array(t[i..<j]).filter(\.isWord).map(\.key)
             let body = t[i..<end].filter { !($0.isWord && (Words.diedWords.contains($0.key) || Words.bornWords.contains($0.key) || $0.key == "d") && !Words.era.contains($0.key)) }
-            guard let d = LifeDate.parse(text(Array(body))) else { o.append(t[i]); i += 1; continue }
+            guard let d = LifeDate.parse(text(Array(body)), turkish: language == .tr) else { o.append(t[i]); i += 1; continue }
             var kind = Token.Kind.date(d)
             if lead.contains(where: { Words.diedWords.contains($0) || Words.diedWords.contains(String($0.dropFirst())) && $0.first == "و" }) { kind = .died(d) }
             else if lead.contains(where: Words.bornWords.contains) { kind = .born(d) }
             else if lead.contains("d") { kind = language == .en ? .died(d) : .born(d) }
             else if end < t.count, t[end].isWord, ["dogumlu", "dogum", "dogdu"].contains(t[end].key) { kind = .born(d); o.append(Token(kind: kind)); i = end + 1; continue }
             // 1340-1420: born and died
-            if case .date = kind, end + 1 < t.count, t[end].isDash || ["الى", "الي", "to"].contains(t[end].key), let e2 = dateEnd(t, end + 1), let d2 = LifeDate.parse(text(Array(t[(end + 1)..<e2]))) {
-                var first = d; if first.calendar != d2.calendar, first.year < 1700, d2.calendar == .hijri { first.calendar = .hijri }
+            if case .date = kind, end + 1 < t.count, t[end].isDash || ["الى", "الي", "to"].contains(t[end].key), let e2 = dateEnd(t, end + 1), let d2 = LifeDate.parse(text(Array(t[(end + 1)..<e2])), turkish: language == .tr) {
+                var first = d; if first.calendar != d2.calendar, d2.calendar == .hijri, let h = LifeDate.parse(text(Array(body))), h.year < 1700 { first = h; first.calendar = .hijri }
                 if first.calendar == d2.calendar, first.year <= d2.year { o.append(Token(kind: .born(first))); o.append(Token(kind: .died(d2))); i = e2; continue }
             }
             o.append(Token(kind: kind)); i = end

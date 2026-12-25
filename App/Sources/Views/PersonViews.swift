@@ -58,6 +58,9 @@ struct PersonEditPage: View {
     @State private var taken: PersonDraft?
     @State private var deleting = false
     @State private var older = false
+    /// What is odd about the dates; asked once before saving.
+    @State private var doubt: String?
+    @State private var doubting = false
     var body: some View {
         let l = app.language
         if let f = app.family, let p = f[id] {
@@ -93,6 +96,7 @@ struct PersonEditPage: View {
             } foot: { BigButton(T.save[l]) { save(back: true) }.accessibilityIdentifier("save-below") }
             .lowSheet($older) { OlderSheet { older = false } }
             .onDisappear { leave() }
+            .alert(Text(""), isPresented: $doubting, presenting: doubt) { _ in Button(T.save[l]) { save(back: true, sure: true) }; Button(T.cancel[l], role: .cancel) {} } message: { d in Text(d + " " + Family.keepAnyway[l]) }
             .lowSheet($deleting) {
                 Heading(T.deleteAsk[l], 27)
                 BigButton(T.deleteOnly[l], .outline, size: 16) { deleting = false; remove(.keepChildren) }
@@ -104,9 +108,10 @@ struct PersonEditPage: View {
     }
     /// The person may change below this page (two people joined, a step undone); a draft in which nothing was typed follows.
     private func load(_ p: Person) { let n = PersonDraft(p, app.language); if draft == nil || draft == taken { draft = n }; taken = n }
-    private func save(back: Bool) {
+    private func save(back: Bool, sure: Bool = false) {
         if let d = draft, let p = app.family?[id], d != PersonDraft(p, app.language) {
             guard d.canSave else { if back { app.alert = .message(d.birthIsWrong || d.deathIsWrong ? T.dateWrong[app.language] : EditProblem.emptyName.text(app.language)) }; return }
+            if back, !sure, let f = app.family, let q = d.doubt(id, in: f) { doubt = q; doubting = true; return }
             let done: Void? = app.edit(announce: true) { try d.save(id, in: &$0) }; if done == nil { return }
             draft = app.family?[id].map { PersonDraft($0, app.language) }; taken = draft
         }

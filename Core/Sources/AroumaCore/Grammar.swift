@@ -97,7 +97,18 @@ public enum Grammar {
     /// «لعمر», «للبراء»: the preposition is written together with the name and swallows the alif of the article.
     public static func arabicTo(_ name: String) -> String {
         let f = Letters.fold(name), article = f.hasPrefix("ال") && !["الياس", "اليسع", "الهام", "الين", "الما"].contains(String(f.split(separator: " ").first ?? "")) && name.hasPrefix("ال")
-        return Letters.hasArabic(name) ? (article ? "لل" + name.dropFirst(2) : "ل" + name) : "ل\u{0640} " + name
+        return Letters.hasArabic(name) ? (article ? "لل" + name.dropFirst(2) : "ل" + afterNoun(name)) : "ل\u{0640} " + name
+    }
+    /// After a noun or «بن»: «أبناء أبي فهد», «ذرية أبي فهد». All other names stay as they are.
+    public static func afterNoun(_ name: String) -> String {
+        // compared letter by letter: a list of thousands of long lineages comes through here
+        var i = name.unicodeScalars.makeIterator(); guard let a = i.next()?.value, a == 0x0623 || a == 0x0627, let b = i.next()?.value, i.next()?.value == 0x0648, i.next()?.value == 0x20 else { return name }
+        return b == 0x0628 ? (a == 0x0623 ? "أبي " : "ابي ") + String(name.unicodeScalars.dropFirst(4)) : name
+    }
+    /// The way back, before a text is read: «فهد بن أبي فهد» is the son of «أبو فهد». Only behind a word that asks for it: «أبي فهد» alone may be "my father Fahd". The length stays the same.
+    static func beforeNoun(_ text: String) -> String {
+        guard text.contains(" أبي ") || text.contains(" ابي ") else { return text }
+        return text.replacingOccurrences(of: "(^|[^\\p{L}])(بن|ابن|إبن|بنت|ابنة|أبناء|ابناء|أولاد|اولاد|عيال|بنو|بنات|ذرية|ذريه|فرع) ([أا])بي (?=\\p{L})", with: "$1$2 $3بو ", options: .regularExpression)
     }
     /// "Warif Family" for "The Warif Family", after "the".
     public static func withoutThe(_ title: String) -> String { title.lowercased().hasPrefix("the ") ? String(title.dropFirst(4)) : title }
@@ -119,13 +130,18 @@ public enum Grammar {
 
 /// Turkish endings after a proper name.
 public enum Turkish {
-    private static let soft: Set<String> = ["kemal", "cemal", "celal", "bilal", "hilal", "nihal", "iclal", "ikbal", "talal", "meral", "zuhal", "visal", "abdulcelal", "abdulcemal", "resul", "iqbal"]
+    /// Arabic words with a soft end: Kemal’in, Makbul’ün, Sabahat’in.
+    private static let soft: Set<String> = Set("kemal cemal celal bilal hilal nihal iclal ikbal iqbal talal meral zuhal visal ihlal helal zülal neval nevval şevval emsal misal timsal meal celâl cidal kıtal hayal nakkal resul rasul makbul mahsul meşgul mahmul menkul usul vusul kabul betul mesul".split(separator: " ").map { Letters.fold(String($0)) })
+    private static func isSoft(_ word: String) -> Bool {
+        let w = Letters.fold(word); if soft.contains(w) || soft.contains(where: { $0.count > 4 && w.hasSuffix($0) }) { return true }          // Abdülcelal, Nurnihal
+        return w.count > 5 && (w.hasSuffix("ahat") || w.hasSuffix("aat"))
+    }
     private static func vowel(_ name: String) -> (Character, Bool)? {
         let w = name.lowercased(with: Locale(identifier: "tr_TR")); var last: Character?
         for c in w { if "aeıioöuüâîû".contains(c) { last = c } }
         guard var v = last, let e = w.last else { return nil }
         if v == "â" { v = "a" } else if v == "î" { v = "i" } else if v == "û" { v = "u" }
-        if let word = w.split(separator: " ").last, soft.contains(Letters.fold(String(word))) { v = v == "u" ? "ü" : "e" }
+        if let word = w.split(separator: " ").last, isSoft(String(word)) { v = v == "u" ? "ü" : "e" }
         return (v, "aeıioöuüâîû".contains(e))
     }
     /// Nasuh’un, Ali’nin, Kemal’in
@@ -144,20 +160,23 @@ public enum Turkish {
 /// «راشد بن ناصر بن حمد» and its sisters.
 public enum Lineage {
     static let sonWords: Set<String> = ["بن", "ابن"]
-    /// The first name in a full name: «حمد بن راشد» → حمد, "Hamdi Çınar" with the title "Çınar Ailesi" → Hamdi.
-    public static func firstName(of full: String, title: String = "") -> String {
-        let w = Letters.clean(full).split(separator: " ").map(String.init)
-        if let i = w.firstIndex(where: { ["بن", "ابن", "بنت", "ابنه", "ولد", "bin", "ibn", "bint", "oglu", "kizi"].contains(Letters.fold($0)) }), i > 0 { return w[..<i].joined(separator: " ") }
-        if w.count < 2 { return w.joined(separator: " ") }
-        if Letters.hasArabic(full) {
-            var n = 1; let f = w.map(Letters.fold)
-            while n < w.count, ["عبد", "ابو", "ابي", "ام"].contains(f[n - 1]) || ["الدين", "الله"].contains(f[n]) { n += 1 }
-            if n == 1, f[0] == "الشيخ" || f[0] == "الحاج" { n = 2 }
-            return w[..<min(n, w.count)].joined(separator: " ")
+    /// The first name in a full name: «حمد بن راشد» → حمد, "Hamdi Çınar" with the title "Çınar Ailesi" → Hamdi, "Osman oğlu Hüseyin" → Hüseyin. More about it in `FounderName`.
+    public static func firstName(of full: String, title: String = "") -> String { FounderName(full, title: title).name }
+    /// "Mehmet Yılmaz" of the "Yılmaz Ailesi" or the "Yılmazlar" without the name of the family. "Deli Hasan" of the "Hasanlar" keeps his: the family is called after him.
+    static func withoutSurname(_ w: [String], _ title: String) -> [String] {
+        guard w.count > 1, let s = surname(title) else { return w }
+        let f = w.map { Letters.words($0).joined() }, t = Letters.words(s).joined(); var n = 0
+        if let k = (1..<w.count).first(where: { f.suffix($0).joined() == t }) { n = k } else if let l = f.last, l.count > 2 {
+            if t.hasPrefix(l) || (l.hasSuffix("oglu") && t.hasPrefix(l.dropLast(2) + "ullari")) { n = 1 }
+            if n == 1, KnownNames.isKnown(Letters.key(w.last!)), !surnamesToo.contains(l) { return w }
         }
-        let last = Letters.fold(w.last!), t = Letters.fold(surname(title) ?? "")
-        return !t.isEmpty && (t == last || (t.hasPrefix(last) && last.count > 2)) ? w.dropLast().joined(separator: " ") : w.joined(separator: " ")
+        // what is left must be a name, not only what he was called: Deli, Kara. Hacı and Gazi are names too, in front of a word that is only a surname
+        let house = !KnownNames.isKnown(Letters.key(w.last!)) || surnamesToo.contains(f.last!)
+        return n == 0 || f.dropLast(n).allSatisfy({ (nicknames.contains($0) || Letters.titles.contains($0)) && !(house && KnownNames.isKnown($0)) }) ? w : Array(w.dropLast(n))
     }
+    private static let nicknames: Set<String> = Set("deli kara koca molla topal uzun kısa sarı ak akça küçük büyük kör sağır çolak kambur köse kel şişman gavur imam hafız çavuş onbaşı usta aşık derviş seyit pir gazi kadı bey ağa paşa efendi dede baba cin çil tek tatar arap kürt çerkez laz yörük türkmen göçmen muhacir dellal çoban demirci kahya muhtar tüccar".split(separator: " ").map { Letters.fold(String($0)) })
+    /// First names that are common as names of families too: "Mehmet Yılmaz" of the "Yılmazlar".
+    private static let surnamesToo: Set<String> = Set("yılmaz kaya demir şahin aslan arslan doğan çınar özcan aydın polat yalçın bulut yavuz tekin güven toprak coşkun tuna duran dursun güngör bayram yıldız ünal turan turhan yüksel gül kahraman korkut yiğit ışık erdem erdoğan çetin deniz altan akın bilgin karahan orhan özgür poyraz durmuş satılmış tunç şen kurt koç oğuz ateş güneş uysal soylu keskin ergün yaşar tamer savaş barış uğur temel bilge sönmez türkan özkan erkan alp alper ertürk timur taner gürsel şenol".split(separator: " ").map { Letters.fold(String($0)) })
     /// "Çınar Ailesi" → Çınar; "The Smith Family" → Smith; nil for Arabic titles.
     public static func surname(_ title: String) -> String? {
         guard !Letters.hasArabic(title) else { return nil }
@@ -174,7 +193,7 @@ public enum Lineage {
     /// Joins a name with the names of his fathers in the way of its letters and language.
     public static func join(_ names: [String], sexes: [Sex], _ l: Language) -> String {
         guard let first = names.first else { return "" }
-        if Letters.hasArabic(first) { var s = first; for i in names.indices.dropFirst() { s += (sexes[i - 1] == .female ? " بنت " : " بن ") + names[i] }; return s }
+        if Letters.hasArabic(first) { var s = first; for i in names.indices.dropFirst() { s += (sexes[i - 1] == .female ? " بنت " : " بن ") + Grammar.afterNoun(names[i]) }; return s }
         switch l {
         case .tr: var s = ""; for i in names.indices.reversed() { s += names[i]; if i > 0 { s += sexes[i - 1] == .female ? " kızı " : " oğlu " } }; return s
         case .en: var s = first; for i in names.indices.dropFirst() { s += (sexes[i - 1] == .female ? " daughter of " : " son of ") + names[i] }; return s
@@ -208,10 +227,10 @@ public enum Lineage {
     /// «أبناء راشد بن ناصر», "Nasuh oğlu Raşit’in çocukları", "Children of Rashid son of Nasir"
     public static func childrenHeading(of id: Person.ID, in f: Family, _ l: Language) -> String {
         let t = id == f.rootID ? f.founder : text(id, in: f, l, names: 2)
-        switch l { case .ar: return "أبناء " + t; case .tr: return Turkish.genitive(t) + " çocukları"; case .en: return "Children of " + t }
+        switch l { case .ar: return "أبناء " + Grammar.afterNoun(t); case .tr: return Turkish.genitive(t) + " çocukları"; case .en: return "Children of " + t }
     }
     /// «فرع ناصر», "Nasuh’un dalı", "Nasir’s branch"
     public static func branchName(_ name: String, _ l: Language) -> String {
-        switch l { case .ar: return "فرع " + name; case .tr: return Turkish.genitive(name) + " dalı"; case .en: return name + "’s branch" }
+        switch l { case .ar: return "فرع " + Grammar.afterNoun(name); case .tr: return Turkish.genitive(name) + " dalı"; case .en: return name + "’s branch" }
     }
 }

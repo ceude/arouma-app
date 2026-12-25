@@ -50,7 +50,7 @@ public struct Kinship: Hashable, Sendable {
         guard stepsUp == 2, stepsDown == 1 else { return nil }
         let f = upSex[1] == .male, s = downSex.last! == .male, n = names[1]
         switch l {
-        case .ar: return (s ? "أخو " : "أخت ") + (f ? "والدك" : "والدتك") + (withName ? " " + n : "")
+        case .ar: return (s ? "أخو " : "أخت ") + (f ? "والدك" : "والدتك") + (withName ? " " + Grammar.afterNoun(n) : "")
         case .tr: return withName ? "\(f ? "babanız" : "anneniz") \(Turkish.genitive(n)) kardeşi" : "\(f ? "babanızın" : "annenizin") kardeşi"
         case .en: return "your \(f ? "father" : "mother")’s \(s ? "brother" : "sister")"
         }
@@ -74,11 +74,11 @@ public struct Kinship: Hashable, Sendable {
         case .ar:
             if stepsUp == stepsDown { return "\(n): " + (stepsUp == 1 ? (f ? "والدكما" : "والدتكما") : stepsUp == 2 ? (f ? "جدّكما" : "جدّتكما") : f ? "من أجدادكما" : "من جدّاتكما") }
             let w = stepsDown == 1 ? (f ? "والد" : "والدة") : stepsDown == 2 ? (f ? "جدّ" : "جدّة") : stepsDown == 3 ? (f ? "جدّ " : "جدّة ") + (viaFather ? "والد" : "والدة") : f ? "من أجداد" : "من جدّات"
-            return "\(n): \(Kinship.forefather(upSex, .ar))، و\(w) \(to)"
+            return "\(n): \(Kinship.forefather(upSex, .ar))، و\(w) \(Grammar.afterNoun(to))"
         case .tr:
             if stepsUp == stepsDown { return "\(n): ikinizin de \(stepsUp == 1 ? (f ? "babası" : "annesi") : stepsUp == 2 ? (f ? "dedesi" : "büyükannesi") : "atası")" }
             let w = stepsDown == 1 ? (f ? "babası" : "annesi") : stepsDown == 2 ? (f ? "dedesi" : "büyükannesi") : stepsDown == 3 ? (viaFather ? "babasının " : "annesinin ") + (f ? "dedesi" : "büyükannesi") : "atası"
-            return "\(n): sizin \(Kinship.forefather(upSex, .tr)), onun \(w)"
+            return "\(n): sizin \(stepsUp > 4 ? "\(stepsUp) kuşak önceki atanız" : Kinship.forefather(upSex, .tr)), onun \(w)"
         case .en:
             if stepsUp == stepsDown { return "\(n): \(stepsUp == 1 ? (f ? "father" : "mother") : Kinship.great(stepsUp - 2) + (f ? "grandfather" : "grandmother")) of you both" }
             let w = stepsDown == 1 ? (f ? "father" : "mother") : Kinship.great(stepsDown - 2) + (f ? "grandfather" : "grandmother")
@@ -144,6 +144,8 @@ public struct Kinship: Hashable, Sendable {
             if d == 2 { return child + base }
             if d == 3, u <= 3 { return child + (downSex[2] == .male ? "ابن " : "ابنة ") + base }
         }
+        // the brother or sister of a forefather is an uncle of the line, never a son of an uncle
+        if d == 1 { return father ? (uncle ? "من أعمام أجدادك" : "من عمّات أجدادك") : (uncle ? "من أخوال أجدادك" : "من خالات أجدادك") }
         // further away nobody counts the steps any more
         if upSex.dropFirst().dropLast().allSatisfy({ $0 == .male }), downSex.dropFirst().dropLast().allSatisfy({ $0 == .male }) { return m ? "من أبناء عمومتك" : "من بنات عمومتك" }
         return m ? "من أقاربك" : "من قريباتك"
@@ -166,6 +168,7 @@ public struct Kinship: Hashable, Sendable {
         if !whose.isEmpty {
             switch d { case 1: return whose + his; case 2: return whose + his + "nın " .turkishFit(his) + child; case 3 where u == 3: return whose + his + "nın ".turkishFit(his) + "torunu"; default: break }
         }
+        if d == 1 { return uncle ? "atalarınızdan birinin kardeşi" : "atalarınızdan birinin kız kardeşi" }
         return upSex.dropFirst().dropLast().allSatisfy({ $0 == .male }) && downSex.dropFirst().dropLast().allSatisfy({ $0 == .male }) ? "amca soyundan" : "akrabanız"
     }
     private var english: String {
@@ -173,7 +176,8 @@ public struct Kinship: Hashable, Sendable {
         if d == 0 { return Kinship.forefather(upSex, .en) }
         if u == 0 { return d == 1 ? (m ? "your son" : "your daughter") : "your " + Kinship.great(d - 2) + (m ? "grandson" : "granddaughter") }
         if u == 1 { return d == 1 ? (m ? "your brother" : "your sister") : "your " + Kinship.great(d - 2) + (m ? "nephew" : "niece") }
-        if d == 1 { return u == 2 ? (m ? "your uncle" : "your aunt") : u == 3 ? "your \(upSex[1] == .male ? "father" : "mother")’s \(m ? "uncle" : "aunt")" : "your \(upSex[2] == .male ? "grandfather" : "grandmother")’s \(m ? "uncle" : "aunt")".fallback(u > 4, "a distant relative") }
+        if d == 1, u > 4 { return m ? "a brother of one of your forefathers" : "a sister of one of your forefathers" }
+        if d == 1 { return u == 2 ? (m ? "your uncle" : "your aunt") : u == 3 ? "your \(upSex[1] == .male ? "father" : "mother")’s \(m ? "uncle" : "aunt")" : "your \(upSex[2] == .male ? "grandfather" : "grandmother")’s \(m ? "uncle" : "aunt")" }
         if u == 2 { return d == 2 ? "your cousin" : d == 3 ? "your cousin’s \(m ? "son" : "daughter")" : "a grandchild of your cousin".fallback(d > 4, "a descendant of your cousin") }
         if d == 2 { return u == 3 ? "your \(upSex[1] == .male ? "father" : "mother")’s cousin" : "your \(upSex[2] == .male ? "grandfather" : "grandmother")’s cousin".fallback(u > 4, "a distant cousin") }
         if u == d { return "your \(["", "", "", "second", "third", "fourth", "fifth"][min(u, 6)]) cousin".fallback(u > 6, "a distant cousin") }

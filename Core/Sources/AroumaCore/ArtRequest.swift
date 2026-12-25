@@ -18,10 +18,7 @@ public enum DaughterRule {
     }
     /// Children of daughters, sons among them, who stand on the copy for the house only. The pages name them before anything is printed.
     public static func leftOff(_ f: Family, app: Language) -> [Person] {
-        guard hasTwoCopies(f, app: app), f.daughters != nil, let r = f.rootID else { return [] }
-        var o: [Person] = [], next = [r], i = 0
-        while i < next.count { for q in f.children(of: next[i]) { if q.sex == .female { o += f.branch(q.id).filter { $0.id != q.id } } else { next.append(q.id) } }; i += 1 }
-        return o
+        hasTwoCopies(f, app: app) && f.daughters != nil ? ArtRequest.leftOff(f).descendants : []
     }
 }
 
@@ -48,6 +45,19 @@ public struct ArtRequest: Sendable {
     public let notShown: [Person.ID]
     /// Names that still have no confirmed spelling in Arabic letters; a proposal is used for the preview.
     public let unconfirmed: [Person.ID]
+    /// Who does not stand on the copy for guests because of the answer about daughters: the daughters, and the sons and daughters below them, whom nobody expects to miss. Cheap enough for every tap on the page "daughters".
+    public struct LeftOff: Hashable, Sendable {
+        public let daughters: [Person], descendants: [Person]
+        public var isEmpty: Bool { daughters.isEmpty && descendants.isEmpty }
+        public var count: Int { daughters.count + descendants.count }
+    }
+    /// `choice`: the answer that is looked at; nil: the one the family gave. Empty for `.names`, and where nothing was answered yet.
+    public static func leftOff(_ f: Family, choice: DaughterChoice? = nil) -> LeftOff {
+        guard let c = choice ?? f.daughters, c != .names, let r = f.root else { return LeftOff(daughters: [], descendants: []) }
+        var level = [r], girls: [Person] = [], below: [Person] = []
+        while !level.isEmpty { var next: [Person] = []; for q in level { for k in f.children(of: q.id) { if k.sex == .female { girls.append(k); below += f.branch(k.id).dropFirst() } else { next.append(k) } } }; level = next }
+        return LeftOff(daughters: girls, descendants: below)
+    }
     /// Two requests with the same key can share one placement (result of `ar_layout_json`).
     public let placementKey: String
     /// Names on the sheet.
@@ -105,7 +115,7 @@ public struct ArtRequest: Sendable {
         }
 
         // the lines
-        let founder = r == f.rootID ? inScript(f.founder.isEmpty ? root.name : f.founder, f.founderSpelling) : {
+        let founder = r == f.rootID ? f.script == .arab && !f.founder.isEmpty && !Letters.hasArabic(f.founder) && (f.founderSpelling ?? "").isEmpty ? ArabicSpelling.plate(of: f) : inScript(f.founder.isEmpty ? root.name : f.founder, f.founderSpelling) : {
             let up = [root] + f.ancestors(of: r).prefix(2); return Lineage.join(up.map(written), sexes: up.map(\.sex), lines)
         }()
         var offWords = Set(a.ornaments.filter { off.contains($0.id) }.map(\.engine))
@@ -146,7 +156,7 @@ public struct ArtRequest: Sendable {
     public static func countLine(founder: String, sex: Sex = .male, names n: Int, date: Date, zone: TimeZone = .current, _ l: Language) -> String {
         let (h, g) = Hijri.both(date, in: zone)
         switch l {
-        case .ar: return "شجرة \(founder) \(sex == .male ? "وذريته" : "وذريتها")، فيها \(Grammar.count(n, .name, .ar, digits: .arabic))، حُرِّرت في \(Hijri.monthAfterIn(h.month!)) \(Digits.arabic.string(h.year))هـ"
+        case .ar: return "شجرة \(Grammar.afterNoun(founder)) \(sex == .male ? "وذريته" : "وذريتها")، فيها \(Grammar.count(n, .name, .ar, digits: .arabic))، حُرِّرت في \(Hijri.monthAfterIn(h.month!)) \(Digits.arabic.string(h.year))هـ"
         case .tr: return "\(founder) ve soyu, \(n) isim. \(Hijri.monthName(h.month!, .tr)) \(h.year), \(Hijri.gregorianMonthName(g.month!, .tr)) \(g.year)"
         case .en: return "\(founder) and \(sex == .male ? "his" : "her") descendants, \(Grammar.count(n, .name, .en)). \(Hijri.monthName(h.month!, .en)) \(h.year), \(Hijri.gregorianMonthName(g.month!, .en)) \(g.year)"
         }
