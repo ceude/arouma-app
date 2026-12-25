@@ -42,7 +42,7 @@ std::vector<Limb> spare_boughs(const std::vector<Person*>& A, const std::vector<
         if (text.at(p) < room + .5) for (auto* n : names) if (n != o.plate && box_dist(*n, p) < room) return false; return clear.at(p) >= std::min(17., seen * .34);
     };
     const double mid = br.empty() ? can.cx : br[0].C[0].x;
-    auto gain_of = [&](const Pts& C) { double g = 0; Box b = bounds(C).grown(FAR); for (auto& c : grid) { if (c.d <= NEAR || c.p.x < b.x0 || c.p.x > b.x1 || c.p.y < b.y0 || c.p.y > b.y1) continue; double d = c.d * c.d; for (size_t i = 3; i < C.size(); i += 2) { V2 v = C[i] - c.p; d = std::min(d, v.dot(v)); } g += open(c.d) - open(std::sqrt(d)); } return g; };
+    auto gain_of = [&](const Pts& C) { double g = 0; Box b = bounds(C).grown(FAR); for (auto& c : grid) { if (c.d <= NEAR || c.p.x < b.x0 || c.p.x > b.x1 || c.p.y < b.y0 || c.p.y > b.y1) continue; double d = c.d * c.d; for (size_t i = 3; i < C.size(); i += 2) { V2 v = C[i] - c.p; d = std::min(d, v.dot(v)); } g += open(c.d) - open(std::sqrt(d)); } return std::floor(g * 8 + .5) / 8; };   // rounded: two ways that mirror each other tie on every machine
     std::vector<Way> ways; using Item = std::pair<double, std::pair<int, size_t>>; std::priority_queue<Item> heap; PyRandom rnd(int64_t(29)); int turn_ = 0; size_t fresh = 0;   // the gain of a way only falls while the crown fills: an old value is a bound, only the best few are counted again
     auto grow = [&] {
         for (; fresh < from.size(); fresh++) {
@@ -60,7 +60,7 @@ std::vector<Limb> spare_boughs(const std::vector<Person*>& A, const std::vector<
     grow(); const double least = std::max(total * .011, 110.); const int most = A.size() > 30 ? 14 : 24;
     while (int(out.size()) < most && !heap.empty()) {
         auto [v, key] = heap.top(); heap.pop(); if (v < least) break; const Way w = ways[key.second]; const Root o = from[size_t(w.root)];
-        if (key.first != turn_) { bool ok = true; for (size_t i = 1; i < w.C.size() && ok; i++) ok = free_at(o, w.C[i], double(i) * STRIDE); if (ok) heap.push({std::min(v, gain_of(w.C) * worth(w)), {turn_, key.second}}); continue; }
+        if (key.first != turn_) { bool ok = true; for (size_t i = 1; i < w.C.size() && ok; i++) ok = free_at(o, w.C[i], double(i) * STRIDE); if (ok) heap.push({std::min(v, std::floor(gain_of(w.C) * worth(w) * 8 + .5) / 8), {turn_, key.second}}); continue; }
         auto u = std::make_unique<Person>(); u->id = 1000 + int(air.size()); u->gen = 3; u->kind = Person::Med; u->w8 = 2; Limb b; b.p = u.get();
         b.C = resample(w.C, 26).first; const double L = line_len(b.C), ph = rnd.uniform(0, 6.28), am = L * rnd.uniform(.010, .020); Pts D = gradient(b.C); for (size_t i = 1; i < 26; i++) { double t = double(i) / 25; V2 d = nz(D[i]); b.C[i] += V2{-d.y, d.x} * (am * std::sin(M_PI * t) * std::sin(t * 9 + ph)); }
         const double r0 = std::min(o.r * (o.plate ? .72 : .64), 2.1 + .034 * L); for (double t : linspace(0, 1, 26)) b.r.push_back(r0 * std::pow(1 - t, .8) + .85); D = gradient(b.C); for (V2 d : D) { d = nz(d); b.N.push_back({-d.y, d.x}); }

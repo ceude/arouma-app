@@ -9,6 +9,8 @@ struct TitleBox { double em, w, h, grow = 1.18; };                  // letter si
 Path brush_title(const std::string& text, double x, double y, const TitleBox& b, double weight, double latin_em);   // Naskh, or reed-pen Latin; centred on (x, y)
 Path slab_title(const std::string& text, double x, double y, const TitleBox& b, double latin_em);                  // heavy Kufi, as cut in plaster
 
+double row_drop(const Path& a, const Path& b, double near);                // how far line b must move down so that its ink just clears that of line a (near: sideways reach, mm)
+
 // ---- Najdi vocabulary: triangles, painted doors, crenellations (heights for the relief pass included)
 void najd_parapet(Rec& c, double W);
 void najd_jambs(Rec& c, double y0, double y1);

@@ -32,10 +32,12 @@ static double word_gap(const Path& right, const Path& left) {   // the white bet
 static Path line_of(const std::vector<U32>& W, bool sweep) {
     PB q; double cur = 0; Path last; for (size_t i = 0; i < W.size(); i++) { Path p = word(W[i], sweep && i + 1 == W.size()); auto b = tight(p); p = moved(p, -b.right(), 0); if (i) cur -= clip(.54 - word_gap(last, p), .16, .50); p = moved(p, cur, 0); q.addPath(p); last = moved(p, -(cur - b.width()), 0); cur -= b.width(); } return q.detach();
 }
+double row_drop(const Path& p, const Path& q, double near) {
+    const auto A = tight(p), B = tight(q); const double w0 = std::min(A.left(), B.left()) - near, w1 = std::max(A.right(), B.right()) + near, st = std::max(near * .5, (w1 - w0) / 240); const Edges e = edges(p, true, w0, w1, st), f = edges(q, true, w0, w1, st); double drop = -1e9; const int n = int(e.lo.size()), m = int(std::ceil(near / st)); for (int i = 0; i < n; i++) for (int j = std::max(0, i - m); j <= std::min(n - 1, i + m); j++) if (e.hi[size_t(i)] > -1e8 && f.lo[size_t(j)] < 1e8) drop = std::max(drop, e.hi[size_t(i)] - f.lo[size_t(j)]); return drop < -1e8 ? A.bottom() - B.top() : drop;
+}
 /// Two lines centred on each other, as close as their ink allows.
 static Path stacked(const Path& a, const Path& b) {
-    auto A = tight(a), B = tight(b); const Path p = moved(a, -A.centerX(), 0), q = moved(b, -B.centerX(), 0); const double w = std::max(A.width(), B.width()) / 2 + .1; const Edges e = edges(p, true, -w, w, .05), f = edges(q, true, -w, w, .05); double drop = 0; const int n = int(e.lo.size()); for (int i = 0; i < n; i++) for (int j = std::max(0, i - 2); j <= std::min(n - 1, i + 2); j++) if (e.hi[size_t(i)] > -1e8 && f.lo[size_t(j)] < 1e8) drop = std::max(drop, e.hi[size_t(i)] - f.lo[size_t(j)]);
-    PB o(p); o.addPath(moved(q, 0, drop + .12)); return o.detach();
+    auto A = tight(a), B = tight(b); const Path p = moved(a, -A.centerX(), 0), q = moved(b, -B.centerX(), 0); PB o(p); o.addPath(moved(q, 0, row_drop(p, q, .10) + .12)); return o.detach();
 }
 /// A long name on two balanced lines, if that makes its letters clearly larger than one line does (size e): the line is broken before «بن», never behind it.
 static bool two_rows(const std::vector<U32>& W, const std::function<Path(const std::vector<U32>&, bool)>& set, const TitleBox& b, double usual, double& e, Path& out) {
