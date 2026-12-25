@@ -44,6 +44,7 @@ struct Model {
     double plate(int m, V2 q) const;                       // distance from a point to the plate of m, 0 inside
 };
 /// Sizes of all plates and leaves at one scale (soy.prep, tree_common.medw, soy.fit_leaf). room: length of the row in which the sons of the founder stand; if they are too many for it, only their plates get smaller (head).
+double note_size(double em);                                                    // letters of the small line below a name written with em
 class Sizer { public: Sizer(Family& f, const Fonts& fn); void apply(double sc); double head = 1, room = 1e9; double content(const Person* p, double pad = 1.5) const; V2 box(Person* p) const { auto& t = T.at(p); return V2{t.w, t.h} * (p->leaf() ? p->em : p->mem); } private: Family& F; struct Txt { double w, h; Pts ctl; double note = 0; }; std::map<Person*, Txt> T; };
 
 void sow(Model& m, uint64_t seed);                                            // first guess: pie slices of the crown

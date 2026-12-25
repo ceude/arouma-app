@@ -42,7 +42,7 @@ Sizer::Sizer(Family& f, const Fonts& fn) : F(f) {
     }
 }
 // A person with a small line below the name: the box is as wide as the wider of the two and 1.45 times as high; the name stands in the upper 62 % of it, the line in the rest. The drawing follows the same rule.
-static const double NOTE = 1.45; static double note_size(double em) { return std::max(.46 * em, 2.7 / .62); }   // letters of the small line: never below 2.7 mm
+static const double NOTE = 1.45; double note_size(double em) { return std::max(.46 * em, 2.7 / .62); }   // letters of the small line: never below 2.7 mm
 void Sizer::apply(double sc) {
     Vec g(122); for (int i = 0; i <= 121; i++) g[size_t(i)] = i > 120 ? 0 : half_width(-.5 + i / 120.0, 1, 1); g[0] = g[120] = 0;
     auto plate = [&](const Person* p, const Txt& t, double k) { double e = (p->gen < 6 ? HN[p->gen] : 6) * k * sc, em = e / .62, h = std::max(t.h * em * .5 + 3 * sc, e * .98), lim = std::min(60 * sc, 78.0); if (t.w * em / 2 + h * .62 > lim) { em = std::max(.2 * em, (lim - h * .62) * 2 / t.w); h = std::max(t.h * em * .5 + 3 * sc, e * .7); } double w = t.w * em; if (t.note > 0) h *= NOTE, w = std::max(w, t.note * note_size(em)); return std::array<double, 3>{em, snap(h), snap(std::max(w / 2 + h * .62, h * 1.12))}; };
