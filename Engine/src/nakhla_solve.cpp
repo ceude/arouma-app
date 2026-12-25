@@ -14,7 +14,7 @@ constexpr int GW = 720, GH = 860, NU = 9, NT = 25;                              
 constexpr double UK[NU] = {.07, .17, .28, .40, .52, .64, .76, .87, .955}, RK[NU] = {.40, .76, .96, 1., 1., .96, .80, .52, .24};
 // probe points of a leaflet from the stem to its tip; a long leaflet is probed at every one, a short one at every second
 constexpr double UT[NT] = {.05, .085, .12, .16, .20, .24, .28, .32, .36, .40, .44, .48, .52, .56, .60, .64, .68, .72, .76, .80, .84, .875, .91, .94, .97}, RT[NT] = {.31, .45, .55, .69, .81, .90, .95, .975, .99, 1., 1., 1., 1., .995, .98, .96, .92, .86, .79, .71, .62, .51, .40, .28, .15};
-constexpr double R2D = 57.29577951, BX0 = 41, BX1 = 659, BY0 = 178, BY1 = 806, FAIL = 260;
+constexpr double R2D = 57.29577951, BX0 = 41, BX1 = 659, BY0 = 178, BY1 = 806, FAIL = 260, ASIDE = 34;      // ASIDE: a frond leaves the stem of the father at least by this angle, or his sons would read as his brothers
 double rd(double px, double py, double cx, double cy, double w, double h) { double dx = std::fabs(px - cx) - w, dy = std::fabs(py - cy) - h; if (dx < 0) dx = 0; if (dy < 0) dy = 0; return std::sqrt(dx * dx + dy * dy); }
 double rr(double ax, double ay, double aw, double ah, double bx, double by, double bw, double bh) { double dx = std::fabs(ax - bx) - aw - bw, dy = std::fabs(ay - by) - ah - bh, ex = dx > 0 ? dx : 0, ey = dy > 0 ? dy : 0; if (dx < 0 && dy < 0) return std::max(dx, dy); return std::sqrt(ex * ex + ey * ey); }
 
@@ -37,7 +37,7 @@ struct Packer {
         double S = P.SC, g = P.SCG, sm = P.small(), k = std::min(1., S); gap = .9 + .9 * (S - 1); if (S < 1) gap = std::max(.55, .9 * S); bare = 12.2 * std::max(.72, k); sibgap = 12.5 * std::max(.6, k); after = 2.4 * k; ggap = std::min(14., 264. / std::max(1, nsec) * .62); step = sm * 8 * S + 1; anch = .10 * sm; sk = std::max(.55, k); rmlo = 42 * g; rmhi = 140 * std::min(1.1, g); 
         tight = std::min(1., 26. / std::max(1, N));
         for (int i = 0; i < N; i++) {
-            auto& s = P.stems[size_t(i)]; int K = 160; if (!P.full) { double L = 0; int lf = 0; for (auto& t : s.items) if (t.plaque) L += bare + 1.9 * t.a + after + 6 * k * ((lf + 1) / 2) * 2, lf = 0; else lf++; L += 6 * k * ((lf + 1) / 2) * 2; reach.resize(size_t(N)); reach[size_t(i)] = s.items.empty() ? 12 : L * 1.25 + 26; K = 0; } X[size_t(i)].K = K;
+            auto& s = P.stems[size_t(i)]; int K = 160; if (!P.full) { double L = 0; int lf = 0; for (auto& t : s.items) if (t.plaque) L += bare + 1.9 * t.a + after + 6 * k * ((lf + 1) / 2) * 2, lf = 0; else lf++; L += 6 * k * ((lf + 1) / 2) * 2; reach.resize(size_t(N)); reach[size_t(i)] = s.items.empty() ? (P.goes_on(i) ? s.gw + 45 * k : s.fork ? 12 : s.head ? 40 : 60) : L * 1.25 + 26; K = 0; } X[size_t(i)].K = K;
         }
     }
     Vec reach;
@@ -75,7 +75,7 @@ struct Packer {
         for (int k = 20; k < K; k += 4) { double u = s.x[k], v = s.y[k], e = std::max(std::max(BX0 + 14 - u, u - BX1 + 14), std::max(BY0 + 10 - v, v - BY1 - 6)); if (e > 0) c += e * e * (.05 + anch * 2); for (auto& o : obs) { double d = std::hypot(u - o[0], v - o[1]) - o[2]; if (d < 0 && (k * DS > 30 || !crown(i))) c += d * d * .03; } }
         if (s.D < 26) c += (26 - s.D) * (26 - s.D) * .15;
         if (anch > 0) c += anch * ((s.th - TH0[size_t(i)]) * (s.th - TH0[size_t(i)]) + .25 * (s.D - D0[size_t(i)]) * (s.D - D0[size_t(i)]) + .02 * (s.rm - RM0[size_t(i)]) * (s.rm - RM0[size_t(i)]));
-        auto& h = P.hubs[size_t(s.hub)]; if (h.stem >= 0) { auto& f = P.stems[size_t(h.stem)]; double a = std::remainder(s.th - f.ph[int(f.rm / DS)] * R2D, 360.), d = rr(qx, qy, s.gw, s.gh, h.x, h.y, h.w, h.h); if (std::fabs(a) > 78) c += (std::fabs(a) - 78) * (std::fabs(a) - 78) * .5; if (s.head && d < 13 * sk) c += (13 * sk - d) * 22; }
+        auto& h = P.hubs[size_t(s.hub)]; if (h.stem >= 0) { auto& f = P.stems[size_t(h.stem)]; double a = std::remainder(s.th - f.ph[int(f.rm / DS)] * R2D, 360.), d = rr(qx, qy, s.gw, s.gh, h.x, h.y, h.w, h.h); if (std::fabs(a) > 78) c += (std::fabs(a) - 78) * (std::fabs(a) - 78) * .5; if (P.goes_on(h.stem) && std::fabs(a) < ASIDE) c += (ASIDE - std::fabs(a)) * (ASIDE - std::fabs(a)) * 1.2; if (s.head && d < 13 * sk) c += (13 * sk - d) * 22; }
         return c;
     }
     /// Do two stems cross near these samples?
@@ -90,8 +90,8 @@ struct Packer {
         bool near = same || kin || (a.hub == 0 && b.hub == 0); if (A.box.grown(15).hits(B.box)) {
             auto run = [&](const Stem& u, const Stem& v, int Ku, int Kv) { double w = 0; bool cut = false; for (int k = near ? 20 : 6; k < std::min(152, Ku); k += 6) { double s = k * DS, need = (near ? std::min(11., s * .13) : std::min(15., 6 + s * .12)) * tight, m = 1e9; int zm = 0; for (int z = near && !kin ? 16 : 0; z < Kv; z += 4) { double dx = u.x[k] - v.x[z], dy = u.y[k] - v.y[z], d = dx * dx + dy * dy; if (d < m) m = d, zm = z; else if (d > m + 40000) break; } m = std::sqrt(m); if (m < 7 && !cut && crossing(u, v, k, zm, std::min(Ku, 135), std::min(Kv, 135), near)) cut = true, w += 340; if (m < need) w += (need - m) * (need - m) * .7; } return w; };
             c += kin && P.hubs[size_t(a.hub)].stem == j ? run(a, b, Ka, Kb) : kin || !P.full ? run(b, a, Kb, Ka) : run(a, b, Ka, Kb); }
-        if (sec[size_t(i)] >= 0 && sec[size_t(j)] >= 0) { int gd = sec[size_t(j)] - sec[size_t(i)]; if (gd <= 1) { double d = gd ? b.th - a.th : std::fabs(b.th - a.th), need = gd ? ggap : 6.5 * tight; if (d < need) c += (need - d) * (need - d) * 3; } }
-        else if (same) { double d = std::fabs(std::remainder(b.th - a.th, 360.)); if (d < 16) c += (16 - d) * (16 - d) * 1.5; }
+        if (sec[size_t(i)] >= 0 && sec[size_t(j)] >= 0) { int gd = sec[size_t(j)] - sec[size_t(i)]; if (gd <= 1) { double d = b.th - a.th, need = gd ? ggap : 6.5 * tight; if (d < need) c += (need - d) * (need - d) * 3; } }
+        else if (same) { double d = P.aside(j) - P.aside(i); if (d < 16) c += (16 - d) * (16 - d) * 1.5; }      // brothers keep their order
         return c;
     }
     double hubpair(int g, int h) const { auto &a = P.hubs[size_t(g)], &b = P.hubs[size_t(h)]; if (!a.p || !b.p || a.stem >= 0 || b.stem >= 0) return 0; double d = rr(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h), n = 7 * sk; return d < n ? (n - d) * 25 : 0; }
@@ -147,15 +147,16 @@ struct Packer {
         for (int g = 1; g < G; g++) hub(g, 1); for (int i = 0; i < N; i++) { head(i, 1); stem(i, 1); X[size_t(i)].U = unary(i); A.push_back(i); } for (int i = 0; i < N; i++) for (int j = i + 1; j < N; j++) PC[size_t(i * N + j)] = pair(i, j); if (hang) grow(A, 0, 1e300); hubs2 = hubcost(); total = sum();
     }
     double sum() const { double c = hubs2; for (int i = 0; i < N; i++) { c += X[size_t(i)].U + X[size_t(i)].grow; for (int j = i + 1; j < N; j++) c += PC[size_t(i * N + j)]; } return c; }
-    /// Stems that would be seen to cross or to run behind a foreign plaque: each counts like a name without a place. `who` collects the fronds.
+    /// Stems that would be seen to cross or to run behind a foreign plaque, brothers out of order, a father and his son in one line: each counts like a name without a place. `who` collects the fronds.
     int clashes(std::vector<int>* who = nullptr) const {
         int n = 0; std::vector<Pts> L; std::vector<Box> B; for (int i = 0; i < N; i++) {
-            auto& s = P.stems[size_t(i)]; double l = s.head ? s.rm + s.gw : 60; for (auto& t : s.items) if (t.s > 0) l = std::max(l, t.plaque ? t.s + t.a : t.s); if (s.fork && s.items.empty()) l = s.rm - 8; int K = std::min(M, int((l + 10) / DS)); Box b; for (int k = 0; k < K; k += 3) b.add(V2{s.x[k], s.y[k]}); b = b.grown(5);
+            auto& s = P.stems[size_t(i)]; double l = s.head ? s.rm + s.gw : 60; for (auto& t : s.items) if (t.s > 0) l = std::max(l, t.plaque ? t.s + t.a : t.s); if (s.fork && s.items.empty() && !P.goes_on(i)) l = s.rm - 8; int f = P.hubs[size_t(s.hub)].stem; if (f >= 0 && P.goes_on(f) && std::fabs(P.aside(i)) < ASIDE - 10) { n++; if (who) who->push_back(i), who->push_back(i); } int K = std::min(M, int((l + 10) / DS)); Box b; for (int k = 0; k < K; k += 3) b.add(V2{s.x[k], s.y[k]}); b = b.grown(5);
             auto test = [&](double x, double y, double w, double h) { if (b.hits({x - w, y - h, x + w, y + h}) && plate_gap(s, K, x, y, w, h) < .9) { n++; if (who) who->push_back(i), who->push_back(i); } };
             for (int g = 1; g < G; g++) if (P.hubs[size_t(g)].p && P.hubs[size_t(g)].stem < 0 && g != s.hub) { auto& h = P.hubs[size_t(g)]; test(h.x, h.y, h.w, h.h); } for (int j = 0; j < N; j++) { auto& o = P.stems[size_t(j)]; if (j == i || !o.head || P.hubs[size_t(s.hub)].stem == j) continue; int k = int(o.rm / DS); test(o.x[k], o.y[k], o.gw, o.gh); }
             Pts c; for (int k = 0; k < K; k += 2) c.push_back({s.x[k], s.y[k]}); L.push_back(std::move(c)); B.push_back(b);
         }
         for (int i = 0; i < N; i++) for (int j = i + 1; j < N; j++) {      // two stems that cross; close to a common beginning they lie under the plaque
+            if (P.disorder(i, j)) { n++; if (who) who->push_back(i), who->push_back(j); continue; }
             if (!B[size_t(i)].hits(B[size_t(j)])) continue; auto &a = P.stems[size_t(i)], &b = P.stems[size_t(j)]; bool same = a.hub == b.hub, up = P.hubs[size_t(a.hub)].stem == j, dn = P.hubs[size_t(b.hub)].stem == i; size_t f = same || up ? 6 : 0, g = same || dn ? 6 : 0; auto &u = L[size_t(i)], &v = L[size_t(j)]; if (f + 1 >= u.size() || g + 1 >= v.size()) continue;
             if (lines_cross(Pts(u.begin() + long(f), u.end()), Pts(v.begin() + long(g), v.end()))) { n++; if (who) who->push_back(i), who->push_back(j); }
         }
@@ -203,7 +204,8 @@ static void place_first(Plan& P, NpRandom& r) {       // fronds spread like an o
     for (size_t g2 = 1; g2 < P.hubs.size(); g2++) { auto& h = P.hubs[g2]; if (h.stem >= 0 || !h.p) continue; double a = 1e9, b = -1e9; for (auto& s : P.stems) if (s.hub == int(g2)) a = std::min(a, s.th), b = std::max(b, s.th); h.m = (a + b) / 2; h.rad = 1; }
     P.curves();
     for (size_t g2 = 1; g2 < P.hubs.size(); g2++) { auto& h = P.hubs[g2]; if (h.stem < 0) continue; std::vector<int> k; double W = 0; for (int i = 0; i < N; i++) if (P.stems[size_t(i)].hub == int(g2)) k.push_back(i), W += w[size_t(i)]; P.curves(); auto& f = P.stems[size_t(h.stem)]; double d = f.ph[int(f.rm / DS)] * 57.29577951, most = double(k.size() - 1), mine = deg_[size_t(h.stem)], sp = clip(mine * 1.5, most * 8, std::min(140., most * 34)), at = 0; int q = 0;      // the fan of a fork stays in its own sector of the crown
-        for (int i : k) { auto& s = P.stems[size_t(i)]; double m = (at + w[size_t(i)] / 2) / W - .5; at += w[size_t(i)]; s.th = d + sp * m + r.normal(0, 2); deg_[size_t(i)] = sp * w[size_t(i)] / W; s.D = 24 + 16 * std::fabs(std::cos(rad(s.th))); s.rm = P.SCG * (q++ % 2 ? 66 : 48); } }
+        const bool on = P.goes_on(h.stem); int n = int(k.size()), left = n / 2; if (on && n % 2) { double turn = P.hubs[size_t(f.hub)].stem >= 0 ? std::remainder(f.th - P.stems[size_t(P.hubs[size_t(f.hub)].stem)].ph[int(P.stems[size_t(P.hubs[size_t(f.hub)].stem)].rm / DS)] * 57.29577951, 360.) : std::cos(rad(d)); if ((turn > 0) != (r.random() < .25)) left++; }      // where the father's own stem goes on, his sons leave to both sides; an only one turns the other way than his father did
+        for (int i : k) { auto& s = P.stems[size_t(i)]; double m = (at + w[size_t(i)] / 2) / W - .5; at += w[size_t(i)]; s.th = on ? d + (q < left ? -44 - 30 * (left - 1 - q) : 44 + 30 * (q - left)) + r.normal(0, 3) : d + sp * m + r.normal(0, 2); deg_[size_t(i)] = std::max(sp, on ? 24. : 0.) * w[size_t(i)] / W; s.D = 24 + 16 * std::fabs(std::cos(rad(s.th))); s.rm = P.SCG * (q++ % 2 ? 66 : 48); } }
     P.curves();
 }
 
@@ -216,11 +218,11 @@ static void anneal(Packer& K, NpRandom& r, long moves, double T0, double T1, con
         auto now = [&](int i) { auto& s = P.stems[size_t(i)]; return Packer::Param{i, s.th, s.D, s.rm}; }; auto wrap = [&](Packer::Param& p) { if (K.crown(p.i)) p.th = clip(p.th, -56, 236); };
         auto shake = [&](int i, double k) { auto p = now(i); double sc = (r.random() < .3 ? 2.2 : .8) * k, v = r.random(); if (v < .45) p.th += r.normal() * 2 * sc; else if (v < .75) p.D = clip(p.D + r.normal() * 6 * sc, 18, 115); else p.rm = clip(p.rm + r.normal() * 8 * sc, lo(i), hi(i)); if (r.random() < .3) p.th += r.normal() * 1.2 * sc; wrap(p); par.push_back(p); };
         if (!bad.empty() && r.random() < .22) {      // two stems that cross need a leap, not a nudge
-            size_t b = size_t(r.integers(int64_t(bad.size()))); int i = bad[b], j = bad[b ^ 1 && (b ^ 1) < bad.size() ? b ^ 1 : b]; if (i != j && P.stems[size_t(i)].hub == P.stems[size_t(j)].hub && P.stems[size_t(i)].hub != 0 && r.random() < .6) { auto a = now(i), c = now(j); std::swap(a.th, c.th); std::swap(a.D, c.D); par = {a, c}; }
+            size_t b = size_t(r.integers(int64_t(bad.size()))); int i = bad[b], j = bad[b ^ 1 && (b ^ 1) < bad.size() ? b ^ 1 : b]; if (i != j && P.disorder(i, j) && r.random() < .6) { auto a = now(i), c = now(j); std::swap(a.th, c.th); std::swap(a.D, c.D); par = {a, c}; }
             else { auto p = now(i); p.th += r.normal() * 16; p.D = clip(p.D + r.normal() * 14, 18, 115); p.rm = clip(p.rm + r.normal() * 14, lo(i), hi(i)); wrap(p); par.push_back(p); }
         }
         else if (u < .70) { int i = pick(); shake(i, 1); if (r.random() < .35) { int j = i + (r.random() < .5 ? 1 : -1); if (j >= 0 && j < N) shake(j, .8); } else if (r.random() < .4) { int j = i + (r.random() < .5 ? 1 : -1); if (j >= 0 && j < N) ex.push_back(j); } }
-        else if (u < .78) { int i = pick(), j = int(r.integers(N)); for (int z = 0; z < 6 && (j == i || P.stems[size_t(i)].hub != P.stems[size_t(j)].hub); z++) j = int(r.integers(N)); if (i == j || P.stems[size_t(i)].hub != P.stems[size_t(j)].hub || P.stems[size_t(i)].hub == 0 || K.anch > 0) continue; auto a = now(i), b = now(j); std::swap(a.i, b.i); a.rm = clip(a.rm, lo(a.i), hi(a.i)); b.rm = clip(b.rm, lo(b.i), hi(b.i)); par = {a, b}; }
+        else if (u < .76) { int i = pick(); for (int z = 0; z < 6 && K.crown(i); z++) i = int(r.integers(N)); if (K.crown(i)) continue; auto p = now(i); p.th -= 2 * P.aside(i); double y = p.th - P.stems[size_t(i)].th; bool ok = true; for (int j = 0; j < N; j++) if (j != i && P.stems[size_t(j)].hub == P.stems[size_t(i)].hub && (P.aside(j) - P.aside(i)) * (P.aside(j) - P.aside(i) - y) < 0) ok = false; if (!ok) continue; par.push_back(p); }      // over to the other side of the father's stem, but past no brother
         else if (u < .86 && G > 1) { int g = 1 + int(r.integers(G - 1)); if (!P.hubs[size_t(g)].p) continue; double d = r.normal() * 2, f = r.random() < .5 ? 1 + r.normal() * .07 : 1, a = 0; int n = 0; for (auto& s : P.stems) if (s.hub == g) a += s.th, n++; if (!n) continue; a /= n; for (int i = 0; i < N; i++) if (P.stems[size_t(i)].hub == g) { auto p = now(i); p.th = a + (p.th - a) * f + d; wrap(p); par.push_back(p); } if (P.hubs[size_t(g)].stem < 0) hp.push_back({g, P.hubs[size_t(g)].m + d, P.hubs[size_t(g)].rad}); }
         else if (u < .92 && P.crown > 0) { int g = 1 + int(r.integers(P.crown)); auto& h = P.hubs[size_t(g)]; if (!h.p || h.stem >= 0) continue; double a = 1e9, b = -1e9; for (auto& s : P.stems) if (s.hub == g) a = std::min(a, s.th), b = std::max(b, s.th); hp.push_back({g, r.random() < .5 ? (a + b) / 2 : h.m + r.normal() * 3, K.nsec > 6 && r.random() < .6 ? clip(h.rad + r.normal() * .15, 1, 2.2) : h.rad}); }
         else { ex.push_back(pick()); if (r.random() < .7) { int j = ex[0] + (r.random() < .5 ? 1 : -1); if (j >= 0 && j < N) ex.push_back(j); } }
@@ -236,7 +238,7 @@ static void search(Plan& P, uint64_t seed, double sc, double effort, const std::
     std::vector<Stem> bs; std::vector<Hub> bh; Vec a0[3]; double bc = 1e300; auto anchor = [&](Packer& K) { K.TH0 = a0[0]; K.D0 = a0[1]; K.RM0 = a0[2]; };
     for (int k = 0; k < 3; k++) { place_first(P, r); if (!k) for (auto& s : P.stems) a0[0].push_back(s.th), a0[1].push_back(s.D), a0[2].push_back(s.rm); Packer K(P); anchor(K); K.start_over(); run(K, .12, 100, 2); rep.moves += K.rep.moves; if (K.total < bc) bc = K.total, bs = P.stems, bh = P.hubs; }
     P.stems = bs; P.hubs = bh; Packer K(P); anchor(K); K.start_over(); run(K, P.full ? .5 : .3, 60, .25); auto resize = [&](double q) { P.size(q); K.sizes(); K.start_over(); };
-    for (int k = 0; K.wrong() > 0; k++) { int f = K.wrong(), out = K.fails(); sc *= !out && k < 3 ? 1 : f <= 2 ? .975 : f <= 8 ? .95 : .90; if (sc < .36 || k > 24 || done > all * 1.5) { rep.fail = f; rep.cost = K.total; return; } if (k % 7 == 6) { place_first(P, r); resize(sc); run(K, .20, 100, .25); } else { resize(sc); run(K, .14, 35, .25); } }
+    for (int k = 0; K.wrong() > 0; k++) { int f = K.wrong(), out = K.fails(); sc *= !out && k < 3 ? 1 : f <= 2 ? .975 : f <= 8 ? .95 : .90; if (sc < .36 || k > 24 || done > all * 1.5) { rep.fail = f; rep.homeless = out; rep.cost = K.total; return; } if (k % 7 == 6) { place_first(P, r); resize(sc); run(K, .20, 100, .25); } else { resize(sc); run(K, .14, 35, .25); } }
     const double until = std::max(all * .92, done + all * .5);      // growing has its own share, however long the way down was
     for (double up = 1.05; done < until;) {
         if (up < 1.009) {      // stuck: another arrangement at the same size, then on
@@ -251,16 +253,17 @@ static void search(Plan& P, uint64_t seed, double sc, double effort, const std::
 Report settle(Plan& P, int seed, const Progress& cb, const std::function<int(const Plan&)>& judge, double effort) {
     if (P.stems.empty()) return {}; double sc = std::min(1.92, std::sqrt(165000. / std::max(1., P.load()))); if (!P.total) sc = 1.92; sc = clip(sc * (P.full ? .85 : .64), .42, 1.92);
     // several searches side by side; only this thread talks to the caller, and the choice does not depend on who is ready first
-    const int W = 3; Plan best; Report out; int bf = 1 << 30; long moves = 0; double from = 0;
+    const int W = 3; Plan best, near; Report out, nr; int bf = 1 << 30, nf = 1 << 30; long moves = 0; double from = 0;
     for (int round = 0; round < 3 && bf > 0; round++) {
         double to = from + (1 - from) * .85; std::vector<Plan> q(W, P); std::vector<Report> rep(W); std::vector<std::exception_ptr> err(W); std::atomic<bool> stop{false}; std::atomic<int> left{W - 1};
         auto job = [&](int w) { try { search(q[size_t(w)], uint64_t(seed) * 64 + uint64_t(round * W + w) + 1, sc, effort, [&, w](double u) { if (w == 0 && cb && !cb(from + (to - from) * u)) stop = true; if (stop) throw Cancelled(); }, rep[size_t(w)]); } catch (...) { err[size_t(w)] = std::current_exception(); stop = true; } if (w) left--; };
         std::vector<std::thread> T; for (int w = 1; w < W; w++) T.emplace_back(job, w); job(0); while (left > 0) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); if (cb && !stop && !cb(to)) stop = true; } for (auto& t : T) t.join();
         if (stop) { for (auto& e : err) if (e) { try { std::rethrow_exception(e); } catch (Cancelled&) {} } throw Cancelled(); }
         std::vector<int> O(W); for (int w = 0; w < W; w++) O[size_t(w)] = w, moves += rep[size_t(w)].moves; std::stable_sort(O.begin(), O.end(), [&](int a, int b) { auto &x = rep[size_t(a)], &y = rep[size_t(b)]; if ((x.fail > 0) != (y.fail > 0)) return y.fail > 0; double d = q[size_t(a)].SC - q[size_t(b)].SC; return std::fabs(d) > 1e-9 ? d > 0 : x.cost < y.cost; });
+        for (int w : O) if (rep[size_t(w)].fail && !rep[size_t(w)].homeless && bf == 1 << 30) { int f = judge ? judge(q[size_t(w)]) : rep[size_t(w)].fail; if (f < nf) nf = f, near = q[size_t(w)], nr = rep[size_t(w)]; }      // everybody has a place, but two stems meet somewhere: better than no sheet
         for (int w : O) { if (rep[size_t(w)].fail) continue; int f = judge ? judge(q[size_t(w)]) : 0; if (f < bf) bf = f, best = q[size_t(w)], out = rep[size_t(w)]; if (!f) break; }      // the largest lettering whose finished drawing has no fault
         from = to; sc = clip((bf < 1 << 30 ? best.SC : sc) * .95, .42, 1.92);
     }
-    if (bf == 1 << 30) throw std::runtime_error("this family does not fit on the palm sheet"); P = std::move(best); out.moves = moves; if (cb && !cb(1)) throw Cancelled(); return out;
+    if (bf == 1 << 30) { if (nf == 1 << 30) throw TooLarge(); best = near; out = nr; } P = std::move(best); out.moves = moves; if (cb && !cb(1)) throw Cancelled(); return out;
 }
 }  // namespace ar::nakhla

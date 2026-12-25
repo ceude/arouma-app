@@ -45,10 +45,14 @@ public struct Artwork: Identifiable, Hashable, Sendable {
         case .thread: return Text3(ar: "الأسماء بالخيط الذهبي لمن انتقل إلى رحمة الله", tr: "Altın iplikle yazılanlar, rahmete kavuşanlarımızdır", en: "Names in gold thread are those who have passed into God’s mercy")
         }
     }
-    /// How to read the palm.
-    public static let palmGuide = Text3(ar: "أول اسم على كل سعفة هو الأب، والأسماء المؤطّرة بعده أبناؤه، فهم إخوة، والأوراق التي تلي كل اسم أولاد صاحبه",
-                                        tr: "Her dalda çerçeveli ilk isim babadır; sonraki çerçeveli isimler onun çocuklarıdır, yani kardeştir. Her çerçeveli ismin ardından gelen yapraklar onun çocuklarıdır.",
-                                        en: "The first framed name on each frond is the father; the framed names after it are his children, so they are siblings. The leaves that follow each framed name are that person’s children.")
+    /// How to read the palm. The engine leaves it out where no frond carries a father and his children.
+    public static let palmGuide = Text3(ar: "الأسماء المؤطّرة على سعفة واحدة إخوة، وسعفتهم تخرج من اسم والدهم، والأوراق التي تلي كل اسم أولاد صاحبه",
+                                        tr: "Aynı daldaki çerçeveli isimler kardeştir; dalları babalarının isminden çıkar. Her ismin ardından gelen yapraklar onun çocuklarıdır.",
+                                        en: "Framed names on one frond are brothers and sisters, and their frond grows from their father’s name. The leaves that follow each name are that person’s children.")
+    /// The same for a family in which a daughter has children who are fathers or mothers themselves.
+    public static let palmGuideMothers = Text3(ar: "الأسماء المؤطّرة على سعفة واحدة إخوة، وسعفتهم تخرج من اسم والدهم أو والدتهم، والأوراق التي تلي كل اسم أولاد صاحبه",
+                                        tr: "Aynı daldaki çerçeveli isimler kardeştir; dalları babalarının ya da annelerinin isminden çıkar. Her ismin ardından gelen yapraklar onun çocuklarıdır.",
+                                        en: "Framed names on one frond are brothers and sisters, and their frond grows from their father’s or mother’s name. The leaves that follow each name are that person’s children.")
 
     public static func of(_ id: ArtID) -> Artwork { all.first { $0.id == id }! }
     /// In the order of the collection.

@@ -25,7 +25,7 @@ struct Painting {
         PyRandom r(int64_t(9)); const double R = G.rich, pw = 1 + .9 * R; for (auto& f : G.fillers) {
             const Pts& C = f.c; int k0 = f.from, n = int(C.size()), k = std::min(n - 1, 150); while (k > k0 + 10 && !(C[size_t(k)].x > 58 && C[size_t(k)].x < 642 && C[size_t(k)].y > 202 && C[size_t(k)].y < 812)) k--; if (k < k0 + 20) continue;
             Pts d = gradient(C), up, dn; Vec ph; for (V2 v : d) ph.push_back(std::atan2(-v.y, v.x)); double e = k * DS; std::vector<int> J; for (int j = k0; j < k - 1; j += 5) J.push_back(j); J.push_back(k);
-            for (int j : J) { V2 nn = V2{-d[size_t(j)].y, d[size_t(j)].x}.unit(); double wd = .5 + (1.0 + 1.6 * R) * std::pow(clip(1 - double(j) / k, 0, 1), 1.2); if (k0) wd *= std::pow(clip((j - k0) * DS / 42., .02, 1), .8); up.push_back(C[size_t(j)] - nn * wd); dn.push_back(C[size_t(j)] + nn * wd); }      // a stem that starts beside a plaque comes up as a thinning brush stroke, not a cut stick
+            for (int j : J) { V2 nn = V2{-d[size_t(j)].y, d[size_t(j)].x}.unit(); double wd = .5 + (1.0 + 1.6 * R) * std::pow(clip(1 - double(j) / k, 0, 1), 1.2); up.push_back(C[size_t(j)] - nn * wd); dn.push_back(C[size_t(j)] + nn * wd); }
             up.insert(up.end(), dn.rbegin(), dn.rend()); Path q = smooth(up, true); P.dir(-ph[size_t(k0 + (k - k0) / 4)], r.random()); P.fill(q, mix("#b9b585", "#85864a", R)); P.line(q, mix("#a5a077", "#4a4a26", R), .2, false, .8);
             for (double s = std::max(k0 * DS, 96.); s < e;) {
                 double t = (s - 90) / (e - 90); size_t j = size_t(s / DS); for (int sg : {1, -1}) {
@@ -40,8 +40,8 @@ struct Painting {
     /// Nameless leaflets: the soft body of every frond, left out on the bare stem before a father.
     void ghost() {
         PyRandom r(int64_t(5)); const double R = G.rich, pw = 1 + .75 * R; for (size_t i = 0; i < G.ends.size(); i++) {
-            auto& S = G.P.stems[i]; if (S.fork && S.items.empty()) continue; bool own = !S.items.empty(); double e = G.ends[i], last = own ? G.last[i] : S.rm, den = std::max(10., e - 90); bool inner = G.P.hubs[size_t(S.hub)].stem >= 0;
-            for (double s = inner ? 30. : 60.; s < e - 1;) {
+            auto& S = G.P.stems[i]; if (S.fork && S.items.empty() && !G.P.goes_on(int(i))) continue; bool own = !S.items.empty(); double e = G.ends[i], last = own ? G.last[i] : S.rm, den = std::max(10., e - 90); bool inner = G.P.hubs[size_t(S.hub)].stem >= 0;
+            for (double s = std::min(inner ? 30. : 60., e * .4); s < e - 1;) {
                 double t = std::max(0., (s - 90) / den); int k = int(s / DS); V2 b{S.x[k], S.y[k]}; for (int sg : {1, -1}) {
                     bool nak = false; for (auto& q : G.bare[i]) nak |= q.first < s && s < q.second; if (nak || r.random() < .03) continue;
                     double d = 58 - 34 * t + r.uniform(-4, 4), L = (24 + (26 + 10 * R) * std::sin(M_PI * std::min(1., .16 + t * .72))) * r.uniform(.88, 1.08) * (1 - .35 * std::max(0., t - .8) / .2), a = S.ph[k] + sg * rad(d); V2 u{std::cos(a), -std::sin(a)};
@@ -65,7 +65,7 @@ struct Painting {
         PyRandom r(int64_t(6)); std::vector<int> O; for (size_t i = 0; i < G.ends.size(); i++) O.push_back(int(i)); auto flat = [&](int i) { return std::abs(std::cos(G.P.stems[size_t(i)].ph[20])); }; std::stable_sort(O.begin(), O.end(), [&](int a, int b) { bool ia = G.P.hubs[size_t(G.P.stems[size_t(a)].hub)].stem >= 0, ib = G.P.hubs[size_t(G.P.stems[size_t(b)].hub)].stem >= 0; return ia != ib ? ia > ib : flat(a) > flat(b); });
         for (int i : O) {
             auto& S = G.P.stems[size_t(i)]; double e = G.ends[size_t(i)], thin = G.P.hubs[size_t(S.hub)].stem >= 0 ? .82 : 1; int k = std::min(M, int(e / DS) + 1); Pts C; for (int z = 0; z < k; z++) C.push_back({S.x[z], S.y[z]}); if (k < 4) continue; Pts d = gradient(C); std::vector<int> J; for (int z = 0; z < k - 1; z += 5) J.push_back(z); J.push_back(k - 1);
-            auto side = [&](double f) { Pts q; for (int z : J) { double s = z * DS, wd = rach_w(s, S.fork && S.items.empty() ? e * 2.2 : e) * thin * (1 + .04 * std::sin(s * .13 + i)); q.push_back(C[size_t(z)] + d[size_t(z)].unit().perp() * wd * f); } return q; }; auto both = [](Pts a, const Pts& b) { a.insert(a.end(), b.rbegin(), b.rend()); return smooth(a, true); };
+            auto side = [&](double f) { Pts q; for (int z : J) { double s = z * DS, wd = rach_w(s, S.fork && S.items.empty() && !G.P.goes_on(i) ? e * 2.2 : e) * thin * (1 + .04 * std::sin(s * .13 + i)); q.push_back(C[size_t(z)] + d[size_t(z)].unit().perp() * wd * f); } return q; }; auto both = [](Pts a, const Pts& b) { a.insert(a.end(), b.rbegin(), b.rend()); return smooth(a, true); };
             P.dir(-S.ph[30], r.random()); Path q = both(side(-1), side(1)); P.fill(q, "#8f8a4c"); P.fill(both(side(.15), side(1)), "#6f6d38"); P.line(smooth(side(-.45)), "#c4bb7c", .35, false, .8); P.line(q, "#4a4a26", .26, false, .9);
         }
     }
@@ -133,7 +133,7 @@ struct Painting {
     }
     /// Dua, count line, reading guide and the line about the gold ground, evenly set; what is empty or switched off closes up.
     void feet() {
-        struct R { Str t, font, kind; double size, y; }; std::vector<R> L; const Str FA = G.P.FA, AB = kit::phrase_face(w.dua); Cols guide = w.on("guide") ? rows(w.guide_line, face_of(w.guide_line, false), 9.6, 470, .97) : Cols(); if (guide.size() > 2) guide.resize(2);
+        struct R { Str t, font, kind; double size, y; }; std::vector<R> L; const Str FA = G.P.FA, AB = kit::phrase_face(w.dua); Cols guide = w.on("guide") && G.guided() ? rows(w.guide_line, face_of(w.guide_line, false), 9.6, 470, .97) : Cols(); if (guide.size() > 2) guide.resize(2);
         Cols dua = w.on("dua") ? rows(w.dua, AB, 16.5, 520, .86) : Cols(); double y = guide.empty() ? 909 : guide.size() == 1 ? 903 : 896; const double c0 = guide.empty() ? 929.75 : guide.size() == 1 ? 930.1 : 927.5;
         if (dua.size() == 1) L.push_back({dua[0], AB, "dua", fit(dua, AB, 16.5, 560), y}); else if (dua.size() == 2) { double s = fit(dua, AB, 12.8, 540); L.push_back({dua[0], AB, "dua", s, y - 12}); L.push_back({dua[1], AB, "dua", s, y + 5}); }
         if (w.on("count") && !trim(w.count).empty()) { Str t = trim(w.count), f = face_of(t, false); L.push_back({t, f, "count", fit({t}, f, 10.6, 590), guide.empty() ? 932. : guide.size() == 1 ? 924.5 : 917.5}); }

@@ -2,6 +2,7 @@
 #pragma once
 #include "nakhla.h"
 #include "rng.h"
+#include <algorithm>
 namespace ar::nakhla {
 using Str = std::string;
 
@@ -24,7 +25,7 @@ private:
 struct Bend { V2 b, u; double sag = 0, L = 1; int side = 1; V2 operator()(V2 q) const; };
 Bend bend(V2 base, V2 u, int sd, double sag, double L);
 
-struct Blade { Person* p = nullptr; int item = 0, stem = 0, sd = 1; double s = 0, th = 0, L = 0, L0 = 0, W = 0, em = 0, seed = 0, margin = 0; V2 b, u; Bend map; Pts up, dn, poly; Path path, text; std::vector<Pts> ink; };
+struct Blade { Person* p = nullptr; int item = 0, stem = 0, sd = 1, word = 0; double s = 0, th = 0, L = 0, L0 = 0, W = 0, em = 0, seed = 0, margin = 0; V2 b, u; Bend map; Pts up, dn, poly; Path path, text; std::vector<Pts> ink; };
 enum Rank { Father, Head, Son, Founder };                                                      // inner plaque, first plaque of a frond, double-rimmed plaque, the founder on the trunk
 struct Plaque { Person* p = nullptr; Rank rank = Father; int stem = -1; double s = 0, x = 0, y = 0, w = 0, h = 0, em = 0, clear = 0; Path text, sub; Pts poly; };
 
@@ -36,6 +37,8 @@ struct Grove {
     double q = 1;                                                                              // rims and clearances shrink with lettering below the standard size
     Grove(const Plan& p, int people, const Str& founder, const Str& note);
     V2 at(int stem, double s) const; double rim(Rank r) const, band(Rank r) const; Str font(const Str& name) const;
+    /// Is there a frond that carries a father and his children? Only then the sheet needs the line that tells how to read it.
+    bool guided() const { return std::any_of(P.stems.begin(), P.stems.end(), [](auto& s) { return s.fork || (s.head && !s.items.empty()); }); }
     std::map<Str, int> faults(const Family& f, bool late) const;
 private:
     void hang(); void stretch(); void write_names(); void plates(const Str& founder, const Str& note); void run_stems(); void fill_gaps(); Path label(Plaque& m, double clear) const;

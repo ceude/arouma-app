@@ -120,7 +120,8 @@ public struct ArtRequest: Sendable {
         let anyLate = order.dropFirst().contains { $0.passedAway }          // the founder's plate has its own words
         let countLine = off.contains("count") ? "" : ArtRequest.countLine(founder: founder, sex: root.sex, names: order.count, date: date, zone: zone, lines)
         let lateLine = anyLate && !off.contains("late") ? a.lateLine[lines] : ""
-        let guide = art == .nakhla && !off.contains("guide") ? Artwork.palmGuide[lines] : ""
+        let mothers = order.contains { p in p.sex == .female && shown[p.id]!.contains { !shown[$0.id]!.isEmpty } }
+        let guide = art == .nakhla && !off.contains("guide") ? (mothers ? Artwork.palmGuideMothers : Artwork.palmGuide)[lines] : ""
         let name = wall && art == .mahtut ? "mural" : art.rawValue
         let title = inScript(f.title, f.titleSpelling), turkish = lines == .tr          // capital İ and I on the woven sheet
         var w = "{\"art\":\(JSONText.quote(name)),\"script\":\"\(f.script.rawValue)\",\"title\":\(JSONText.quote(title)),\"founder\":\(JSONText.quote(founder))"
