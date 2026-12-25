@@ -24,10 +24,10 @@ TreePlan place_tree(Family& f, const TreeSpec& s, const Fonts& fn, int seed, con
     // letters: the crown is about two thirds full; small families get bigger letters up to a limit
     Sizer Z(f, fn); Z.room = (s.fan0 + s.fan1) / 2 * rad(s.arc1 - s.arc0); double all = std::abs(area(s.crown)), tgt = f.size() <= 60 ? .58 : latin ? .63 : .66, cap = 1.9 * s.sc, sc = s.sc; const size_t n = f.size(); auto fill = [&] { double c = 0; for (auto* k : R->kids) c += Z.content(k); return c / all; };
     for (int i = 0; i < 5; i++) { Z.apply(sc); sc = std::min(cap, sc * std::sqrt(tgt / fill())); }
-    const int seeds = seed ? 1 : n <= 60 ? 12 : n <= 350 ? 8 : 5, enough = n <= 60 ? 5 : n <= 350 ? 4 : 3, iters = 1600; int extra = n <= 350 ? 2 : 0, tries = n <= 60 ? 40 : n <= 350 ? 9 : 7; Best best; Model win; bool have = false; double first = 0;
+    const int seeds = seed ? 1 : n <= 60 ? 12 : n <= 350 ? 8 : 5, enough = n <= 60 ? 5 : n <= 350 ? 4 : 3, iters = 1600; int extra = n <= 350 ? 2 : 0, tries = n <= 60 ? 40 : n <= 350 ? 9 : 7; Best best; Model win; bool have = false; double first = 0; auto fair = [&](const Faults& q) { return q.five() == q.near && q.near <= int(n / 100); };   // a leaf or two that come close to a foreign plate are no reason for smaller letters in a big family
     auto model = [&](double z_sc, double fl, double z) {
         V2 o{s.hub.x, s.hub.y - 40}; Pts P; for (V2 q : s.crown) P.push_back(o + (q - o) * z); const bool few = n <= 45; Model m; m.can = Canopy(P); m.trunk = s.trunk; m.trunk.r *= n > 150 ? 1 : n > 45 ? .92 : n > 12 ? .84 : .74; m.trunk.step = .66; m.sc = z_sc; m.fan0 = s.fan0 * z * (few ? .92 : 1); m.fan1 = s.fan1 * z; m.fan2 = s.fan2 * z + (few ? 14 : 0);
-        m.room = room; const double k = clip((.57 - fl) / .14, 0, 1); m.air = 2 + 7.5 * k; m.leaf_air = 2.2 + 3.3 * k; m.bough = 5 + 3 * k; m.init(f, s, Z, latin); return m;   // names that fill less than half of the crown keep a finger of air between them
+        m.room = room; const double k = clip((.57 - fl) / .14, 0, 1) * clip(z_sc / 1.4, 0, 1); m.air = 2 + 7.5 * k * clip(z_sc / 1.4, 0, 1); m.leaf_air = 2 + 3.5 * k; m.bough = 4.8 + 3.2 * k; m.init(f, s, Z, latin); return m;   // names that fill less than half of the crown keep a finger of air between them, small letters less
     };
     for (int step = 0; step < 9; step++) {                    // too crowded for a clean sheet: a little smaller, then again
         sc = snap(sc); if (!step) first = sc; Z.apply(sc); const double fl = fill(), z = fl < .36 ? clip(std::sqrt(fl / .36), .95, 1) : 1; Model m = model(sc, fl, z);
@@ -35,18 +35,18 @@ TreePlan place_tree(Family& f, const TreeSpec& s, const Fonts& fn, int seed, con
         if (n <= 90) { Box C = bounds(m.can.P); double top = m.hub.y - C.y0; for (int k = 0; k < 4; k++) { sow(m, 1); grow(m, 1, 700, [&](double) { say(.02); }); Box q = names_box(m); double up = q.mid().y - C.mid().y - C.h() * .02; if (up < 12) break; m.fan1 = std::min(m.fan1 + up * .9, top * .86); } }   // a small family stands in the middle of the crown, not at its foot
         int clean = 0, least = 1 << 20; double last = -1;
         for (int k = 0; k < seeds && clean < enough; k++) {
-            if (tries-- <= 0 && have && !best.f.five()) break;            // good enough; the last leaf is not worth another minute
+            if (tries-- <= 0 && have && fair(best.f)) break;            // good enough; the last leaf is not worth another minute
             if (!clean && ((k == (n <= 350 ? 4 : 2) && (least > 2 || n <= 60)) || (k == 2 && least > 5))) break;   // no use going on at this size
-            Faults F = attempt(m, f, fn, uint64_t(seed ? seed + step * 100 : k + 1 + step * 100), iters, clean ? 5 : 10, [&](double t) { part((k + t) / seeds); }); double v = F.cost() * 100 + beauty(m); least = std::min(least, F.five() + std::max(0, F.stray - 2)); clean += !F.sum(); const bool same = std::abs(v - last) < 1e-4; last = v;
+            Faults F = attempt(m, f, fn, uint64_t(seed ? seed + step * 100 : k + 1 + step * 100), iters, clean ? 5 : 10, [&](double t) { part((k + t) / seeds); }); double v = F.cost() * 100 + beauty(m) + 1000 * (first / sc - 1); least = std::min(least, F.five() + std::max(0, F.stray - 2)); clean += !F.sum(); const bool same = std::abs(v - last) < 1e-4; last = v;
             if (v < best.v) best.v = v, best.f = F, best.keep(m), win = m, have = true;
             if (same && k > 1) break;                          // a handful of names has only one good place
         }
-        if (!best.f.sum() || (!best.f.five() && (tries <= 0 || (best.f.stray < 3 && extra-- <= 0)))) break;
+        if (!best.f.sum() || (fair(best.f) && (tries <= 0 || (best.f.stray < 3 && extra-- <= 0)))) break;
         sc *= least > 6 ? .90 : least > 0 ? .94 : .97;    // only a leaf or two away from their father: one more try with letters a little smaller
     }
     if (!have) throw std::runtime_error("no place found for this family");
     // room is left once everybody has found his place: the letters grow again as long as the sheet stays clean
-    for (int k = 0; k < 7 && win.sc < first * .995 && !best.f.five(); k++) { say(.97); const double q = snap(std::min(first, win.sc * 1.035)); Z.apply(q); Model m = model(q, fill(), 1); m.can = win.can; best.give(m); Faults F = finish(m, f, fn, uint64_t(500 + k), 4, true, [&](double) { say(.97); }); if (F.five() || F.stray > best.f.stray || F.order > best.f.order) break; best.f = F; best.keep(m); win = m; }
+    double more = 1.035; for (int k = 0; k < 9 && more > 1.01 && win.sc < first * .995 && fair(best.f); k++) { say(.97); const double q = snap(std::min(first, win.sc * more)); Z.apply(q); Model m = model(q, fill(), 1); m.can = win.can; best.give(m); Faults F = finish(m, f, fn, uint64_t(500 + k), 4, true, [&](double) { say(.97); }); if (F.five() > best.f.five() || !fair(F) || F.stray > std::max(best.f.stray, int(n / 100)) || F.order > best.f.order + int(n / 60)) { more = 1 + (more - 1) * .6; continue; } best.f = F; best.keep(m); win = m; }
     Z.apply(win.sc); best.give(win); out.sc = win.sc; out.trunk = win.trunk; out.can = win.can; out.br = limbs(R, win.base, win.trunk); say(1); return out;
 }
 namespace solver {
