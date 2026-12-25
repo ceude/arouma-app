@@ -101,6 +101,10 @@ Path Grove::label(Plaque& m, double clear) const {
         const double x = bx, y = by, d = d0; Path two = lettering(m.p->name, note, P.FN, full, true);
         const double e = fit(two, full); if (e > m.em * 1.12) m.em = e, t = two; else bx = x, by = y, d0 = d;
     }
+    if (!note.empty()) {   // the small line is set for the size the name really has
+        double e = full; bool rows = tight(t).height() > tight(lettering(m.p->name, note, P.FN, full)).height() + .3; m.small = small_line(note, P.FN, e) * m.em;
+        for (int k = 0; k < 3 && m.small < 2.6 && m.em < e * .97; k++) { e = m.em; const Path u = lettering(m.p->name, note, P.FN, e, rows); m.em = fit(u, e); t = u; m.small = small_line(note, P.FN, e) * m.em; }
+    }
     m.clear = d0 - need + clear; Mat a = Mat::Translate(SkScalar(m.x + bx), SkScalar(m.y + by)); a.preScale(SkScalar(m.em), SkScalar(m.em)); return xform(t, a);
 }
 /// The founder's name: one row, or two if a long name would become too small.
@@ -167,7 +171,7 @@ void Grove::fill_gaps() {
 
 // ---- the proof, on the shapes that are really drawn
 std::map<Str, int> Grove::faults(const Family& f, bool) const {
-    std::map<Str, int> F{{"missing", 0}, {"wrong_father", 0}, {"order", 0}, {"brothers_order", 0}, {"one_line", 0}, {"stalk_in_air", 0}, {"stem_behind_plaque", 0}, {"stem_behind_leaf", 0}, {"stems_cross", 0}, {"overlap", 0}, {"name_outside", 0}, {"off_sheet", 0}}; int N = int(P.stems.size());
+    std::map<Str, int> F{{"missing", 0}, {"wrong_father", 0}, {"order", 0}, {"brothers_order", 0}, {"one_line", 0}, {"stalk_in_air", 0}, {"small_line", 0}, {"stem_behind_plaque", 0}, {"stem_behind_leaf", 0}, {"stems_cross", 0}, {"overlap", 0}, {"name_outside", 0}, {"off_sheet", 0}}; int N = int(P.stems.size());
     std::map<const Person*, int> seen; for (auto& b : blades) seen[b.p]++; for (auto& m : plaques) seen[m.p]++; for (auto& p : f.all) if (seen[p.get()] != 1) F["missing"]++;
     std::vector<Pts> L; for (int i = 0; i < N; i++) { Pts c; auto& s = P.stems[size_t(i)]; for (int k = 0; k <= std::min(M - 1, int(ends[size_t(i)] / DS)); k++) c.push_back({s.x[k], s.y[k]}); L.push_back(c); }
     size_t z = 0, zp = 0; for (int i = 0; i < N; i++) {                                // who follows whom on every stem
@@ -175,6 +179,10 @@ std::map<Str, int> Grove::faults(const Family& f, bool) const {
         for (auto& t : s.items) { if (t.s < at_ || t.s < 0) F["order"]++; at_ = t.s; if (t.plaque) { if (!s.head || t.p->parent != s.head->parent) F["wrong_father"]++; cur = t.p; auto& m = plaques[zp++]; if (m.p != t.p || (V2{m.x, m.y} - at(i, t.s)).len() > .6) F["wrong_father"]++; } else { if (t.p->parent != cur) F["wrong_father"]++; auto& b = blades[z++]; if (b.p != t.p || (b.b - at(i, t.s)).len() > .6) F["wrong_father"]++; } any = true; } (void)any;
     }
     for (int i = 0; i < N; i++) { int h = P.hubs[size_t(P.stems[size_t(i)].hub)].stem; if (h >= 0 && P.goes_on(h) && std::abs(P.aside(i)) < 20) F["one_line"]++; for (int j = i + 1; j < N; j++) if (P.disorder(i, j)) F["brothers_order"]++; }      // a father, his son and his grandson never look like brothers
+    // a small line under 2.6 mm is a fault only where three quarters of the name would have been enough for it: it must stay smaller than the name
+    auto low = [&](const Person* p, double h, double em) { return h < 2.5 && small_line(p->note, P.FN, .01) * em >= 2.6; };
+    for (auto& b : blades) if (!b.p->note.empty() && low(b.p, P.line[size_t(b.word)] * b.em, b.em)) F["small_line"]++;
+    for (auto& m : plaques) if (m.small > 0 && low(m.p, m.small, m.em)) F["small_line"]++;
     for (auto& q : fillers) if (q.from && std::none_of(plaques.begin(), plaques.end(), [&](auto& m) { return inside(m.poly, q.c[size_t(q.from)]); })) F["stalk_in_air"]++;
     std::vector<Box> lb, bb, pb; for (auto& l : L) lb.push_back(bounds(l).grown(2)); for (auto& b : blades) bb.push_back(bounds(b.poly)); for (auto& m : plaques) pb.push_back(bounds(m.poly));
     auto child = [&](int a, int b) { return P.hubs[size_t(P.stems[size_t(b)].hub)].stem == a; };

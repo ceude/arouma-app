@@ -27,7 +27,7 @@ Bend bend(V2 base, V2 u, int sd, double sag, double L);
 
 struct Blade { Person* p = nullptr; int item = 0, stem = 0, sd = 1, word = 0; double s = 0, th = 0, L = 0, L0 = 0, W = 0, em = 0, seed = 0, margin = 0; V2 b, u; Bend map; Pts up, dn, poly; Path path, text; std::vector<Pts> ink; };
 enum Rank { Father, Head, Son, Founder };                                                      // inner plaque, first plaque of a frond, double-rimmed plaque, the founder on the trunk
-struct Plaque { Person* p = nullptr; Rank rank = Father; int stem = -1; double s = 0, x = 0, y = 0, w = 0, h = 0, em = 0, clear = 0; Path text, sub; Pts poly; };
+struct Plaque { Person* p = nullptr; Rank rank = Father; int stem = -1; double s = 0, x = 0, y = 0, w = 0, h = 0, em = 0, clear = 0, small = 0; Path text, sub; Pts poly; };
 
 /// The plan with every shape in its final form.
 struct Grove {

@@ -27,10 +27,13 @@ static size_t middle_blank(const std::string& t, const std::string& f) {
 }
 /// Rows of letters at size 1 or smaller, one below the other.
 static Path below(const Path& a, const Path& b, double air) { double ha = tight(a).height(), hb = tight(b).height(), top = -(ha + air + hb) / 2; PB q; q.addPath(place(a, 0, top + ha / 2, 1)); q.addPath(place(b, 0, top + ha + air + hb / 2, 1)); return q.detach(); }
+/// Height of the letters without strokes of a small line, for a name of size 1, when the name will be written `em` high: 2.7 mm on paper, but never larger than three quarters of the name.
+static double small_size(const std::string& note, const std::string& g, double em, double& body) { body = std::max(.2, double(has_arabic(note) ? ink("سد", g).height() : ink("x", g).height())); return clip(2.7 / (body * em), .5, .74); }
+double small_line(const std::string& note, const std::string& font, double em) { double body; const double k = small_size(note, kit::face(note, font), em, body); return k * body; }
 Path lettering(const std::string& name, const std::string& note, const std::string& font, double em, bool two) {
     const std::string f = kit::face(name, font); TextOpt o; o.size = 1; Path t = text_path(name, f, o); if (size_t cut = two ? middle_blank(name, f) : 0) t = below(text_path(name.substr(0, cut), f, o), text_path(name.substr(cut + 1), f, o), .12);
-    if (note.empty()) return t; const std::string g = kit::face(note, font); const double body = has_arabic(note) ? ink("سد", g).height() : ink("x", g).height();
-    o.size = clip(2.7 / (std::max(.2, body) * em), .5, .74); Path n = text_path(note, g, o); if (double most = std::max(3.5, tight(t).width() * 1.2); tight(n).width() > most) { if (size_t cut = middle_blank(note, g)) n = below(text_path(note.substr(0, cut), g, o), text_path(note.substr(cut + 1), g, o), .09); } return below(t, n, .22);
+    if (note.empty()) return t; const std::string g = kit::face(note, font); double body;
+    o.size = small_size(note, g, em, body); Path n = text_path(note, g, o); if (double most = std::max(3.5, tight(t).width() * 1.2); tight(n).width() > most) { if (size_t cut = middle_blank(note, g)) n = below(text_path(note.substr(0, cut), g, o), text_path(note.substr(cut + 1), g, o), .09); } return below(t, n, .22);
 }
 // Leaflet sized to its name: every stroke and dot stays 1.15 mm inside the edge. A long name gets a longer leaflet first, then a slightly wider one, and only then smaller letters.
 Fit fit_leaf(const Path& words, bool la, bool tall) {
@@ -80,16 +83,18 @@ void Plan::build(const Family& f, bool la) {
     latin = la; FN = fonts(la).name; FA = la ? "Fondamento-Regular.ttf" : "Amiri-Regular.ttf"; Person* R = f.root(); if (!R) throw std::runtime_error("the family is empty");
     trunk.clear(); for (Person* p = R;; p = p->kids[0]) { trunk.push_back(p); if (p->kids.size() != 1) break; }
     // stems are numbered from right to left round every plaque: that is the order of brothers in Arabic; in Latin letters the eldest stands at the left
-    auto& all = trunk.back()->kids; int G = int(all.size()); std::vector<Person*> sons = all; if (la) std::reverse(sons.begin(), sons.end()); struct Cut { Fit f; int word; }; std::map<std::string, Cut> cache; words.clear();
+    auto& all = trunk.back()->kids; int G = int(all.size()); std::vector<Person*> sons = all; if (la) std::reverse(sons.begin(), sons.end()); struct Cut { Fit f; int word; }; std::map<std::string, Cut> cache; words.clear(); line.clear();
     // a very long name takes two rows as soon as its letters would become much smaller than those of its neighbours
-    auto cut = [&](const Person* p, double sc) { Path one = lettering(p->name, p->note, FN, 8 * sc), two; Fit f = fit_leaf(one, la, !p->note.empty()); if (f.em < 6.6) if (Fit g = fit_leaf(two = lettering(p->name, p->note, FN, 8 * sc, true), la, true); g.em > f.em * 1.04) f = g, one = two; words.push_back(one); return Cut{f, int(words.size()) - 1}; };
+    auto cut = [&](const Person* p, double sc) { Path one = lettering(p->name, p->note, FN, 8 * sc), two; Fit f = fit_leaf(one, la, !p->note.empty()); if (f.em < 6.6) if (Fit g = fit_leaf(two = lettering(p->name, p->note, FN, 8 * sc, true), la, true); g.em > f.em * 1.04) f = g, one = two; words.push_back(one); double em = 8 * sc;
+        if (!p->note.empty() && f.em < 7.6) { const bool rows = f.em > 0 && tight(one).height() > tight(lettering(p->name, p->note, FN, em)).height() + .3; em = f.em * sc; const Path t = lettering(p->name, p->note, FN, em, rows); f = fit_leaf(t, la, true); words.back() = t; }      // the name came out smaller than planned: the small line is set for the size it really has
+        line.push_back(p->note.empty() ? 0 : small_line(p->note, FN, em)); return Cut{f, int(words.size()) - 1}; };
     auto leaf_at = [&](Person* p, double sc) { std::string key = p->name; if (!p->note.empty()) key += "\n" + p->note + "\n" + std::to_string(int(sc * 1000)); auto i = cache.find(key); if (i == cache.end()) i = cache.emplace(key, cut(p, sc)).first; const Fit& f = i->second.f; Item t; t.p = p; t.word = i->second.word; t.a = t.a0 = f.L; t.b = t.b0 = f.W; t.em = t.em0 = f.em; return t; };
     auto framed = [](const Person* p) { return !p->kids.empty(); }; auto deep = [&](const Person* p) { return std::any_of(p->kids.begin(), p->kids.end(), framed); };
     // level 0: every grandson has his own frond. 1: sons without framed children carry their own frond instead of standing in the crown. 2: grandsons share fronds. 3: longer rows of brothers.
     double sc = 1; int level = G > 7 ? 1 : 0;
     for (int round = 0; round < 7; round++) {
         hubs.clear(); stems.clear(); const double most = level > 2 ? 230 : 175;
-        auto leaf = [&](Person* p) { return leaf_at(p, std::ceil(sc * 6) / 6); }; auto leaves = [&](Stem& s, Person* p) { for (auto* k : p->kids) if (!framed(k)) s.items.push_back(leaf(k)); };
+        auto leaf = [&](Person* p) { return leaf_at(p, std::max(1., std::floor(sc * 6)) / 6); }; auto leaves = [&](Stem& s, Person* p) { for (auto* k : p->kids) if (!framed(k)) s.items.push_back(leaf(k)); };
         std::function<void(Person*, int, int, bool)> fan;
         /// One stem: brothers one behind the other, each followed by his leaflets. A man with framed children stands alone on his; their stems start at his plaque.
         auto stem = [&](const std::vector<Person*>& row, int hub, int son) {
