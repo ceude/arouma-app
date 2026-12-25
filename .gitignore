@@ -1,0 +1,12 @@
+.DS_Store
+build/
+.build/
+*.xcodeproj
+DerivedData/
+Engine/third_party/skia
+Engine/third_party/harfbuzz
+Engine/third_party/clipper2
+*.xcuserstate
+Secrets/
+Design/
+Engine/.build-dir

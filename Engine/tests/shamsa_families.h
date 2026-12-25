@@ -1,0 +1,23 @@
+// Invented families for the tests of the round tray: any size, shape and script.
+#pragma once
+#include "../src/rng.h"
+#include "nlohmann/json.hpp"
+#include <map>
+#include <string>
+#include <vector>
+struct Shape { int n = 300, sons = 5, gens = 5, seed = 7; double share = 0; bool latin = false, wordy = false; };   // share: part of the names that belongs to the first son; wordy: many double and very long names
+inline nlohmann::json make_family(const Shape& s) {
+    using json = nlohmann::json; ar::PyRandom r{int64_t(s.seed)};
+    const std::vector<std::string> AR{"محمد", "عبدالله", "سعود", "فهد", "خالد", "عبدالعزيز", "عبدالرحمن", "سلطان", "فيصل", "ناصر", "تركي", "بندر", "سعد", "صالح", "إبراهيم", "أحمد", "علي", "يوسف", "ماجد", "نايف", "مشعل", "راشد", "حمد", "زيد", "عمر", "منصور", "وليد", "طلال", "بدر", "سلمان", "عبدالمحسن", "عبداللطيف", "حمود", "سليمان", "مطلق", "هشام", "رياض", "زياد", "فارس", "نواف", "مساعد", "عساف", "رائد", "ثامر", "حسام", "جاسم", "مبارك", "عثمان", "ريان", "سامي", "أنس", "معاذ", "مازن", "هاني", "بسام", "عادل", "طارق", "غانم", "شبيب", "نورة", "سارة", "منيرة", "لطيفة", "هيا", "الجوهرة", "موضي", "حصة", "العنود", "ريم", "لولوة", "مها", "شيخة", "مريم", "فاطمة"};
+    const std::vector<std::string> TR{"Ahmet", "Mehmet", "Mustafa", "Ali", "Hüseyin", "Hasan", "İbrahim", "İsmail", "Osman", "Yusuf", "Murat", "Ömer", "Ramazan", "Halil", "Süleyman", "Abdullah", "Mahmut", "Recep", "Salih", "Fatih", "Kadir", "Emre", "Hakan", "Adem", "Kemal", "Yaşar", "Bekir", "Musa", "Metin", "Çağrı", "Şahin", "Can", "Ege", "Işıl", "Ayşe", "Fatma", "Emine", "Hatice", "Zeynep", "Elif", "Meryem", "Şerife", "Zehra", "Sultan", "Hanife", "Merve", "Gülşen", "Büşra", "Özlem", "Nur"};
+    const std::vector<std::string> AL{"عبد الرحمن", "محمد علي", "عبدالمحسن", "عبدالرحمن", "عبدالعزيز", "محمد الأمين", "أبو بكر"}, TL{"Muhammed Emin", "Mehmet Ali", "Ayşe Nur", "Fatma Zehra", "Abdurrahman", "Hatice Kübra", "Muhammed Yusuf"};
+    struct P { std::string name; int gen, father; bool late; }; std::vector<P> v{{s.latin ? "Hamdi" : "حمد", 1, -1, true}}; std::vector<std::vector<int>> lv(size_t(s.gens) + 1); lv[1] = {0}; std::vector<int> house{0}; auto add = [&](int f, int h) {
+        const auto& N = s.latin ? TR : AR; const auto& L = s.latin ? TL : AL; std::string nm; for (int t = 0; t < 60; t++) { nm = s.wordy && r.random() < .3 ? L[size_t(r.randrange(int(L.size())))] : N[size_t(r.randrange(int(N.size())))]; bool dup = false; for (auto& q : v) if (q.father == f && q.name == nm) dup = true; if (!dup) break; }
+        int g = v[size_t(f)].gen + 1; v.push_back({nm, g, f, g <= 2 || (g == 3 && r.random() < .55) || (g == 4 && r.random() < .08)}); lv[size_t(g)].push_back(int(v.size()) - 1); house.push_back(h); };
+    for (int i = 0; i < s.sons && int(v.size()) < s.n; i++) add(0, i); int left = s.n - int(v.size()), G = s.gens; if (G > 2 && left > 0) { double q = 1.02; auto tot = [&](double x) { double c = s.sons, t = 0; for (int g = 3; g <= G; g++) c *= x, t += c; return t; }; double lo = .2, hi = 40; for (int i = 0; i < 60; i++) { q = (lo + hi) / 2; (tot(q) < left ? lo : hi) = q; } double c = s.sons;
+        for (int g = 3; g <= G && left > 0; g++) { c *= q; int m = g == G ? left : std::max(1, std::min(left - (G - g), int(std::lround(c)))); left -= m; std::map<int, int> kids; for (int i = 0; i < m; i++) { std::vector<int> big, rest; for (int p : lv[size_t(g) - 1]) (house[size_t(p)] == 0 ? big : rest).push_back(p); auto& pool = s.share > 0 && !big.empty() && !rest.empty() ? (r.random() < s.share ? big : rest) : lv[size_t(g) - 1]; int f = pool[size_t(r.randrange(int(pool.size())))]; for (int t = 0; t < 8 && kids[f] >= 6; t++) f = pool[size_t(r.randrange(int(pool.size())))]; kids[f]++; add(f, house[size_t(f)]); } } }
+    std::vector<json> J; for (size_t i = 0; i < v.size(); i++) J.push_back({{"id", int(i)}, {"name", v[i].name}, {"sex", "m"}, {"late", v[i].late}, {"kids", json::array()}}); for (size_t i = v.size(); i-- > 1;) { auto& K = J[size_t(v[i].father)]["kids"]; K.insert(K.begin(), J[i]); } return J[0];
+}
+inline nlohmann::json make_request(const Shape& s) {
+    nlohmann::json w{{"art", "shamsa"}, {"script", s.latin ? "latn" : "arab"}, {"title", s.latin ? "Karahanoğlu Ailesi" : "آل عبدالعزيز"}, {"founder", s.latin ? "Hamdi Karahanoğlu" : "حمد بن عبدالعزيز"}, {"founder_note", "رحمه الله"}, {"dua", "رحم الله أمواتنا، وحفظ أحياءنا، وبارك في ذرياتنا"}, {"count", s.latin ? "Hamdi Karahanoğlu ve soyu, " + std::to_string(s.n) + " isim" : "شجرة حمد بن عبدالعزيز وذريته"}, {"late_line", s.latin ? "Altın zeminli isimler, rahmete kavuşanlarımızdır" : "الأسماء على خلفية ذهبية لمن انتقل إلى رحمة الله"}}; return {{"family", make_family(s)}, {"wishes", w}};
+}
