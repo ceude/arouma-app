@@ -1,5 +1,6 @@
 #include "tree_art.h"
 #include <algorithm>
+#include <map>
 namespace ar::tree {
 using namespace kit; using U32 = std::u32string;
 static const char *NM = "NewMadina.otf", *RK = "ReemKufi.ttf";
@@ -61,12 +62,13 @@ static Path sturdy(const Path& p) {   // hamza and madda are cut as strongly as 
 Path slab_title(const Str& t, double x, double y, const TitleBox& b, double latin_em) {
     auto W = words(t); if (W.empty()) return Path(); if (!has_arabic(t)) { Str f = face(t, "Fondamento-Regular.ttf"); TextOpt o; o.size = 1; auto k = tight(text_path(t, f, o)); o.size = fitted(k, {latin_em, b.w, b.h, 1.1}, latin_em * 4.95); if (Path two; two_rows(words(t), [&](auto& W, bool) { return latin_row(W, f); }, b, latin_em, o.size, two)) return centred(xform(two, Mat::Scale(SkScalar(o.size), SkScalar(o.size))), x, y + 2); o.cx = x; o.cy = y + 2; return text_path(t, f, o); }
     if (!font_covers(t, RK)) return bold(plain(t, x, y, {b.em, b.w, b.h}, "Amiri-Bold.ttf"), 2.4);
-    static const U32 OPEN = U"اأإآٱدذرزوؤةىء"; const FontVar V{{"wght", 700}}; auto row = [&](const std::vector<U32>& R, bool) { PB q; double cur = 0; bool first = true;
+    static const U32 OPEN = U"اأإآٱدذرزوؤةىء"; const FontVar V{{"wght", 700}}; std::map<Str, Path> cut;   // every group of letters is cut once, however often the lines are tried
+    auto row = [&](const std::vector<U32>& R, bool) { PB q; double cur = 0; bool first = true;
     for (auto& w : R) {   // letters that do not join are set one by one with open joints
         std::vector<U32> S(1); for (size_t i = 0; i < w.size(); i++) { S.back() += w[i]; if (OPEN.find(w[i]) != U32::npos && i + 1 < w.size() && !mark(w[i + 1])) S.emplace_back(); } bool start = true;
         for (auto& s : S) {
             if (s.empty()) continue; bool madda = s == U"آ"; if (madda) s = U"ا"; Feats f; for (size_t i = 0; i < s.size(); i++) if (U32(U"ةهم").find(s[i]) != U32::npos) f.push_back({"cv01", {int(i), int(i) + 1}, 1});
-            Path p = sturdy(shape(u8(s), RK, f, V).path); auto k = tight(p); cur -= first ? 0 : start ? .40 : s[0] == U'ل' ? .17 : s[0] == U'ف' ? .15 : .135; double x1 = cur, x0 = cur - k.width(); q.addPath(moved(p, cur - k.right(), 0));
+            const Str key = u8(s); auto had = cut.find(key); if (had == cut.end()) had = cut.emplace(key, sturdy(shape(key, RK, f, V).path)).first; const Path& p = had->second; auto k = tight(p); cur -= first ? 0 : start ? .40 : s[0] == U'ل' ? .17 : s[0] == U'ف' ? .15 : .135; double x1 = cur, x0 = cur - k.width(); q.addPath(moved(p, cur - k.right(), 0));
             if (madda) { double cx = (x0 + x1) / 2, h = .118 * .62, yy = k.top() - .10; q.addPath(poly({{cx - .15, yy}, {cx - .12, yy - h}, {cx + .15, yy - h * 1.25}, {cx + .12, yy - h * .25}})); }   // a plain thick bar
             cur = x0; first = start = false;
         }

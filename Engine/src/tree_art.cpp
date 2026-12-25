@@ -126,7 +126,7 @@ struct TreeArt final : Artwork {
     }
     /// Outline of the foliage: the crown, and where a name stands at its edge or beyond it a hem of leaves round that name, on every side alike. It never reaches the frame.
     Pts green() const {
-        if (A.size() > 100) return t.can.P; constexpr double HEM = 17; std::vector<Region> v{Region::from(t.can.P)}; const double low = plate.y - plate_h - 24;
+        if (A.size() > 60) return t.can.P; constexpr double HEM = 17; std::vector<Region> v{Region::from(t.can.P)}; const double low = plate.y - plate_h - 24;
         for (auto* p : A) { if (p == f.root()) continue; const V2 h = polar(p->ang, p->L / 2); bool out = false; for (V2 q : p->leaf() ? Pts{p->pos() - h, p->pos(), p->pos() + h} : Pts{p->pos() - V2{p->w, 0}, p->pos(), p->pos() + V2{p->w, 0}, p->pos() - V2{0, p->r}, p->pos() + V2{0, p->r}}) out |= t.can.d(q.x, q.y) > -HEM * .5; if (out) v.push_back(p->leaf() ? Region::line({p->pos() - h * .8, p->pos() + h * .8}, p->W / 2 + HEM * .8) : Region::ellipse(p->pos(), p->w + HEM, p->r + HEM)); }
         if (v.size() == 1) return t.can.P; const Region room = layl ? (Region::from(field(17)) & Region::rect(0, 0, W, low)).moved(0, -up) : mahtut ? (Region::circle({350, 446}, 279, 48) + Region::from(t.can.P)) & Region::rect(0, 0, W, low) : Region::rect(najd ? 58 : 36, najd ? 172 : 40, W - (najd ? 58 : 36), low);
         const Region g = ((Region::unite(v).buffer(12).buffer(-12)) & room).largest(); return g.empty() ? t.can.P : g.simplified(.4).r[0];
