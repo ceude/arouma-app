@@ -63,10 +63,15 @@ double lines(Rec& c, const std::vector<Line>& L, const Str& font, double x, doub
 double em_for_width(const Str& text, const Str& font, double w);     // letter size that makes the ink this wide
 Path seat(const Path& t, double L, double W, double lim = .92);      // smallest shrink and nudge that keeps a name inside its leaf
 double plate_scale(const Str& name, const Str& font, double em, double w, double h, double inset);
+/// A name with the small line that belongs to it (Person::note) one above the other: letter sizes and centres, so that every stroke stays in the free room. half(x): half height of that room at x.
+struct Two { double em, x, y, em2, x2, y2; Str font2; double body() const; };   // body: height of its letters without stem, mm
+Two two_lines(const Str& name, const Str& font, double em, const Str& note, const std::function<double(double)>& half, double slide = 0);
+Two cart_lines(const Person& p, const Str& font, double inset);      // in a plate whose free room is the plate made smaller by inset * its half height
+Two leaf_lines(const Person& p, const Str& font);
 
 // ---- leaves and plates
 struct LeafLook { Str ink = "#f6ecd2", dark, light, line; int veins = 7; bool strokes = true; int64_t seed = 0; };
-void hleaf(Rec& c, double x, double y, double ang, double L, double W, const Str& col, const LeafLook& k, const Str& name = "", const Str& font = "", double em = 0);
+void hleaf(Rec& c, double x, double y, double ang, double L, double W, const Str& col, const LeafLook& k, const Str& name = "", const Str& font = "", double em = 0, const Str& note = "");
 void hcart(Rec& c, const Person& p, const Str& font, const Str& col, double rim = .15, const Str& ink = "#f8edcf", const Str& line = "#2a1608");
 void latecart(Rec& c, const Person& p, const Str& font, const Str& body, const Str& ink, const Str& band = "", const Str& line = "#2a1608", double rim = .15);
 

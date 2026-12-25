@@ -16,6 +16,7 @@ void najd_frieze(Rec& c, double W, double y0, double y1);
 void najd_ground(Rec& c, double y);
 void najd_bands(Rec& c, double cy, double from);                     // triangle bands on both sides of the title
 void najd_board(Rec& c, const Person& p, const std::string& font, bool late);   // name board of athl wood
+kit::Two board_lines(const Person& p, const std::string& font);        // name and small line on such a board
 void najd_founder_board(Rec& c, double x, double y, double w, double h);
 }  // namespace ar::tree
 namespace ar {
