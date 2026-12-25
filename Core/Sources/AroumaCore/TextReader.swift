@@ -7,6 +7,9 @@ struct TextReader {
     static let maxLines = 20_000, maxLength = 4_000
 
     static func read(_ text: String, family: Family, spaced: SpacedNames = .ask) -> ImportReading {
+        // a page of the civil register, or a table out of a sheet, is no list of lines
+        if let r = RegisterText.read(text, family: family) { return r }
+        if let t = PastedTable.find(text) { return TableReader.read(t, family: family, spaced: spaced) }
         var r = TextReader(family: family, spaced: spaced)
         r.run(text)
         return r.reading
@@ -56,6 +59,7 @@ struct TextReader {
         let lines = Letters.plain(text.precomposedStringWithCanonicalMapping).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         allOnes = !lines.prefix(TextReader.maxLines).contains { l in let m = Mark(String(l.prefix(24))); return m.path.count == 1 && m.path[0] > 1 }
         var sender: String?
+        lookAhead(lines)
         for (i, raw) in lines.enumerated() {
             line = i + 1
             if i >= TextReader.maxLines || raw.count > TextReader.maxLength || reading.entries.count >= Family.maxPeople { skip(String(raw.prefix(80)), .tooMuch); if i >= TextReader.maxLines { break }; continue }
@@ -63,14 +67,15 @@ struct TextReader {
             switch WhatsApp.strip(s) {
             case .none: break
             case .system: continue
-            case .message(let who, let rest): if who != sender { stack = []; sender = who }; s = rest
+            case .message(let who, let rest): if who != sender { stack = []; closeKin(); sender = who }; s = rest
             }
             if WhatsApp.isPlaceholder(s) { continue }
-            nested = s.contains("&") && lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map { let a = Mark(s), b = Mark(String($0)); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
+            below = lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
+            nested = s.contains(where: { "&+-–—/".contains($0) || $0.isLetter }) && below.map { let a = Mark(s), b = Mark($0); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
             read(line: TextReader.withoutCommaBeforeFather(s))
             gap = s.allSatisfy(\.isWhitespace)
         }
-        finish()
+        finishKin(); finish()
     }
     /// "Adam, son of Nasir" and «آدم، ابن ناصر» say the same as without the comma.
     static func withoutCommaBeforeFather(_ s: String) -> String {
@@ -131,6 +136,8 @@ struct TextReader {
         var entry: Int
         /// The line ended with a colon: names follow, even at the same margin.
         var open = false
+        /// "Hüseyin: 3 çocuk": so many names at the same margin belong to him.
+        var limit = Int.max
         var label = false, sex: Sex?, grand = false, mother: String?
         var kids: (indent: Int, style: Mark.Style)?, plainKids = 0, namedKids = 0
         /// Place in `reading.either`, if the father is one of two men.
@@ -153,7 +160,7 @@ struct TextReader {
             if m.indent == l.indent {
                 if explicit, l.style == .none, m.style == .none { i -= 1; continue }                 // «أبناء خالد» ends whatever stood open at this margin
                 if l.style == m.style {
-                    if l.open && (l.kids == nil || (l.kids!.indent == m.indent && l.kids!.style == m.style)) && !heading { break }
+                    if l.open && l.plainKids < l.limit && (l.kids == nil || (l.kids!.indent == m.indent && l.kids!.style == m.style)) && !heading { break }
                     if m.style == .number, !allOnes, l.last + 1 != m.path[0] {
                         if m.path[0] == 1, i == stack.count - 1 { break }                                                  // counting starts again: one step deeper
                         if stack[..<i].contains(where: { $0.indent == m.indent && $0.style == .number && $0.last + 1 == m.path[0] }) { i -= 1; continue }
@@ -238,10 +245,17 @@ struct TextReader {
     // MARK: 4. one line
     mutating func read(line s: String) {
         if generationLine(s) { return }
-        let m = Mark(s); read(tokenizer.tokens(m.rest), m, s)
+        let m = Mark(s); tell(tokenizer.tokens(m.rest), m, s)
+    }
+    mutating func tell(_ t: [Token], _ m: Mark, _ s: String) {
+        for t in spoken(TextReader.oneArrow(fatherInBrackets(t)), m, s) { read(t, m, s) }
+        if let n = announced, let l = stack.last, l.open { stack[stack.count - 1].limit = n }; announced = nil
     }
     mutating func read(_ raw: [Token], _ m: Mark, _ s: String) {
-        var t = plainForm(TextReader.oneArrow(fatherInBrackets(raw)))
+        let first = reading.entries.count
+        guard let own = pronoun(raw, m, s), let kin = kinLine(own, m, s) else { return }
+        defer { rememberKin(from: first); let new = reading.entries[first...], own = new.filter { !$0.isReference }; if !new.isEmpty { recent = (own.isEmpty ? Array(new) : own).map(\.id) } }
+        var t = plainForm(kin)
         if let j = wife(t) {
             let end = t[(j + 1)...].firstIndex { if case .comma = $0.kind { return true }; return $0.isColon } ?? t.count
             skip(s, .wife); t.removeSubrange(j..<end)
@@ -358,7 +372,7 @@ struct TextReader {
     }
     /// «ناصر تزوج من نورة وأنجبت له: …»: the children stand below ناصر and their mother is نورة.
     private mutating func married(_ t: [Token]) -> [Token] {
-        wife = nil
+        wife = spouse; spouse = nil
         guard let a = t.firstIndex(where: { $0.isWord && Words.married.contains($0.key) }), let k = kidsWord(t), k.at > a, k.kids.form != .construct else { return t }
         let w = t[(a + 1)..<k.at].filter { $0.isWord && !["من", "ايضا", "ثم"].contains($0.key) }.prefix { !Words.bore.contains($0.key) }
         if !w.isEmpty { wife = w.map(\.text).joined(separator: " ") }
@@ -367,23 +381,33 @@ struct TextReader {
         return Array(t[..<a]) + Array(t[k.at...])
     }
     /// Mother of the names this line speaks of; the line starts with «وأما».
-    private var wife: String?, husband: Int?, about = false
+    /// `spouse`: found by «spoken», before the line is read.
+    var spouse: String?, wife: String?, husband: Int?, about = false
     /// «أبناء خالد: لا يوجد», "Kemal'in çocuğu yok": says something about a man who is named elsewhere.
     private mutating func childless(_ t: [Token], _ m: Mark, _ s: String) -> Bool {
-        guard let r = t.first(where: { if case .remark = $0.kind { return Words.childless.contains(Letters.words($0.text)) }; return false }) else { return false }
+        guard let r = t.first(where: { if case .remark = $0.kind { return Words.childless.contains(Letters.words($0.text)) || TurkishWords.isChildless(Letters.words($0.text)) }; return false }) else { return false }
         let c = chunks(strip(t.filter { x in if case .remark = x.kind { return false }; return !(x.isWord && (Words.kids[x.key] != nil || Words.lead.contains(x.key))) && !x.isColon && !x.isSeparator }))
         guard c.count == 1, case .person(let p) = c[0] else { return false }
         let same = reading.entries.filter { !$0.isReference && Letters.key($0.name) == p.key }
         let about = self.about || t.contains { $0.isColon || $0.genitive || ($0.isWord && Words.kids[$0.key] != nil) }
         var next = self; let place = next.enter(m)          // where the line would stand as a name of its own
         guard about || (m.style == .none && !same.isEmpty && (next.father(place).id == nil || gap && m.indent == next.stack[place].indent)) else { return false }
+        // "- Ali: çocuğu yok" in an outline is the only line that names him
+        if same.isEmpty, next.father(place).id != nil || m.style != .none { var q = p; q.add(note: r.text); q.take(r.kind); let f = father(enter(m)); push(m, add(q, below: f.id, sex: f.sex, mother: f.mother)); return true }
+        if same.count == 1, t.contains(where: { if case .dead = $0.kind { return true }; if case .remark(let d) = $0.kind { return d && !Words.childless.contains(Letters.words($0.text)) }; return false }) { reading.entries[same[0].id].passedAway = true }
         if same.count == 1, !["لا", "yok", "none"].contains(Letters.words(r.text)[0]) || Letters.words(r.text).count > 2 { if reading.entries[same[0].id].note.isEmpty { reading.entries[same[0].id].note = r.text } } else if same.isEmpty { skip(s, .notNames) }
         return true
     }
     /// The line before was empty.
     private var gap = false
     /// The line below is one step deeper (only looked up for «&»).
-    private var nested = false
+    var nested = false
+    /// The next line that is not empty.
+    var below: String?
+    /// See KinLines.swift.
+    var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
+    /// See TurkishLines.swift: names of the line before, number of children a line has announced.
+    var recent: [Int] = [], announced: Int?, blankLists = false
     var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
 
     private func isTitle(_ w: [Token], _ t: [Token]) -> Bool {
@@ -436,6 +460,7 @@ struct TextReader {
 
     mutating func withColon(_ l: [Token], _ r: [Token], _ m: Mark, _ s: String) {
         let w = l.filter(\.isWord), rest = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
+        if w.allSatisfy({ ["soyadi", "soyad", "soyisim", "soyismi"].contains($0.key) }), !w.isEmpty { reading.surname = r.filter(\.isWord).map(\.text).joined(separator: " "); return }
         if w.count > 1, w.contains(where: { Words.nameLabel.contains($0.key) }), w.allSatisfy({ Words.nameLabel.contains($0.key) || Words.greatest.contains($0.key) }) { if rest { plain(r, m, s) }; return }
         if w.count == 1 || (w.count == 2 && l.first?.isWord == true && Words.nameLabel.union(Words.fatherLabel).contains(w[0].key)), let k = w.first?.key {
             if Words.nameLabel.contains(k) { if rest { plain(r, m, s) }; return }
@@ -482,7 +507,7 @@ struct TextReader {
         else if !explicit, let q = f.id, p.up.isEmpty, let same = named["\(q)|\(p.key)"] { entry = same; note(p, same) }
         else if !explicit, let q = f.id, p.up.first.map({ $0.key == Letters.key(reading.entries[q].name) }) ?? true, stack[at].plainKids == 0 || m.indent > stack[at].indent || m.style != .none {
             entry = add(p, below: q, sex: f.sex, mother: f.mother); stack[at].namedKids += 1
-        } else { entry = reference(p, p.up[...]); if !explicit, f.id == nil, p.up.isEmpty { peer([entry], m) } }
+        } else { entry = p.up.isEmpty ? kinEntry(p.key) ?? reference(p, []) : reference(p, p.up[...]); if !explicit, f.id == nil, p.up.isEmpty { peer([entry], m) } }
         if explicit { list += 1; generation = nil }
         reading.headings.insert(entry)
         if outer.map({ named["\($0)|\(p.key)"] == nil }) ?? true { outer = entry }
@@ -496,7 +521,7 @@ struct TextReader {
         for x in e { reading.peers[x] = list }
     }
     mutating func brothers(_ e: [Int]) { let e = e.filter { reading.entries[$0].father == nil }; if e.count > 1 { list += 1; for x in e { reading.peers[x] = list } } }
-    private mutating func note(_ p: Mention, _ e: Int) { if p.dead || p.death != nil { reading.entries[e].passedAway = true }; reading.entries[e].birth = reading.entries[e].birth ?? p.birth; reading.entries[e].death = reading.entries[e].death ?? p.death }
+    mutating func note(_ p: Mention, _ e: Int) { if p.dead || p.death != nil { reading.entries[e].passedAway = true }; reading.entries[e].birth = reading.entries[e].birth ?? p.birth; reading.entries[e].death = reading.entries[e].death ?? p.death }
 
     /// «البنات: نورة، سارة», «وله راشد وخالد»: children of the person the lines before were about.
     mutating func label(_ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
@@ -522,7 +547,7 @@ struct TextReader {
         subject(e, k, r, m, s)
     }
     private mutating func subject(_ e: Int, _ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
-        if r.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { list(r, father: e < 0 || k.grand ? nil : e, sex: k.sex, mother: wife, line: s) }
+        if r.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { list(r, father: e < 0 || k.grand ? nil : e, sex: k.sex, mother: wife ?? stack.last?.mother, line: s) }
         else { push(m, k.grand ? -1 : e, open: true, label: true, sex: k.sex) }
     }
     /// Children of a list who have a line «وله: …» of their own.
@@ -590,7 +615,7 @@ struct TextReader {
         if at >= 0, let x = stack[at].either { reading.either[x].children += made }
         else if f.id == nil, m.style == .none, made.count > 1 { brothers(made) }
         else if f.id == nil { peer(made.filter { reading.entries[$0].father == nil }, m) }
-        push(m, made.count == 1 ? made[0] : -1)
+        push(m, made.count == 1 ? made[0] : -1); if wife != nil, made.count == 1 { stack[stack.count - 1].mother = wife }
     }
     /// Words such as "are", "from", numbers and signs at the edges.
     func strip(_ t: [Token]) -> [Token] {
@@ -621,6 +646,10 @@ struct TextReader {
             let c = r.chunks(part), firm = father != nil && c.count == 1 && !alone          // «أبناء ناصر: راشد خالد سعد» can only be brothers
             for x in c {
                 switch x {
+                case .person(let p) where firm && r.twoNames(p) != nil:
+                    let n = r.twoNames(p)!
+                    if n.sure || r.spaced == .siblings { for x in n.names { made.append(r.add(Mention(name: x), below: father, sex: sex, mother: mother)) } }
+                    else if r.spaced == .ask { r.unread(n.names, father) } else { made.append(r.add(p, below: father, sex: sex, mother: mother)) }
                 case .person(let p): made.append(r.add(p, below: father, sex: sex, mother: mother))
                 case .sibling(let p): made.append(r.add(p, below: made.last.flatMap { r.reading.entries[$0].father } ?? father, sex: p.sex, mother: mother))
                 case .spaced(let u) where alone && father.map({ Letters.key(r.reading.entries[$0].name) == Letters.key(u[1]) }) ?? false:

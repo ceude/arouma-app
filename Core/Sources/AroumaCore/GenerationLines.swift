@@ -29,7 +29,7 @@ extension TextReader {
         let rest = Array(t[end...].drop { $0.isSeparator || $0.isColon })
         if let f = rest.first, f.isWord, Words.fill[f.key] != nil || Words.prose.contains(f.key) { return false }
         stack = []; generation = g
-        if rest.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { read(rest, Mark(""), s) }
+        if rest.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { tell(rest, Mark(""), s) }
         return true
     }
     /// "3. kuşak: Kemal (Hüseyin), Yusuf (Ali)": in brackets stands the father, if he is one of the generation before.

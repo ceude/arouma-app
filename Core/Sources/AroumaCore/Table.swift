@@ -10,6 +10,8 @@ public struct Table: Sendable {
     public private(set) var sheet = ""
 
     init(rows: [[String]]) { self.rows = rows.enumerated().map { ($0 + 1, $1) } }
+    /// Rows cut out of a text, with the numbers of their lines.
+    init(_ rows: [(line: Int, cells: [String])]) { self.rows = rows }
 
     /// Reads .xlsx, .csv, .tsv or plain text. The contents decide, not the name.
     /// - Parameter sheet: name of a sheet; without it the one with the most rows is taken.

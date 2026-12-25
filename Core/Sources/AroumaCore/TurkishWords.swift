@@ -41,10 +41,10 @@ enum TurkishWords {
     FC -|kardeşim kardeşimiz kardeşlerim+ kardeşlerimiz+|kardeşimin|kardeşi kardeşleri+|kardeşinin|kardeş kardeşler+
     FC m|ağabeyim abim ağabeylerim+ abilerim+|ağabeyimin abimin|ağabeyi abisi ağabeyleri+|ağabeyinin abisinin|ağabey abi brother brothers+
     FC f|ablam ablalarım+|ablamın|ablası ablaları+|ablasının|abla sister sisters+
-    C m|oğlum oğullarım+|oğlumun|oğlu|oğlunun|
-    C f|kızım kızlarım+|kızımın|kızı|kızının|
-    C -|çocuğum çocuklarım+ çocuklarımız+|çocuğumun|çocuğu|çocuğunun|
-    CC -|torunum torunlarım+|torunumun|torunu|torununun|
+    C m|oğlum oğullarım+|oğlumun|oğlu oğulları+|oğlunun|
+    C f|kızım kızlarım+|kızımın|kızı kızları+|kızının|
+    C -|çocuğum çocuklarım+ çocuklarımız+|çocuğumun|çocuğu çocukları+|çocuğunun|çocuklar+
+    CC -|torunum torunlarım+|torunumun|torunu torunları+|torununun|torun torunlar+
     S f|hanımım karım|hanımımın karımın|hanımı karısı|hanımının karısının|
     S m|kocam|kocamın|kocası|kocasının|
     S -|eşim|eşimin|eşi|eşinin|eş
@@ -69,7 +69,7 @@ enum TurkishWords {
     /// The writer himself, or the one the lines are about.
     private static let me = set("ben bendeniz kendim"), himself = set("kendisi kendi")
     /// Words between the relation and the name: "babamın adı Kemal".
-    static let called = set("adı ismi isimleri adları")
+    static let called = set("adı ismi isimleri adları adım ismim name")
     static let rank = set("en büyük küçük ortanca ilk son birinci ikinci üçüncü dördüncü beşinci altıncı tek biricik öz diğer öbür")
 
     /// Reads «babam», «Babasının Babası», «dedemin adı», «büyük amcam» at the start of these words.
@@ -96,6 +96,15 @@ enum TurkishWords {
         }
         return nil
     }
+
+    /// Can a relation begin here?
+    static func opens(_ k: String) -> Bool { ends[k] != nil || leads[k] != nil || me.contains(k) || himself.contains(k) || k == "benim" || k == "my" || k == "our" }
+    static func isMe(_ k: String) -> Bool { me.contains(k) }
+    /// Between the relation and the name: "iki amcam var: …", "my father is …".
+    static let between = set("var vardı ise da de is was are the")
+
+    /// Names that often stand in front of a second one: Mehmet Kemal, Ayşe Defne.
+    static let oftenFirst = Set(["Mehmet", "Ahmet", "Mustafa", "Muhammed", "Muhammet", "Ali", "Hasan", "Ayşe", "Fatma", "Emine", "Hatice"].map(Letters.key))
 
     /// Words that are never anybody's name.
     static let nobody = set("ben sen biz siz o onlar kendim kendisi çocuk çocuğu çocuklar çocukları çocuklu oğlan oğlanlar erkek kız evlat olmadı olmamış")
@@ -137,5 +146,5 @@ enum TurkishWords {
         if let n = match(dead) { return (n, true) }
         return match(childless).map { ($0, false) }
     }
-    static func isChildless(_ w: [String]) -> Bool { childless.contains(w) }
+    static func isChildless(_ w: [String]) -> Bool { childless.contains(w) || w.count > 1 && (dead.contains(w) || dead.contains(w.dropLast() + ["vefat"])) }
 }

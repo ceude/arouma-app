@@ -78,6 +78,8 @@ public struct ImportReading: Sendable {
     /// Which columns of a table were understood, e.g. «الاسم، الأب، الوفاة».
     public var columns: [Text3] = []
     public var isTable = false
+    /// «Soyadı: …»: the name of the family, if the tree has none yet.
+    var surname = ""
     /// Names that stand side by side in a numbered or marked list without a father: entry id → number of the list.
     var peers: [Int: Int] = [:]
     /// Men whose children were announced («أبناء ناصر: …»), unlike forefathers who are only named inside a lineage.

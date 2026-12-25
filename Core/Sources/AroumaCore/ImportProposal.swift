@@ -279,6 +279,7 @@ public struct ImportProposal: Sendable {
             }
             let left = plan.waiting
             e.with { f in
+                if f.title.isEmpty, !plan.reading.surname.isEmpty { f.title = plan.reading.surname }
                 // names that waited with the family and were looked through now: only those that are still open go back
                 if case .entries = plan.source { let read = Set(plan.reading.entries.map(\.id)); f.pending.removeAll { read.contains($0.id) } }
                 let shift = (f.pending.map(\.id).max() ?? -1) + 1
