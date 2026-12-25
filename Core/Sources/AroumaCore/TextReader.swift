@@ -42,7 +42,8 @@ struct TextReader {
             case .dead: dead = true
             case .born(let d): birth = d
             case .died(let d): death = d; dead = true
-            case .date(let d): if dead { death = d } else { birth = d }
+            // two years without a word: born and died
+            case .date(let d): if dead { death = d } else if let b = birth, b.calendar == d.calendar, b.year < d.year { death = d; dead = true } else { birth = d }
             case .remark(let d): if d { dead = true }
             default: break
             }
@@ -76,7 +77,7 @@ struct TextReader {
         guard s.contains(where: { $0 == "," || $0 == "،" }) else { return s }
         return s.replacingOccurrences(of: "\\s*[,،]\\s*(?=(?:(?:the )?(?:son|daughter) of|s/o|d/o|bin|bint|ibn|ابن|بن|بنت|ابنة)\\s+\\p{L})", with: " ", options: [.regularExpression, .caseInsensitive])
     }
-    mutating func skip(_ t: String, _ r: SkippedLine.Reason) { reading.skipped.append(SkippedLine(line: line, text: Letters.clean(t), reason: r)) }
+    mutating func skip(_ t: String, _ r: SkippedLine.Reason) { reading.skipped.append(SkippedLine(line: line, text: Letters.clean(t), reason: r == .notNames && holdsNames(t) ? .unclear : r)) }
 
     /// Blanks, bullets and numbers at the start of a line.
     struct Mark {
@@ -135,10 +136,10 @@ struct TextReader {
         /// Place in `reading.either`, if the father is one of two men.
         var either: Int?
     }
-    private var stack: [Level] = [], paths: [[Int]: Int] = [:], allOnes = false
+    var stack: [Level] = [], paths: [[Int]: Int] = [:], allOnes = false
 
     /// Finds the level a line belongs to, drops deeper ones, and gives back where its father stands in the stack (-1: no father known).
-    private mutating func enter(_ m: Mark, heading: Bool = false, explicit: Bool = false) -> Int {
+    mutating func enter(_ m: Mark, heading: Bool = false, explicit: Bool = false) -> Int {
         if m.path.count > 1 {
             while let t = stack.last, t.path.isEmpty ? !t.open : t.path.count >= m.path.count { stack.removeLast() }
             if let t = stack.last, t.path == Array(m.path.dropLast()) { return stack.count - 1 }
@@ -167,21 +168,21 @@ struct TextReader {
         if i >= 0, stack[i].kids == nil { stack[i].kids = (m.indent, m.style) }
         return i
     }
-    private mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false) {
+    mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false) {
         stack.append(Level(indent: m.indent, style: m.style, last: m.path.last ?? 0, path: m.path, entry: entry, open: open, label: label, sex: sex, grand: grand, mother: open ? wife : nil))
         if wife != nil, entry >= 0 { husband = entry }
         if !m.path.isEmpty, entry >= 0 { paths[m.path] = entry; reading.numbers[entry] = m.path.map(String.init).joined(separator: ".") }
     }
     /// Father, sex and mother that a place in the stack gives to a child.
-    private func father(_ i: Int) -> (id: Int?, sex: Sex?, mother: String?) { guard i >= 0, stack[i].entry >= 0, !stack[i].grand else { return (nil, i >= 0 ? stack[i].sex : nil, nil) }; return (stack[i].entry, stack[i].sex, stack[i].mother) }
+    func father(_ i: Int) -> (id: Int?, sex: Sex?, mother: String?) { guard i >= 0, stack[i].entry >= 0, !stack[i].grand else { return (nil, i >= 0 ? stack[i].sex : nil, nil) }; return (stack[i].entry, stack[i].sex, stack[i].mother) }
 
     // MARK: 3. entries
     /// Lineages written before. In a text one is only the same man as long as nobody else of his name was listed since.
     private var chains: [String: (entry: Int, count: Int)] = [:]
-    private var named: [String: Int] = [:]          // father and name: entry
-    private var counts: [String: Int] = [:]         // listed people with this name
+    var named: [String: Int] = [:]          // father and name: entry
+    var counts: [String: Int] = [:]         // listed people with this name
     /// Under «الجيل الثالث» every father is one of the second generation.
-    private var generation: Int?, ofGeneration: [Int: [Int]] = [:]
+    var generation: Int?, ofGeneration: [Int: [Int]] = [:]
     private var list = 0
     mutating func store(_ m: Mention, father: Int?, reference: Bool) -> Int {
         let id = reading.entries.count
@@ -235,9 +236,12 @@ struct TextReader {
     }
 
     // MARK: 4. one line
-    private mutating func read(line s: String) {
-        let m = Mark(s)
-        var t = plainForm(tokenizer.tokens(m.rest))
+    mutating func read(line s: String) {
+        if generationLine(s) { return }
+        let m = Mark(s); read(tokenizer.tokens(m.rest), m, s)
+    }
+    mutating func read(_ raw: [Token], _ m: Mark, _ s: String) {
+        var t = plainForm(TextReader.oneArrow(fatherInBrackets(raw)))
         if let j = wife(t) {
             let end = t[(j + 1)...].firstIndex { if case .comma = $0.kind { return true }; return $0.isColon } ?? t.count
             skip(s, .wife); t.removeSubrange(j..<end)
@@ -327,7 +331,7 @@ struct TextReader {
         return t
     }
     /// Fatmanın → Fatma, Recebin → Recep, if that is a name we know or the text has used.
-    private func bareName(_ x: Token) -> String? {
+    func bareName(_ x: Token) -> String? {
         let k = Array(x.key), s = Array(x.text)
         guard k.count == s.count, k.count > 4, !known(x.key), counts[x.key] == nil else { return nil }
         for (n, vowel) in [(3, true), (2, false)] where ["in", "un"].contains(String(k.suffix(2))) {
@@ -380,7 +384,7 @@ struct TextReader {
     private var gap = false
     /// The line below is one step deeper (only looked up for «&»).
     private var nested = false
-    private var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
+    var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
 
     private func isTitle(_ w: [Token], _ t: [Token]) -> Bool {
         guard let f = w.first else { return false }
@@ -398,7 +402,7 @@ struct TextReader {
     }
 
     /// The first word that says "children", with its meaning at this place.
-    private func kidsWord(_ t: [Token]) -> (at: Int, end: Int, kids: Words.Kids)? {
+    func kidsWord(_ t: [Token]) -> (at: Int, end: Int, kids: Words.Kids)? {
         for (i, x) in t.enumerated() where x.isWord {
             let next = i + 1 < t.count && t[i + 1].isWord ? t[i + 1] : nil
             if x.key == "ابنه", !x.text.hasSuffix("ة"), i > 0 || next != nil { return (i, i + 1, Words.Kids(form: .possessive, sex: .male)) }                                   // «ناصر ابنه راشد»
@@ -430,7 +434,7 @@ struct TextReader {
         return nil
     }
 
-    private mutating func withColon(_ l: [Token], _ r: [Token], _ m: Mark, _ s: String) {
+    mutating func withColon(_ l: [Token], _ r: [Token], _ m: Mark, _ s: String) {
         let w = l.filter(\.isWord), rest = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
         if w.count > 1, w.contains(where: { Words.nameLabel.contains($0.key) }), w.allSatisfy({ Words.nameLabel.contains($0.key) || Words.greatest.contains($0.key) }) { if rest { plain(r, m, s) }; return }
         if w.count == 1 || (w.count == 2 && l.first?.isWord == true && Words.nameLabel.union(Words.fatherLabel).contains(w[0].key)), let k = w.first?.key {
@@ -467,7 +471,7 @@ struct TextReader {
     }
 
     /// A father and his children: on the same line (`r`), or on the lines that follow.
-    private mutating func heading(_ p: Mention, _ r: [Token], _ m: Mark, _ k: Words.Kids, explicit: Bool) {
+    @discardableResult mutating func heading(_ p: Mention, _ r: [Token], _ m: Mark, _ k: Words.Kids, explicit: Bool) -> [Int] {
         let inline = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
         // «ذرية ناصر بن سعد» and on the next line «ناصر، أبناؤه: …»
         let titled = !explicit && p.up.isEmpty ? stack.last.flatMap { $0.open && $0.kids == nil && $0.entry >= 0 && Letters.key(reading.entries[$0.entry].name) == p.key ? $0.entry : nil } : nil
@@ -484,18 +488,18 @@ struct TextReader {
         if outer.map({ named["\($0)|\(p.key)"] == nil }) ?? true { outer = entry }
         if k.grand { entry = -1 }
         push(m, entry, open: !inline, sex: inline ? nil : k.sex)
-        if inline { list(r, father: entry < 0 ? nil : entry, sex: k.sex, mother: wife, line: "") }
+        return inline ? list(r, father: entry < 0 ? nil : entry, sex: k.sex, mother: wife, line: "") : []
     }
-    private mutating func peer(_ e: [Int], _ m: Mark) {
+    mutating func peer(_ e: [Int], _ m: Mark) {
         guard m.style != .none, m.path.count < 2 else { return }
         if m.path == [1], !allOnes { list += 1 }
         for x in e { reading.peers[x] = list }
     }
-    private mutating func brothers(_ e: [Int]) { let e = e.filter { reading.entries[$0].father == nil }; if e.count > 1 { list += 1; for x in e { reading.peers[x] = list } } }
+    mutating func brothers(_ e: [Int]) { let e = e.filter { reading.entries[$0].father == nil }; if e.count > 1 { list += 1; for x in e { reading.peers[x] = list } } }
     private mutating func note(_ p: Mention, _ e: Int) { if p.dead || p.death != nil { reading.entries[e].passedAway = true }; reading.entries[e].birth = reading.entries[e].birth ?? p.birth; reading.entries[e].death = reading.entries[e].death ?? p.death }
 
     /// «البنات: نورة، سارة», «وله راشد وخالد»: children of the person the lines before were about.
-    private mutating func label(_ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
+    mutating func label(_ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
         if let i = stack.lastIndex(where: { $0.label && $0.indent == m.indent && $0.sex != k.sex }), m.indent <= stack.last!.indent { stack.removeSubrange((i + 1)...); let e = stack[i].entry; stack.removeLast(); subject(e, k, r, m, s); return }
         // «البنات: …» after «راشد، أولاده: …»: his daughters, or those of the man whose sons were listed before?
         if k.form == .label, stack.count == 1, !stack[0].open, let e = stack.last?.entry, e >= 0, let o = outer, o != e, named["\(o)|\(Letters.key(reading.entries[e].name))"] != nil {
@@ -529,15 +533,10 @@ struct TextReader {
         if ["امهم", "امهن", "والدتهم", "anneleri"].contains(key), !stack.isEmpty { let i = stack.lastIndex(where: \.open) ?? stack.count - 1; stack[i].mother = name } else if let e = lastListed { reading.entries[e].mother = name }
     }
 
-    private mutating func plain(_ t: [Token], _ m: Mark, _ s: String) {
+    mutating func plain(_ t: [Token], _ m: Mark, _ s: String) {
         if let f = t.first(where: \.isWord), Words.wife.contains(f.key) { skip(s, .wife); return }
         if t.contains(where: { Words.generation.contains($0.key) }), t.filter(\.isWord).count <= 3, !t.contains(where: \.isSeparator) { stack = []; generation = TableReader.generation(t.map(\.key)); if generation == nil { skip(s, .notNames) }; return }
-        // a chain from father to son: Nasuh > Raşit > Fatih
-        if t.contains(where: \.isArrow) {
-            let p = t.split(whereSeparator: \.isArrow).compactMap { x -> Mention? in if case .person(let p)? = chunks(Array(x)).first { return p } else { return nil } }
-            guard let last = p.last, p.count > 1 else { skip(s, .notNames); return }
-            var c = last; c.up = p.dropLast().reversed(); _ = enter(m); push(m, add(c, below: nil)); return
-        }
+        if t.contains(where: \.isArrow) { arrows(t, m, s); return }
         if let k = kidsWord(t) {
             let before = strip(Array(t[..<k.at])), after = strip(Array(t[k.end...]))
             switch k.kids.form {
@@ -594,7 +593,7 @@ struct TextReader {
         push(m, made.count == 1 ? made[0] : -1)
     }
     /// Words such as "are", "from", numbers and signs at the edges.
-    private func strip(_ t: [Token]) -> [Token] {
+    func strip(_ t: [Token]) -> [Token] {
         var a = t[...]
         while let f = a.first, f.isSeparator || f.isColon || f.isNumber || (f.isWord && (Words.fill[f.key] != nil || ["and", "ve"].contains(f.key))) { a.removeFirst() }
         while let l = a.last, l.isSeparator || l.isColon || l.isNumber || (l.isWord && (["ve", "and", "و", "his", "her", "de", "da", "ait"].contains(l.key) || Words.trailing.contains(l.key))) { a.removeLast() }
@@ -609,7 +608,7 @@ struct TextReader {
     }
 
     /// Reads a list of names and puts them below one father. Labels inside the list («البنات: …») set the sex.
-    @discardableResult private mutating func list(_ t0: [Token], father: Int?, sex: Sex? = nil, mother: String? = nil, line s: String, alone: Bool = false) -> [Int] {
+    @discardableResult mutating func list(_ t0: [Token], father: Int?, sex: Sex? = nil, mother: String? = nil, line s: String, alone: Bool = false) -> [Int] {
         var made: [Int] = [], sex = sex, part: [Token] = [], t = strip(t0)
         if let f = t0.first(where: \.isWord), let x = Words.fill[f.key], let g = x { sex = g }
         func isLabel(_ i: Int) -> Words.Kids? {
@@ -661,7 +660,7 @@ struct TextReader {
 
     // MARK: 5. names between separators
     /// Is this word "and", or a name behind the letter و?
-    private func conjunction(_ x: Token) -> Bool {
+    func conjunction(_ x: Token) -> Bool {
         if Words.conj.contains(x.key) { return true }
         if Words.fill[x.key] != nil { return false }
         guard x.key.first == "و", x.key.count > 2, !KnownNames.waw.contains(x.key), !familyKeys.contains(x.key) else { return false }

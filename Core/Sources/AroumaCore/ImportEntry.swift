@@ -41,11 +41,16 @@ public struct ImportEntry: Codable, Hashable, Sendable, Identifiable {
 /// A line that could not be used, with the reason. Shown to the user, never dropped in silence.
 public struct SkippedLine: Hashable, Sendable, Identifiable {
     public enum Reason: Sendable { case notNames, wife, empty, noName, tooMuch
+        /// There are names, but not who is whose child; somebody of the mother's side; somebody whose place the text does not say.
+        case unclear, mothersSide, noPlace
         public var text: Text3 {
             switch self {
             case .notNames, .empty, .noName: return Text3(ar: "لم نجد فيه اسمًا", tr: "İsim bulunamadı", en: "No name found")
             case .wife: return Text3(ar: "زوجة، ولا تُكتب في الشجرة", tr: "Eş, ağaca yazılmaz", en: "A spouse, not written in the tree")
             case .tooMuch: return Text3(ar: "أطول مما نستطيع قراءته مرة واحدة", tr: "Bir seferde okunamayacak kadar uzun", en: "Too long to read at once")
+            case .unclear: return Text3(ar: "لم نفهم هذا السطر", tr: "Bu satırı anlayamadık", en: "We could not make sense of this line")
+            case .mothersSide: return Text3(ar: "من جهة الأم أو من عائلة أخرى، والشجرة لذرية الأب", tr: "Anne tarafı ya da başka bir aile; ağaç baba soyunu gösterir", en: "Mother’s side or another family; the tree follows the father’s line")
+            case .noPlace: return Text3(ar: "لا يتبيّن من أبوه", tr: "Kimin çocuğu olduğu anlaşılmıyor", en: "Not clear whose child this is")
             }
         }
     }

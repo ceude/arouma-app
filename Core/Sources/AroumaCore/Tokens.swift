@@ -32,9 +32,10 @@ struct Tokenizer {
     let language: Language
     let known: (String) -> Bool
 
-    private static let suffixes: Set<String> = ["in", "un", "nin", "nun", "s", "ın", "ün", "nın", "nün"]
+    /// Folded, so that MEHMET'İN counts like Mehmet'in.
+    private static let suffixes: Set<String> = ["in", "un", "nin", "nun", "s"], yearEnds: Set<String> = ["de", "da", "te", "ta", "den", "dan", "ten", "tan"]
 
-    func tokens(_ line: String) -> [Token] { phrases(dates(raw(Array(line)))) }
+    func tokens(_ line: String) -> [Token] { phrases(TurkishWords.withoutLooseDates(dates(raw(Array(line))))) }
 
     // MARK: words and signs
     private func raw(_ c: [Character], depth: Int = 0) -> [Token] {
@@ -47,7 +48,10 @@ struct Tokenizer {
             if x.isASCII, x.isNumber {
                 var j = i; while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
                 if depth == 0, j - i < 3, j < c.count, c[j] == ")", o.last?.isWord ?? false { o.append(Token(kind: .comma, blank: blank)); i = j + 1; continue }          // «١)محمد٢)أحمد»
-                o.append(Token(kind: .number, text: String(c[i..<j]), blank: blank)); i = j; continue
+                o.append(Token(kind: .number, text: String(c[i..<j]), blank: blank)); i = j
+                // "1901'de doğdu"
+                if j + 1 < c.count, "'’`´‘ʼ".contains(c[j]) { var k = j + 1; while k < c.count, c[k].isLetter { k += 1 }; if Tokenizer.yearEnds.contains(Letters.fold(String(c[(j + 1)..<k]))) { i = k } }
+                continue
             }
             if x.isLetter, x != "\u{0640}" {
                 var j = i + 1
@@ -58,7 +62,7 @@ struct Tokenizer {
                 if j + 1 < c.count, "'’`´‘ʼ".contains(c[j]), c[j + 1].isLetter {
                     var k = j + 1; while k < c.count, c[k].isLetter { k += 1 }
                     let tail = String(c[(j + 1)..<k])
-                    if Tokenizer.suffixes.contains(tail.lowercased()) { genitive = true } else { t += "'" + tail }
+                    if Tokenizer.suffixes.contains(Letters.fold(tail)) { genitive = true } else { t += "'" + tail }
                     j = k
                 }
                 t = Letters.clean(t)
@@ -67,6 +71,7 @@ struct Tokenizer {
                 if t.count <= 2, j < c.count, c[j] == ".", x.isLowerOrUpperLatin || t.count == 1 { j += 1 }
                 var key = Letters.fold(t).split(separator: " ").joined()
                 if key == "olmus" || key == "oldu", t.lowercased().hasPrefix("ö") { key = "vefat" }          // died, not became
+                if let l = TurkishWords.long(key, c, &j) { t = l; key = Letters.fold(l) }
                 if !key.isEmpty { o.append(Token(kind: .word, text: t, key: key, genitive: genitive, blank: blank)) }
                 i = j; continue
             }
@@ -118,6 +123,7 @@ struct Tokenizer {
             else if lead.contains(where: Words.bornWords.contains) { kind = .born(d) }
             else if lead.contains("d") { kind = language == .en ? .died(d) : .born(d) }
             else if end < t.count, t[end].isWord, ["dogumlu", "dogum", "dogdu"].contains(t[end].key) { kind = .born(d); o.append(Token(kind: kind)); i = end + 1; continue }
+            else if TurkishWords.diedBehind(t, end) { o.append(Token(kind: .died(d))); i = end + 1; continue }          // "1970'te öldü"
             // 1340-1420: born and died
             if case .date = kind, end + 1 < t.count, t[end].isDash || ["الى", "الي", "to"].contains(t[end].key), let e2 = dateEnd(t, end + 1), let d2 = LifeDate.parse(text(Array(t[(end + 1)..<e2]))) {
                 var first = d; if first.calendar != d2.calendar, first.year < 1700, d2.calendar == .hijri { first.calendar = .hijri }
