@@ -54,7 +54,7 @@ struct Plate { const Person* p; int kind, son, c0, r0, L, H; double dx = 0, dy =
 struct Span { int a = 0, b = 0; };
 struct Plan {
     double z = 0; bool hoist = false; double air[3] = {0, 0, 0}; std::map<int, Try> ex; std::vector<int> order; int right = 0; bool crown = false; std::vector<int> west;   // west: sons of the crown son whose bands leave to the left
-    std::vector<Limb> limbs; std::vector<Plate> sons, chain; std::vector<Span> S; std::map<const Person*, Span> G; int top = 0, tR = 0, tL = 0, mid = -1, ends[2] = {0, 0}, yroot = 0;
+    std::vector<Limb> limbs; std::vector<Plate> sons, chain; std::vector<Span> S; std::map<const Person*, Span> G; int top = 0, tR = 0, tL = 0, mid = -1, ends[2] = {0, 0}, yroot = 0, rank = 0;     // rank: 0 = the way of sharing the sons that was tried first
 };
 struct Frame { int level = 0, sbw = 0, hbh = 0, root_rows = 33, rootL = 140, topL = 0, t_top = 0, t_h = 62, top = 0, yroot = 0, reach = 0; };
 Frame frame_for(int names);                                           // topL: length of the founder's plate, longer for a long name (set by the planner)
