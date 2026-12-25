@@ -21,10 +21,10 @@ struct Ring {
     bool two() const { return rows.size() == 2; }
     double contour() const { return tag && line < .8 ? .9 - 1.5 * (.8 - line) : .9; }   // width of the dark line round a cell: thinner where the ring is very dense
 };
-struct Spot { double ang = 0, pos = 0, hw = 0; int row = 0, level = 0; double em = 0, dx = 0, dy = 0, sx = 1; };   // degrees; em, dx, dy, sx: how the name sits in its cell
+struct Spot { double ang = 0, pos = 0, hw = 0; int row = 0, level = 0; double em = 0, dx = 0, dy = 0, sx = 1, note = 0; };   // degrees; em, dx, dy, sx: how the name sits in its cell; note: letters of the small line in letter sizes of the name
 struct Plan {
     double r_c = 38, s_R = 21.6, r_s = 70, r_b0 = 96, r_b1 = 106;             // founder, sons, plaited ring
-    std::vector<Ring> rings; double r_rim0 = 302; bool dense = false;         // rings[i].gen = 3 + i; dense: narrow tags in two rows outside
+    std::vector<Ring> rings; double r_rim0 = 302; bool dense = false; std::vector<double> broad;         // broad: how much wider than the others a tag with a small line is; rings[i].gen = 3 + i; dense: narrow tags in two rows outside
     std::vector<double> div; std::vector<Spot> at; double cost = 0; std::string mode;   // at: same order as Family::all
     bool column() const { return mode == "column"; }                          // one line of sons: no rings of names, all stand below each other in the middle of the tray
 };
@@ -32,8 +32,11 @@ struct Kin {                                                                  //
     Family& f; bool latin; int G = 1, NS = 0; std::vector<std::vector<Person*>> lv; std::unordered_map<const Person*, int> ix; std::vector<int> house;
     std::vector<double> h, w; std::vector<Pts> hull; std::vector<double> reach;   // name at size 1: ink height and width, hull, farthest point when set upright in a circle
     std::vector<double> reach2, rise2;                                         // the same for the name written narrower (NARROW)
+    std::vector<double> note, h0;                                              // letter size of the small line under the name (name = 1; 0: none), height of the name without it
     std::vector<double> rise; std::vector<std::string> font_of;                // vertical nudge that gives `reach`; font that has all letters of the name
     Kin(Family& fam, bool latin_); int at(const Person* p) const { return ix.at(p); }
+    void write(int i, double note_size);                                       // sets the name, and under it the small line, and measures both as one shape
+    bool fit_notes(const std::vector<Spot>& at);                                // makes the small lines readable for the letters that came out; false: they were already
     const Path& name(int i, bool upright) const { return (upright ? round : flat)[size_t(i)]; }   // size 1, centred. upright: in a medallion a double name may stand on two lines
 private:
     std::vector<Path> flat, round;
@@ -48,12 +51,13 @@ void widths(const Kin& k, Plan& p, const Try& t);                              /
 std::vector<int> stack_arcs(const Kin& k, Plan& p);                            // which arcs must lie above which; arcs needed at every ring, 0 = impossible
 Plan make_plan(Kin& k, const Progress& p, bool plain = false);                  // plain: only rings whose arcs all lie on one radius
 void seat_names(const Kin& k, Plan& p);                                        // fills em, dx, dy, sx
-void seat_round(const Kin& k, int i, double room, double top, Spot& s);         // name inside a circle of radius `room`; a very long one is written narrower before it gets small
+void seat_round(const Kin& k, int i, double room, double top, Spot& s, double want = 5.4);         // name inside a circle of radius `room`; one that stays under `want` is written narrower
 double son_room(const Plan& p, double& top);                                    // free radius in a son's medallion and the largest letters there
 double smallest_letter(const Kin& k, const Plan& p);
 V2 in_column(const Plan& p, int gen);                                          // middle of the medallion of this generation when all stand in one column
+int uneven(const Kin& k, const Plan& p);                                       // rings whose largest letters are too large for the smallest
 int gates(const Kin& k, const Plan& p);                                         // people who stand under the gate of a man who is not their father
-constexpr double NARROW = .88;
+constexpr double NARROW = .86, EVEN = 1.4, NOTE = 6.3;                          // EVEN: largest letters of a ring against its smallest; NOTE: letter size of the small line (2.6 mm for a letter without stroke)
 constexpr double LEGIBLE = 4.6, SMALLEST = 3.2, GOOD = 9.5;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made; above the third there is no need to look for a better plan
 
 // ---- shapes in cell coordinates

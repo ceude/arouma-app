@@ -9,10 +9,14 @@ void middle(Plan& P, int NS) {
     if (NS <= 3) { P.r_c = 47, P.s_R = 33, P.r_s = 85, P.r_b0 = 122, P.r_b1 = 134; return; } if (NS == 4) { P.r_c = 42, P.s_R = 27, P.r_s = 74, P.r_b0 = 105, P.r_b1 = 116; return; } if (NS == 5) { P.r_c = 38, P.s_R = 21.6, P.r_s = 70, P.r_b0 = 96, P.r_b1 = 106; return; }
     P.r_c = 38; P.r_s = std::max({70., NS * 4.46, std::min(82., 58 + 2. * NS)}); P.s_R = std::min({21.6, (2 * M_PI * P.r_s / NS - 5) / 2, P.r_s - P.r_c - 9}); P.r_b0 = P.r_s + P.s_R + 4.4; P.r_b1 = P.r_b0 + 10;
 }
+/// Larger medallions for the sons, for families whose sons have the longest names.
+void larger_sons(Plan& P, int NS) {
+    double s = P.s_R * 1.25, r = P.r_s; for (int i = 0; i < 6; i++) r = std::max(P.r_s, P.r_c + s + 8), s = std::min(s, (2 * M_PI * r / NS - 5) / 2); if (s <= P.s_R) return; const double d = r + s - P.r_s - P.s_R; P.r_s = r; P.s_R = s; P.r_b0 += d; P.r_b1 += d;
+}
 struct Grid { double hi, lo, gmin, Dv, step, over; };
 /// small: factor for the medallions of the last ring.
-Grid usual(const Kin& k, Plan& P, bool two, double small = 1) {
-    middle(P, k.NS); int G = int(k.lv.size()) - 1; double r_a = P.r_b1 + 5.4; P.rings.assign(S(G - 2), {}); Ring &a = P.rings[0], &z = P.rings.back(); int n3 = std::max(1, int(k.lv[3].size())), nO = int(k.lv[S(G)].size()); a.gen = 3; z.gen = G; z.tag = false; double g_R, r_3, r_e, r_l; bool tag2 = false;
+Grid usual(const Kin& k, Plan& P, bool two, bool large, double small = 1) {
+    middle(P, k.NS); if (large) larger_sons(P, k.NS); int G = int(k.lv.size()) - 1; double r_a = P.r_b1 + 5.4; P.rings.assign(S(G - 2), {}); Ring &a = P.rings[0], &z = P.rings.back(); int n3 = std::max(1, int(k.lv[3].size())), nO = int(k.lv[S(G)].size()); a.gen = 3; z.gen = G; z.tag = false; double g_R, r_3, r_e, r_l; bool tag2 = false;
     if (G == 5) {
         Ring& m = P.rings[1]; m.gen = 4; m.tag = true; double b, tg;
         if (nO > 90 || two) { tag2 = true; if (P.r_b1 > 108.5) { double q = 106 / P.r_b1; for (double* v : {&P.r_c, &P.s_R, &P.r_s, &P.r_b0, &P.r_b1}) *v *= q; r_a = P.r_b1 + 5.4; } g_R = 16.4; r_3 = 134; m.link = 157.2; m.rows = {{163, 166.4, 197.2, 202}}; r_e = 205; r_l = 210.6; z.rows = {{217, 220.6, 250.4, 257}, {252.4, 259, 292.6, 300}}; P.r_rim0 = 302; tg = 8.9; z.emax = {8.9, 9.9}; z.emin = 6.9; z.margin = .85; }
@@ -42,11 +46,11 @@ bool column(const Kin& k, Plan& P) {
     int n = int(k.f.size()); if (n < 2 || n > 7) return false; for (auto& p : k.f.all) if (p->kids.size() > 1) return false; P = {}; P.mode = "column"; P.r_b0 = 232; P.r_b1 = 244; P.r_rim0 = FULL; const double gap = 9, H = 2 * (P.r_b0 - 9); P.r_c = std::min(78., (H - gap * (n - 1)) / (2 + 1.62 * (n - 1))); P.s_R = .81 * P.r_c;
     P.r_s = P.r_c + P.s_R + std::min(n > 2 ? 16. : 24., (H - 2 * P.r_c - 2 * P.s_R * (n - 1)) / (n - 1)); Ring g; g.link = 247; g.out = FULL; g.ground = Ground::Sand; g.rows = {{269, 19}}; g.emcap = 34; for (S i = 3; i < k.lv.size(); i++) g.gen = int(i), P.rings.push_back(g); P.at.assign(S(n), {}); return true;
 }
-bool usual_plan(const Kin& k, Plan& best, double yard, const std::function<void()>& tick) {
+bool usual_plan(const Kin& k, Plan& best, double yard, bool large, const std::function<void()>& tick) {
     int G = int(k.lv.size()) - 1; if (G > 5) return false;
     for (bool two : {false, true}) {
-        if (two && (G != 5 || k.lv[5].size() < 45)) break; Plan P; Grid g = usual(k, P, two); bool tag = P.rings.back().tag; if (P.rings[0].rows[0].r1 < 13 || P.r_rim0 > 303 || (tag && P.rings.back().rows[0].r2 - P.rings.back().rows[0].r1 < 24)) continue; double bv = 9e9; bool got = false; Try bt;
-        for (double lo : tag ? Vec{1., .86} : Vec{1., .9, .8, .7, .6}) { if (!tag) g = usual(k, P, two, lo);   // tags stand closer, medallions become smaller
+        if (two && (G != 5 || k.lv[5].size() < 45)) break; Plan P; Grid g = usual(k, P, two, large); bool tag = P.rings.back().tag; if (P.rings[0].rows[0].r1 < 13 || P.r_rim0 > 303 || (tag && P.rings.back().rows[0].r2 - P.rings.back().rows[0].r1 < 24)) continue; double bv = 9e9; bool got = false; Try bt;
+        for (double lo : tag ? Vec{1., .86} : Vec{1., .9, .8, .7, .6}) { if (!tag) g = usual(k, P, two, large, lo);   // tags stand closer, medallions become smaller
             for (bool fr : {false, true}) { for (double k4 : G == 5 ? Vec{1., .9, .8, .72} : Vec{1.}) {
             for (double u : arange(g.hi, g.lo * (tag ? lo : 1) - 1e-9, -g.step)) {   // as wide a cell as possible, as long as every father can stay with his children
                 Try t{u, g.gmin, g.Dv, fr, true, k4, 10.4, yard}; Plan q = P; if (!solve(k, q, t, false, tick)) continue; double v = q.cost * (1 + g.over * (g.hi - u) / g.hi * 3); if (v < bv) bv = v, best = std::move(q), bt = t, got = true; if (P.dense) break;
@@ -66,7 +70,7 @@ constexpr double END = 302, STEP = 2.6;
 
 double medal_size(double room) { double a = 4, b = 60; for (int i = 0; i < 40; i++) { double m = (a + b) / 2; (medal_room(m) < room ? a : b) = m; } return b; }
 std::vector<Need> needs(const Kin& k) {
-    std::vector<Need> o; for (S g = 3; g < k.lv.size(); g++) { Need q; Vec w, h, r; for (auto* p : k.lv[g]) { S i = S(k.at(p)); w.push_back(k.w[i]); h.push_back(k.h[i]); r.push_back(k.reach[i]); } q.n = int(w.size()); if (q.n) { auto top = [](Vec v, double c) { double m = *std::max_element(v.begin(), v.end()); return std::max(percentile(std::move(v), 90), m / c); }; q.w = std::max(1.5, top(w, 1.25)); q.h = top(h, 1.18); q.reach = top(r, 1.2); } o.push_back(q); } return o;
+    std::vector<Need> o; for (S g = 3; g < k.lv.size(); g++) { Need q; Vec w, h, r; for (auto* p : k.lv[g]) { S i = S(k.at(p)); w.push_back(k.w[i]); h.push_back(k.h0[i]); r.push_back(k.reach[i]); } q.n = int(w.size()); if (q.n) { auto top = [](Vec v, double c) { double m = *std::max_element(v.begin(), v.end()); return std::max(percentile(std::move(v), 90), m / c); }; q.w = std::max(1.5, top(w, 1.25)); q.h = top(h, 1.18); q.reach = top(r, 1.2); } o.push_back(q); } return o;
 }
 void small_middle(Plan& P, int NS, double z) {
     if (NS <= 5) { middle(P, NS); for (double* v : {&P.r_c, &P.s_R, &P.r_s, &P.r_b0, &P.r_b1}) *v *= z; return; }
@@ -104,8 +108,8 @@ bool possible(const Kin& k, const std::vector<Need>& N, Want& w, Plan& P) {
 }
 double top_size(char kind, S i, S all) { return kind == Med ? (i ? 15. : 17.) * (all <= 24 ? 1.5 : 1) : 13.; }
 /// The best rings with every letter at least so large; e: the size all rings share. score: what an answer must beat, then what it reached.
-bool search(const Kin& k, const std::vector<Need>& N, bool lanes, double yard, const std::vector<int>& arcs, Want& best, double& score, const std::function<void()>& tick) {
-    S m = N.size(); const double floor = score; int G = int(m) + 2; std::vector<double> Z = G >= 6 || k.f.size() > 250 || k.NS > 5 ? Vec{1, .9, .8, .7, .62} : Vec{1, .9, .8};
+bool search(const Kin& k, const std::vector<Need>& N, bool lanes, double yard, bool large, const std::vector<int>& arcs, Want& best, double& score, const std::function<void()>& tick) {
+    S m = N.size(); const double floor = score; int G = int(m) + 2; std::vector<double> Z = large ? Vec{1.25} : G >= 6 || k.f.size() > 250 || k.NS > 5 ? Vec{1, .9, .8, .7, .62} : Vec{1, .9, .8};
     for (double z : Z) {
         std::vector<char> kind(m, Med); std::function<void(S)> go = [&](S i) {
             if (i < m) { int n = N[i].n; if (!n) { kind[i] = Med; go(i + 1); return; } for (char c : {Med, One, Two}) { if (c == Med && n > (i ? 40 : 34)) continue; if (c == Two && n < 24) continue; if (c == One && n > 170) continue; kind[i] = c; go(i + 1); } return; }
@@ -134,19 +138,23 @@ bool finish(const Kin& k, const std::vector<Need>& N, Want w, Plan& best, const 
     }
     return got;
 }
-bool ring_plan(const Kin& k, Plan& best, bool plain, double yard, const std::function<void()>& tick) {
-    auto N = needs(k); S m = N.size(); std::vector<int> one(m, 1); Want a, b; double sa = 0, sb = 0; bool la = search(k, N, true, yard, one, a, sa, tick); std::vector<int> arcs = one;
+bool ring_plan(const Kin& k, Plan& best, bool plain, double yard, bool large, const std::function<void()>& tick) {
+    auto N = needs(k); S m = N.size(); std::vector<int> one(m, 1); Want a, b; double sa = 0, sb = 0; bool la = search(k, N, true, yard, large, one, a, sa, tick); std::vector<int> arcs = one;
     // If fathers must be able to pass each other to use the disc well, their arcs lie on several radii. The number of radii is found by trying.
-    Plan pb; bool lb = false; for (int round = 0; round < 5 && !plain; round++) { sb = la ? sa / .78 : 0; if (!search(k, N, false, yard, arcs, b, sb, tick)) break; Want t = b; loosen(k, N, t, tick); if (!finish(k, N, t, pb, tick)) break; auto need_ = stack_arcs(k, pb); bool fine = true; for (S i = 0; i < m; i++) { if (need_[i] < 1) { fine = false; round = 9; break; } if (need_[i] > arcs[i]) arcs[i] = need_[i], fine = false; } if (fine) { lb = true; break; } }
+    Plan pb; bool lb = false; for (int round = 0; round < 5 && !plain; round++) { sb = la ? sa / .78 : 0; if (!search(k, N, false, yard, large, arcs, b, sb, tick)) break; Want t = b; loosen(k, N, t, tick); if (!finish(k, N, t, pb, tick)) break; auto need_ = stack_arcs(k, pb); bool fine = true; for (S i = 0; i < m; i++) { if (need_[i] < 1) { fine = false; round = 9; break; } if (need_[i] > arcs[i]) arcs[i] = need_[i], fine = false; } if (fine) { lb = true; break; } }
     if (lb) { best = pb; return true; } if (!la) return false; loosen(k, N, a, tick); return finish(k, N, a, best, tick);
 }
 }  // namespace
 
-Plan make_plan(Kin& k, const Progress& pr, bool plain) {
-    int calls = 0; auto tick = [&] { calls++; if (pr && !pr(.98 * (1 - std::exp(-calls / 900.)))) throw Cancelled(); }; Plan best; double sb = 0; auto take = [&](bool made, Plan& p, double fav) { if (!made) return; seat_names(k, p); double s = smallest_letter(k, p) * fav * (1 - (k.f.size() > 200 ? .015 : .06) * std::min(5, gates(k, p))); if (s > sb) sb = s, best = std::move(p); };
-    for (double yard : {1.2, .4}) {   // the open yard before every gate is given up only where the letters would become small
-        const double w = 1 - .05 * (1.2 - yard); if (!plain) { Plan a; if (column(k, a) || sons_only(k, a, tick)) { seat_names(k, a); return a; } take(usual_plan(k, a, yard, tick), a, (k.lv.back().empty() ? 1.8 : 1.12) * w); if (sb > GOOD) break; } Plan b; take(ring_plan(k, b, plain, yard, tick), b, w); if (sb > 6.4) break;
+static Plan choose(Kin& k, bool plain, const std::function<void()>& tick) {
+    Plan best; double sb = 0; auto take = [&](bool made, Plan& p, double fav) { if (!made) return; seat_names(k, p); double s = smallest_letter(k, p) * fav * (1 - (k.f.size() > 200 ? .015 : .06) * std::min(5, gates(k, p))); if (s > sb) sb = s, best = std::move(p); };
+    for (double yard : k.f.size() > 220 ? Vec{.4} : Vec{1.2, .4}) {   // the open yard before every gate is given up only where the letters would become small
+        const double w = 1 - .05 * (1.2 - yard); if (!plain) { Plan a; if (column(k, a) || sons_only(k, a, tick)) { seat_names(k, a); return a; } const double fav = (k.lv.back().empty() ? 1.8 : 1.12) * w; take(usual_plan(k, a, yard, false, tick), a, fav); if (sb < GOOD * fav * 1.3 && k.f.size() <= 100) { Plan c; take(usual_plan(k, c, yard, true, tick), c, fav * .98); } if (sb > GOOD) break; } Plan b; take(ring_plan(k, b, plain, yard, false, tick), b, w); if (sb < GOOD * 1.3 && k.f.size() <= 100) { Plan c; take(ring_plan(k, c, plain, yard, true, tick), c, w * .98); } if (sb > 6.4) break;
     }
     if (sb < SMALLEST) throw std::runtime_error("This family has too many names for the round tray: the letters would be too small to read. Please choose another artwork or leave out a branch."); return best;
+}
+/// The small lines keep their size when the names grow, so their share of the cell is only known afterwards: with the letters that came out the family is placed again.
+Plan make_plan(Kin& k, const Progress& pr, bool plain) {
+    int calls = 0; auto tick = [&] { calls++; if (pr && !pr(.98 * (1 - std::exp(-calls / 900.)))) throw Cancelled(); }; Plan p = choose(k, plain, tick); for (int i = 0; i < (k.f.size() > 100 ? 1 : 2) && k.fit_notes(p.at); i++) p = choose(k, plain, tick); return p;
 }
 }  // namespace ar::shamsa
