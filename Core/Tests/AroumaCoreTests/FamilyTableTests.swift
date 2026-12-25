@@ -109,7 +109,7 @@ final class FamilyTableTests: XCTestCase {
         // the father's name beside the number tells, and a line copied whole is one man
         check("رقم|الاسم|رقم الأب|اسم الأب / 1|سالم|| / 3|زيد|1|سالم / 3|سعد|1|سالم / 4|بدر|3|سعد", "سالم(زيد,سعد(بدر))")
         // the number of a father who is not in the list
-        let m = table(rows("رقم|الاسم|رقم الأب / 1|سالم| / 2|حمد|1 / 4|بدر|9")); XCTAssertEqual(shape(m.family), "سالم(حمد)"); XCTAssertEqual(m.proposal.questions.map(\.names), [["بدر"]])
+        let m = table(rows("رقم|الاسم|رقم الأب / 1|سالم| / 2|حمد|1 / 4|بدر|9")); XCTAssertEqual(m.proposal.questions.first?.text(.ar), "الرقم 9 غير موجود في الجدول. من أبوه؟"); check("numara|isim|baba no / 5|Hasan|2 / 6|Ali|5", "Hasan(Ali)"); XCTAssertEqual(table(rows("Ad|Baba Adı|Ana Adı / Ali|Hasan|Emine / Veli|Hasan|Fatma")).family.allPeople.compactMap(\.mother), ["Emine", "Fatma"]); XCTAssertEqual(shape(m.family), "سالم(حمد)"); XCTAssertEqual(m.proposal.questions.map(\.names), [["بدر"]])
     }
     // MARK: lineages without «بن»
     func testLineagesOfAnyLength() {

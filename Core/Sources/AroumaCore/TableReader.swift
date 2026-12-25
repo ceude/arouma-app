@@ -74,7 +74,7 @@ struct TableReader {
         if !s.isDisjoint(with: other) { return .ignore }
         let number = has("رقم", "الرقم", "كود", "الكود", "رمز", "الرمز", "معرف", "المعرف", "ترقيم", "الترقيم", "تسلسل", "التسلسل", "المسلسل", "مسلسل", "id", "no", "nr", "numara", "numarasi", "kod", "kodu", "code", "ref", "kimlik")
         if has("الزوجه", "زوجه", "زوج", "ازواج", "زوجته", "الزوج", "الزوجات", "زوجات", "الحرم", "esi", "karisi", "wife", "spouse", "husband") { return .wife }
-        if has("الام", "ام", "الوالده", "والدته", "امه", "anne", "annesi", "mother") { return .mother }
+        if has("الام", "ام", "الوالده", "والدته", "امه", "anne", "annesi", "mother") || w == ["ana"] || has("ana") && has("ad", "adi", "isim", "ismi") { return .mother }          // «Ana Adı» in e-Devlet
         if has("رب", "reisi", "household") { return .father }                                    // «رب الأسرة»
         // whose word is it? «أبناء الأحفاد» begins with the children, "torunun oğlu" ends with them
         let step = generation(w), great = w.filter { $0 == "great" }.count, arabic = Letters.hasArabic(cell), order = arabic ? w : w.reversed()
@@ -536,6 +536,7 @@ struct TableReader {
                 link.append((e, up, cell(r.cells, .father)))
             }
         }
+        var absent: [(entry: Int, number: String)] = []
         for (e, f, name) in link {
             reader.line = reader.reading.entries[e].line
             var p = (at[f] ?? []).filter { $0 != e }
@@ -547,7 +548,12 @@ struct TableReader {
                 let n = p.map { reader.reading.entries[$0].name }, two = n.count == 2
                 open.append(.init(children: [e], fathers: p, reason: Text3(ar: "الرقم \(f) مكتوب \(two ? "لاثنين" : "لأكثر من شخص"): \(Grammar.list(n, .ar)). \(two ? "أيهما" : "أيهم") أبوه؟", tr: "\(f) numarası \(two ? "iki" : "birden çok") kişiye yazılmış: \(Grammar.list(n, .tr)). Babası hangisi?", en: "Number \(f) is written for \(two ? "two" : "several") people: \(Grammar.list(n, .en)). Which one is the father?")))
             } else if !TableReader.isNothing(name), let q = father(name) { reader.reading.entries[e].father = reader.father(q) }
+            else if !TableReader.isNothing(f), let n = TableReader.place(f), n != [0], at[f] == nil { absent.append((e, f)) }
         }
+        // a number was written, but nobody carries it. The oldest one of all may have such a number, too
+        if reader.reading.entries.filter({ $0.father == nil && !$0.isReference }).count > 1 { for x in absent {
+            open.append(.init(children: [x.entry], fathers: [], reason: Text3(ar: "الرقم \(x.number) غير موجود في الجدول. من أبوه؟", tr: "Tabloda \(x.number) numaralı kimse yok. Babası kim?", en: "Nobody in the table has the number \(x.number). Who is the father?")))
+        } }
     }
     /// «حمد، زيد» in a cell for one name: brothers. Nil: the cell names one person.
     private func several(_ s: String) -> [Mention]? {
