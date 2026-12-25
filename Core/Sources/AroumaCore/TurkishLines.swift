@@ -10,7 +10,8 @@ extension TextReader {
     /// What only the whole text tells.
     mutating func lookAhead(_ lines: [Substring]) {
         var roles = Set<String>(), pairs = 0
-        for l in lines.prefix(400) where l.count < 200 {
+        // of an Arabic line only a couple matters here; to cut every line twice would cost half of the reading
+        for l in lines.prefix(400) where l.count < 200 && (l.contains { $0 == "+" || $0 == "&" } || !Letters.hasArabic(String(l))) {
             let t = tokenizer.tokens(Mark(String(l)).rest)
             if !blankLists, let k = t.lastIndex(where: { $0.isColon || isKid($0) }), k > 0, t.count > k + 3, t[(k + 1)...].allSatisfy({ $0.isWord && known(Letters.key($0.text)) }), !Letters.hasArabic(t[k + 1].text) { blankLists = true }
             if let f = t.first, f.isWord, let r = TurkishWords.relation([f.key], bare: true), r.speaker == .bare { roles.insert(f.key) }

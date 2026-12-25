@@ -157,7 +157,7 @@ struct Tokenizer {
     private func phrases(_ a: [Token]) -> [Token] {
         var o: [Token] = [], i = 0
         func match(_ list: [[String]]) -> Int? {
-            for p in list where i + p.count <= a.count { if zip(p, a[i...]).allSatisfy({ $1.isWord && $1.key == $0 }) { return p.count } }
+            let k = a[i].key; for p in list where p[0] == k && i + p.count <= a.count { if zip(p, a[i...]).allSatisfy({ $1.isWord && $1.key == $0 }) { return p.count } }
             return nil
         }
         while i < a.count {

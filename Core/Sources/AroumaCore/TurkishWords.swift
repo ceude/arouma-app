@@ -148,7 +148,8 @@ enum TurkishWords {
     private static let dead = phrases("küçükken ölen|çocukken ölen|bebekken ölen|bebek iken ölen|genç yaşta ölen|küçük yaşta ölen|küçükken vefat eden|çocukken vefat eden|bebekken vefat eden|genç yaşta vefat eden|vefat eden|çocuğu olmadan vefat|çocuksuz vefat")
     private static let childless = phrases("çocuğu olmadı|çocuğu olmamış|çocuğu olmamıştır|çocuğu olmuyor|çocukları olmadı|çocukları olmamış|hiç çocuğu olmadı|hiç çocuğu olmamış|hiç çocuğu yok|hiç çocuğu yoktu|çocuğu yoktu|çocuğu yokmuş|çocukları yok|çocukları yoktu|çocuk yok|evlatları olmadı|evladı olmadı|evladı yok|hiç evlenmemiş|çocuğu olmayan|çocuksuz vefat")
     static func remark(_ a: [Token], _ i: Int) -> (count: Int, dead: Bool)? {
-        func match(_ l: [[String]]) -> Int? { l.first { p in i + p.count <= a.count && zip(p, a[i...]).allSatisfy { $1.isWord && $1.key == $0 } }?.count }
+        let k = a[i].key
+        func match(_ l: [[String]]) -> Int? { l.first { p in p[0] == k && i + p.count <= a.count && zip(p, a[i...]).allSatisfy { $1.isWord && $1.key == $0 } }?.count }
         if let n = match(dead) { return (n, true) }
         return match(childless).map { ($0, false) }
     }
