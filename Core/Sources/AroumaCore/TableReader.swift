@@ -34,7 +34,7 @@ struct TableReader {
     typealias Mention = TextReader.Mention
 
     static func read(_ t: Table, family: Family, spaced: SpacedNames = .ask) -> ImportReading {
-        var reader = TextReader(family: family, spaced: spaced), columns: [Text3] = [], open: [ImportReading.Either] = [], first: [Int] = []
+        var reader = TextReader(family: family, spaced: spaced), columns: [Text3] = [], open: [ImportReading.Either] = [], first: [Int] = [], links: [Link] = []
         reader.internSingles = true
         // every sheet with names; notes and statistics are only mentioned
         let all = t.sheets.indices.filter { !t.sheets[$0].hidden }, some = all.isEmpty ? Array(t.sheets.indices) : all
@@ -43,10 +43,10 @@ struct TableReader {
         for (k, s) in t.sheets.enumerated() {
             guard good.contains(k) else { reader.line = s.rows.first?.line ?? 0; reader.skip(Text3(ar: "الورقة «\(s.name)»", tr: "“\(s.name)” sayfası", en: "Sheet “\(s.name)”")[family.language], s.hidden ? .hidden : .notNames); continue }
             first.append(reader.reading.entries.count)
-            var r = TableReader(s.rows, reader); r.run(); reader = r.reader; columns += r.columns; open += r.open
+            var r = TableReader(s.rows, reader); r.run(); reader = r.reader; columns += r.columns; open += r.open; links += r.links
         }
         reader.finish(); reader.reading.isTable = true; reader.reading.either = open
-        if first.count > 1 { join(&reader.reading, first) }
+        let top = founder(links, reader.reading.entries); if first.count > 1 || !top.isEmpty { join(&reader.reading, first, top) }
         var seen = Set<Text3>(); reader.reading.columns = columns.filter { seen.insert($0).inserted }
         return reader.reading
     }
@@ -54,6 +54,9 @@ struct TableReader {
     private var width = 0, heading: [String] = [], roles: [Role] = [], columns: [Text3] = []
     /// Children who can belong to more than one of the people of their row.
     private var open: [ImportReading.Either] = []
+    /// Who was read as whose son, with the grandfather if the row knows him.
+    private typealias Link = (child: String, father: String, grandfather: String?)
+    private var links: [Link] = []
     init(_ rows: [Table.Row], _ reader: TextReader) { self.rows = rows.filter { !$0.cells.allSatisfy(\.isEmpty) }; self.reader = reader; width = rows.map(\.cells.count).max() ?? 0 }
 
     // MARK: headings
@@ -70,7 +73,7 @@ struct TableReader {
         func starts(_ a: String...) -> Bool { a.contains { p in let q = Letters.fold(p); return w.contains { $0.hasPrefix(q) } } }
         if !s.isDisjoint(with: other) { return .ignore }
         let number = has("رقم", "الرقم", "كود", "الكود", "رمز", "الرمز", "معرف", "المعرف", "ترقيم", "الترقيم", "تسلسل", "التسلسل", "المسلسل", "مسلسل", "id", "no", "nr", "numara", "numarasi", "kod", "kodu", "code", "ref", "kimlik")
-        if has("الزوجه", "زوجه", "زوجته", "الزوج", "الزوجات", "زوجات", "الحرم", "esi", "karisi", "wife", "spouse", "husband") { return .wife }
+        if has("الزوجه", "زوجه", "زوج", "ازواج", "زوجته", "الزوج", "الزوجات", "زوجات", "الحرم", "esi", "karisi", "wife", "spouse", "husband") { return .wife }
         if has("الام", "ام", "الوالده", "والدته", "امه", "anne", "annesi", "mother") { return .mother }
         if has("رب", "reisi", "household") { return .father }                                    // «رب الأسرة»
         // whose word is it? «أبناء الأحفاد» begins with the children, "torunun oğlu" ends with them
@@ -78,9 +81,10 @@ struct TableReader {
         let kin = order.first { sons.contains($0) || girls.contains($0) || grandsons.contains($0) || granddaughters.contains($0) || fathers.contains($0) || forefathers.contains($0) }
         if let k = kin, fathers.contains(k) || forefathers.contains(k) {
             let old = w.filter(forefathers.contains).count
-            if old == 0 { return number ? .fatherID : .father }
+            let men = cell.contains("(") || cell.contains("/") ? 1 : w.filter(fathers.contains).count                  // «والد الوالد»
+            if old == 0 { return men > 1 ? number ? .ignore : .grandfather(men) : number ? .fatherID : .father }
             if number { return .ignore }
-            let more = has("والد") && !has("الاب") || has("جد") && has("الاب") || has("babasinin", "babasi", "babanin", "father", "fathers")
+            let more = has("والد") && !has("الاب") || has("جد") && has("الاب", "الوالد") || has("babasinin", "babasi", "babanin", "father", "fathers")
             return .grandfather(2 * old + (more ? 1 : 0) + great + (has("buyuk") ? 1 : 0) + max(0, (step ?? 1) - 1))
         }
         if kin != nil || w == ["erkek"] || w == ["kiz"] || w == ["الذكور"] || w == ["الاناث"] {
@@ -155,6 +159,7 @@ struct TableReader {
         repeatAbove()
         if roles.isEmpty { guess() } else { settle() }
         if let i = roles.firstIndex(of: .name) { lineages = holdsLineages(i) }
+        cutFamilies()
         switch layout {
         case .lines: byLine()
         case .numbers: byNumber()
@@ -194,7 +199,7 @@ struct TableReader {
         var above = [String](repeating: "", count: width)
         for k in rows.indices { for i in rows[k].cells.indices where !rows[k].cells[i].isEmpty {
             let s = rows[k].cells[i], signs = s.filter { !$0.isWhitespace && $0 != "ـ" && $0 != "-" }
-            if !signs.isEmpty, signs.allSatisfy({ "\"″”“״〃=/'’".contains($0) }), signs != "/", signs != "'", signs != "’" || ["نفسه", "نفس السابق", "كما سبق", "مثل السابق", "ayni", "same", "ditto"].contains(Letters.words(s).joined(separator: " ")) { rows[k].cells[i] = above[i] }
+            if !["", "/", "'", "’"].contains(signs) && signs.allSatisfy({ "\"″”“״〃=/'’".contains($0) }) || ["نفسه", "نفس السابق", "كما سبق", "مثل السابق", "ayni", "same", "ditto"].contains(Letters.words(s).joined(separator: " ")) { rows[k].cells[i] = above[i] }
             above[i] = rows[k].cells[i]
         } }
     }
@@ -220,6 +225,7 @@ struct TableReader {
         for i in roles.indices.dropFirst() where roles[i] == .unknown && title(i).isEmpty && column(i).holdsNames { if let a = roles[i - 1].age, a > 0 { roles[i] = roles[i - 1] } }
         // «الأول | الثاني | الثالث»: from the oldest down, or from the man up?
         let numbered = all { if case .nameAt = $0 { return true }; return false }
+        if !roles.contains(.name), roles.contains(where: \.isGeneration) { for i in numbered { if case .nameAt(let n) = roles[i] { roles[i] = .generation(n) } } }          // «الجيل الأول | الثاني»
         if !roles.contains(.name), numbered.count > 1 {
             let down = column(numbered[0]).keys.count < column(numbered.last!).keys.count
             for i in numbered { if case .nameAt(let n) = roles[i], down || n == 1 { roles[i] = down ? .generation(n) : .name } }
@@ -452,6 +458,18 @@ struct TableReader {
         let good = long.filter { x in let t = x[1] + "|" + x[2]; return starts.contains(t) && (Letters.hasArabic(x[0]) || x.allSatisfy(reader.known)) || tails[t]! > 1 && Letters.hasArabic(x[0]) }
         return !long.isEmpty && good.count * 2 >= long.count
     }
+    /// «عبدالله الرويضان» in the first row and only «عبدالله» wherever he is a father: the family is no part of the name.
+    private mutating func cutFamilies() {
+        guard !lineages, let c = roles.firstIndex(of: .name) else { return }
+        var used = Set<String>()
+        for r in rows { for i in r.cells.indices where i < roles.count && (i == c || roles[i] == .father || roles[i].isGrandfather) { let t = reader.tokenizer.tokens(r.cells[i]), k = t.lastIndex { $0.isWord && Words.sonJoin.contains($0.key) } ?? (i == c ? nil : -1); if let k { var n = t[(k + 1)...].filter(\.isWord).map(\.text); if k >= 0, n.count > 1, isFamily(Letters.key(n.last!)) { n.removeLast() }; used.insert(Letters.key(n.joined(separator: " "))) } } }
+        for k in rows.indices where rows[k].cells.indices.contains(c) {
+            let s = Letters.clean(Letters.plain(rows[k].cells[c])), w = s.split(separator: " ")
+            guard w.count > 1, let last = w.last, isFamily(Letters.key(String(last))) else { continue }
+            let rest = w.dropLast().joined(separator: " "), whole = Letters.key(s), short = Letters.key(rest)
+            if !used.contains(whole), used.contains(short) || reader.tokenizer.tokens(rest).contains(where: { $0.isWord && Words.sonJoin.contains($0.key) }) { rows[k].cells[c] = rest }
+        }
+    }
     /// The same cell with «بن» between the names and without the family that the whole column carries.
     private func written(_ s0: String) -> String {
         guard let u = units(s0), u.count > 1 else { return s0 }
@@ -556,7 +574,7 @@ struct TableReader {
                     var up = f.up; f.up = []
                     if up.isEmpty { for n in 2...30 { let g = cell(r.cells, .grandfather(n)); guard !TableReader.isNothing(g), let p = self.father(g) else { break }; up.append(p); up += p.up; if !p.up.isEmpty { break } } }
                     if up.isEmpty, m.up.first?.key == f.key { up = Array(m.up.dropFirst()) }
-                    m.up = [f] + up
+                    m.up = [f] + up; links.append((m.key, f.key, up.first?.key))
                 }
                 reader.add(m, below: nil)
                 guard names.count == 1 else { continue }
@@ -592,7 +610,7 @@ struct TableReader {
             for c in columns(k) { all += kids(r.cells[c], below: up.first.map { var x = $0; x.up = Array(up.dropFirst()); return x }, plural: true).map { var m = $0; if roles[c].isDaughter { m.sex = .female }; return m } }
             if all.isEmpty, reader.reading.unread.count == before { reader.skip(r.cells.joined(separator: " "), .noName); if let f = up.first { var x = f; x.up = Array(up.dropFirst()); alone.append((r.line, x)) } }
             var made: [Int] = []
-            for var m in all { if !up.isEmpty || !doubt.isEmpty { m.up = doubt.isEmpty ? up : [] }; if all.count == 1, !fathersInfo { complete(&m, r.cells) }; made.append(reader.add(m, below: nil)) }
+            for var m in all { if !up.isEmpty || !doubt.isEmpty { m.up = doubt.isEmpty ? up : [] }; if let f = m.up.first { links.append((m.key, f.key, m.up.dropFirst().first?.key)) }; if all.count == 1, !fathersInfo { complete(&m, r.cells) }; made.append(reader.add(m, below: nil)) }
             if !above.isEmpty, !made.isEmpty { open.append(.init(children: made, fathers: above, reason: TableReader.which(doubt.map(\.name), made.count))) }
         }
         guard !alone.isEmpty else { return }
@@ -611,13 +629,15 @@ struct TableReader {
 
     private mutating func byGeneration() {
         /// The men of each generation the younger ones hang on; more than one if a cell named several.
-        var path = [[Int]](repeating: [], count: levels.count), made: [String: (entry: Int, ends: Bool)] = [:]
+        var path = [[Int]](repeating: [], count: levels.count), made: [String: (entry: Int, ends: Bool)] = [:], level: [[Int]] = Array(repeating: [], count: levels.count)
+        var missing: [(child: Int, level: Int, grandfather: Int?)] = []
         for r in rows {
             reader.line = r.line
             let filled = levels.indices.filter { levels[$0].contains { has(r.cells, $0) } }
             guard let last = filled.last else { reader.skip(r.cells.joined(separator: " "), .noName); continue }
             for k in filled {
-                let up = k > 0 ? path[k - 1] : []; var men: [Int] = [], women: [Int] = [], doubt: [Int] = []
+                // «سالم | | ماجد»: the row names his grandfather and leaves the father open. A row that begins with him goes on below the last one.
+                let gap = k > 0 && !filled.contains(k - 1) && filled[0] < k, up = k > 0 && !gap ? path[k - 1] : []; var men: [Int] = [], women: [Int] = [], doubt: [Int] = []
                 for i in levels[k] where has(r.cells, i) {
                     let before = reader.reading.unread.count, names = kids(r.cells[i], below: up.only.map { Mention(name: reader.reading.entries[$0].name) }, plural: roles[i].age ?? 0 > 0, father: up.only)
                     if names.isEmpty { if k == last, reader.reading.unread.count == before { reader.skip(r.cells[i], .noName) }; continue }
@@ -629,21 +649,33 @@ struct TableReader {
                         if let old, k != last || !old.ends { e = old.entry; if k == last { made[id]!.ends = true; complete(&m, r.cells); reader.merge(m, into: e) } }
                         else {
                             if k == last { complete(&m, r.cells) }
-                            e = reader.store(m, father: up.only, reference: false); made[id] = (e, k == last); if up.count > 1 { doubt.append(e) }
+                            e = reader.store(m, father: up.only, reference: false); made[id] = (e, k == last); if up.count > 1 { doubt.append(e) } else if gap { missing.append((e, k - 1, k > 1 && filled.contains(k - 2) ? path[k - 2].only : nil)) }
                         }
                         if roles[i].isDaughter { women.append(e) } else { men.append(e) }
                     }
                 }
+                level[k] += men.filter { !level[k].contains($0) }
                 if !doubt.isEmpty { open.append(.init(children: doubt, fathers: up, reason: TableReader.which(up.map { reader.reading.entries[$0].name }, doubt.count))) }
                 let now = men.isEmpty ? women : men; if now.isEmpty { continue }
                 if path[k] != now { for j in k..<path.count { path[j] = [] }; path[k] = now }
             }
         }
+        for m in missing { let f = level[m.level].filter { m.grandfather == nil || reader.reading.entries[$0].father == m.grandfather }; if f.count < 20 { open.append(.init(children: [m.child], fathers: f)) } }
     }
 
-    // MARK: several sheets
+    // MARK: the whole workbook
+    /// Every row knows its grandfather, only the sons of one man do not: he is the oldest, and not a grandson of the same name.
+    /// - Returns: his mentions and the entry that stands for him.
+    private static func founder(_ links: [Link], _ e: [ImportEntry]) -> [Int: Int] {
+        let bare = links.filter { $0.grandfather == nil }, sons = Set(bare.map(\.child))
+        guard let f = Array(Set(bare.map(\.father))).only, links.contains(where: { $0.grandfather == f && sons.contains($0.father) }) else { return [:] }
+        let same = e.filter { Letters.key($0.name) == f }, own = same.filter { !$0.isReference && $0.father == nil }, named = same.filter { $0.isReference && $0.father == nil }
+        guard own.count < 2, own.count == 1 || same.contains(where: { !$0.isReference }), let t = own.first ?? named.first else { return [:] }
+        return Dictionary(uniqueKeysWithValues: named.map { ($0.id, t.id) })
+    }
     /// Somebody who stands on two sheets (the grandfather at the top of each, a branch once more on a sheet of its own) is one person.
-    private static func join(_ r: inout ImportReading, _ first: [Int]) {
+    private static func join(_ r: inout ImportReading, _ first: [Int], _ top: [Int: Int]) {
+        for (a, b) in top where a == b { r.entries[a].isReference = false }
         let e = r.entries, key = e.map { Letters.key($0.name) }
         func sheet(_ i: Int) -> Int { first.lastIndex { $0 <= i } ?? 0 }
         /// Names that agree from here upwards, 0 if they contradict; `whole`: both lines lead to the same listed forefather.
@@ -652,10 +684,11 @@ struct TableReader {
             while let i = x, let j = y, n < 40 { if key[i] != key[j] { return (0, false) }; n += 1; p = i; q = j; x = e[i].father; y = e[j].father }
             return (n, x == nil && y == nil && !e[p].isReference && !e[q].isReference)
         }
-        var byName: [String: [Int]] = [:], pair: [Int: Int] = [:], weak: [Int: Int] = [:]
+        func above(_ a: Int, _ b: Int) -> Bool { var x = e[b].father, n = 0; while let i = x, n < 60 { if i == a || top[i] == a { return true }; x = e[i].father; n += 1 }; return false }
+        var byName: [String: [Int]] = [:], pair = top.filter { $0.key != $0.value }, weak: [Int: Int] = [:]
         for i in e.indices where !e[i].isReference { byName[key[i], default: []].append(i) }
         for (b, s) in e.indices.filter({ !e[$0].isReference }).map({ ($0, sheet($0)) }) where s > 0 {
-            var fit = byName[key[b]]!.filter { sheet($0) < s && common($0, b).n > 0 }; if fit.isEmpty { continue }
+            var fit = byName[key[b]]!.filter { sheet($0) < s && common($0, b).n > 0 && !above($0, b) && !above(b, $0) }; if fit.isEmpty { continue }
             if e[b].father == nil, fit.count > 1 { let tops = fit.filter { e[$0].father == nil }; if tops.count == 1 { fit = tops } }
             let mine = byName[key[b]]!.filter { sheet($0) == s && common($0, b).n > 0 }.count
             guard let a = fit.only, mine == 1 || e[b].father == nil && e[a].father == nil else { if e[b].father == nil { r.entries[b].isReference = true }; continue }          // which of them? a question
@@ -664,7 +697,7 @@ struct TableReader {
         }
         // «محمد بن عبدالله» on two sheets may be two cousins, unless the whole sheet is a copy
         for s in first.indices { let w = weak.filter { sheet($0.key) == s }, n = e.indices.filter { !e[$0].isReference && sheet($0) == s }.count; if (w.count + pair.keys.filter { sheet($0) == s }.count) * 5 >= n * 3 { pair.merge(w) { a, _ in a } } }
-        guard !pair.isEmpty else { return }
+        if pair.isEmpty { return }
         func to(_ i: Int) -> Int { var x = i; while let y = pair[x] { x = y }; return x }
         for (b, a0) in pair.sorted(by: { $0.key < $1.key }) {
             let a = to(a0), x = r.entries[b]
