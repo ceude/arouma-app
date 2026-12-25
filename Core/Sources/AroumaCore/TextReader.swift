@@ -161,6 +161,8 @@ struct TextReader {
         var kids: (indent: Int, style: Mark.Style)?, plainKids = 0, namedKids = 0
         /// Place in `reading.either`, if the father is one of two men.
         var either: Int?
+        /// The same for the last one of his marked children.
+        var mark: Int?
         /// «أحفاد خالد»: whose grandchildren follow (`ImportEntry.grandfather`).
         var elder: Int?
         /// He stands on a line of his own above «الأولاد: …»; the names below a line nobody could read wait with it.
@@ -202,6 +204,7 @@ struct TextReader {
         while i >= 0, stack[i].plainKids >= stack[i].limit, m.indent <= stack[i].indent { i -= 1 }
         stack.removeSubrange((i + 1)...)
         if i >= 0, stack[i].kids == nil { stack[i].kids = (m.indent, m.style) }
+        if i >= 0, m.style != .none, let x = stack[i].mark { reading.either[x].goesOn = true }
         return i
     }
     mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false, elder: Int? = nil) {
@@ -543,6 +546,8 @@ struct TextReader {
             if Words.nameLabel.contains(k) { if rest { plain(r, m, s) }; return }
             if Words.fatherLabel.contains(k), let e = lastListed, reading.entries[e].father == nil, case .person(let p)? = chunks(r).first { let f = reference(p, p.up[...]); reading.entries[e].father = f; return }
         }
+        // "Oğlu: Kemal" below "2. Ali"
+        if rest, w.count == 1, let k = w.first?.key, k == Words.turkishSon || k == Words.turkishDaughter, lastListed != nil { label(Words.Kids(form: .possessive, sex: k == Words.turkishSon ? .male : .female), r, m, s); return }
         if let k = w.first?.key, Words.wife.contains(k) { skip(s, .wife); return }
         if let k = w.first?.key, Words.mother.contains(k), w.count <= 2 { if case .person(let p)? = chunks(r).first { motherLine(p.name, k) }; return }
         if w.contains(where: { Words.generation.contains($0.key) }), w.count <= 3, kidsWord(l) == nil {
@@ -651,6 +656,17 @@ struct TextReader {
                 return
             }
         }
+        // «- سالم / - فهد / الأولاد: محمد»: فهد just above, or the father of both? See `finish`.
+        if n > 0, m.style == .none, stack[n].style != .none, !stack[n].open, m.indent <= stack[n].indent, stack[n].entry >= 0, let f = father(n - 1).id, reading.entries[stack[n].entry].father == f, !k.grand {
+            labelled[f, default: []].insert(stack[n].entry)
+            if stack[n - 1].plainKids + stack[n - 1].namedKids > 1 {
+                stack[n - 1].mark = reading.either.count
+                reading.either.append(.init(children: [], fathers: [stack[n].entry, f], girls: k.form == .label && k.sex == .female, marked: true))
+                if r.contains(where: \.isWord) { reading.either[reading.either.count - 1].children = list(r, father: nil, sex: k.sex, line: s) }
+                else { push(m, -1, open: true, label: true, sex: k.sex); stack[stack.count - 1].either = reading.either.count - 1 }
+                return
+            }
+        }
         guard let e = stack.last?.entry else {
             if r.contains(where: \.isWord) { let made = list(r, father: nil, sex: k.sex, line: s); brothers(made); grandchildren(made, of: k.grand ? -1 : nil) } else { push(m, -1, open: true, label: true, sex: k.sex, elder: k.grand ? -1 : nil) }; return
         }
@@ -707,6 +723,11 @@ struct TextReader {
                 } else { label(k.kids, after, m, s) }
                 return
             }
+        }
+        // "Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan)"
+        if let g = t.firstIndex(where: { if case .group = $0.kind { return true }; return false }), g > 0, !t.contains(where: \.isSeparator), !t[(g + 1)...].contains(where: \.isWord), case .group(let inner) = t[g].kind, let x = inBrackets(inner), case let c = chunks(Array(t[..<g])), c.count == 1, case .person(let p) = c[0] {
+            if let w = x.wife { skip(w, .wife); wife = w }
+            heading(p, x.names, m, Words.Kids(form: .possessive, sex: x.sex), explicit: false); return
         }
         // «ناصر (راشد، خالد)» and «ناصر - راشد، خالد»
         if let g = t.firstIndex(where: { if case .group(let x) = $0.kind { return x.contains(where: \.isSeparator) && chunks(x).filter({ if case .person = $0 { return true } else { return false } }).count > 1 }; return false }), case .group(let inner) = t[g].kind, !t.contains(where: \.isSeparator), case .person(let p)? = chunks(Array(t[..<g])).first {
@@ -811,12 +832,38 @@ struct TextReader {
             for x in part { if case .dead(let scope, _) = x.kind, scope != .one { for e in scope == .all ? made[...] : made.suffix(2) { r.reading.entries[e].passedAway = true } } }
         }
         t.removeAll { $0.isArrow }
-        var i = 0
+        var i = 0, named = false
+        /// Behind the last comma: the man whose own children may follow.
+        func lastWords() -> [Token] { let c = part.lastIndex { $0.isSeparator || $0.isColon }.map { $0 + 1 } ?? 0; return Array(part[c...]) }
         while i < t.count {
+            // «سالم (عياله محمد وعلي)، فهد», "Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan), Ali"
+            if case .group(let g) = t[i].kind, lastWords().contains(where: \.isWord), let x = inBrackets(g) {
+                flush(&self); if let e = made.last { if let w = x.wife { skip(w, .wife) }; list(x.names, father: e, sex: x.sex, mother: x.wife, line: s) }
+                i += 1; continue
+            }
+            // «سالم وعياله محمد وعلي، فهد»: inside the list begins the list of the last one
+            let near = lastWords().contains(where: \.isWord)
+            if !named, let k = hisOwn(t, i, after: near ? lastWords() : father == nil ? [] : part) {
+                flush(&self); i += 1; while i < t.count, t[i].isColon || t[i].isNumber || t[i].isDash || Words.fill[t[i].key].map({ $0 == nil }) ?? false { i += 1 }
+                let end = t[i...].firstIndex { if case .comma = $0.kind { return true }; return false } ?? t.count, his = Array(t[i..<end])
+                guard let e = made.last, his.contains(where: \.isWord) else { sex = k.sex; continue }
+                // «سالم توفي، عياله محمد وعلي، فهد»: behind a comma it may be the list of his father
+                if !near, let f = father, made.count > 0 {
+                    let few = chunks(his).count > 1, stop = few ? end : (i..<t.count).first { isLabel($0) != nil } ?? t.count, r = list(Array(t[i..<stop]), father: nil, sex: k.sex, line: s)
+                    reading.either.append(.init(children: r.filter { reading.entries[$0].father == nil }, fathers: [e, f], open: true)); made += r; i = stop; continue
+                }
+                let own = list(his, father: e, sex: k.sex, line: s); i = end
+                // «سالم وعياله محمد، علي، فهد»: how far his list goes nobody can tell
+                if own.count == 1, end < t.count, let f = father {
+                    let stop = (end + 1..<max(end + 1, t.count)).first { isLabel($0) != nil || hisOwn(t, $0, after: [t[$0]]) != nil } ?? t.count, rest = Array(t[end..<stop])
+                    if rest.contains(where: \.isWord) { let r = list(rest, father: nil, line: s); reading.either.append(.init(children: r.filter { reading.entries[$0].father == nil }, fathers: [e, f], open: true)); made += r; i = stop }
+                }
+                continue
+            }
             if ["من", "ومن"].contains(t[i].key), i + 1 < t.count, isLabel(i + 1) != nil { i += 1; continue }
             // «ولد اسمه زايد وبنت اسمها ميرة»
             if t[i].isWord, i + 2 < t.count, let g = ["وبنت": Sex.female, "وولد": .male, "وابن": .male, "وابنه": .female, "بنت": .female][t[i].key], ["اسمه", "اسمها", "اسماها", "واحده", "واحد", "هو", "هي"].contains(t[i + 1].key) { flush(&self); sex = g; i += 2; continue }
-            if let k = isLabel(i) { flush(&self); sex = k.sex; i += 1; while i < t.count, t[i].isColon || t[i].isNumber || t[i].isDash || Words.fill[t[i].key].map({ $0 == nil }) ?? false { i += 1 }; continue }
+            if let k = isLabel(i) { flush(&self); named = true; sex = k.sex; i += 1; while i < t.count, t[i].isColon || t[i].isNumber || t[i].isDash || Words.fill[t[i].key].map({ $0 == nil }) ?? false { i += 1 }; continue }
             if !t[i].isColon { part.append(t[i]) } else { part.append(Token(kind: .comma)) }
             i += 1
         }
@@ -825,6 +872,25 @@ struct TextReader {
         if order.count == made.count, zip(order, made).allSatisfy({ $0 == .female || !KnownNames.isFemale(Letters.key(reading.entries[$1].name)) }) { for (g, e) in zip(order, made) where reading.entries[e].sex == nil { reading.entries[e].sex = g } }
         order = []
         return made
+    }
+
+    /// The word that says that the children of the man before it follow: «وعياله», «وله», «توفي وعنده», "ve çocukları". Daughters after a list of sons are their father's.
+    private func hisOwn(_ t: [Token], _ i: Int, after w: [Token]) -> Words.Kids? {
+        guard t[i].isWord, w.contains(where: \.isWord), i + 1 < t.count, t[(i + 1)...].contains(where: \.isWord) else { return nil }
+        let k = t[i].key; guard let x = Words.kids[k] ?? (k.first == "و" ? Words.kids[String(k.dropFirst())] : nil), x.form == .possessive, !x.grand, x.sex != .female else { return nil }
+        // «وعنده بنتان نورة وحصة» after sons
+        if let n = t[(i + 1)...].first(where: \.isWord), let g = Words.fill[n.key], g == .female { return nil }
+        return x
+    }
+    /// Children in brackets behind a name. Other remarks stay remarks: "(Bursa, Ankara)".
+    private func inBrackets(_ g: [Token]) -> (names: [Token], sex: Sex?, wife: String?)? {
+        if let i = g.firstIndex(where: { $0.isWord && (Words.kids[$0.key] ?? ($0.key.first == "و" ? Words.kids[String($0.key.dropFirst())] : nil)).map { !$0.grand } ?? false }) {
+            let k = Words.kids[g[i].key] ?? Words.kids[String(g[i].key.dropFirst())]!, names = strip(Array(g[(i + 1)...])); guard names.contains(where: \.isWord) else { return nil }
+            var wife: String?; if let j = g[..<i].firstIndex(where: { $0.isWord && Words.wife.contains($0.key) }) { let w = g[(j + 1)..<i].filter(\.isWord).map(\.text); if !w.isEmpty { wife = w.joined(separator: " ") } }
+            return (names, k.sex, wife)
+        }
+        let c = chunks(g); guard c.count > 1, c.allSatisfy({ if case .person(let p) = $0 { return p.up.isEmpty && p.note.isEmpty && p.key.split(separator: " ").allSatisfy { known(String($0)) } }; return false }) else { return nil }
+        return (g, nil, nil)
     }
 
     // MARK: 5. names between separators
@@ -983,8 +1049,9 @@ struct TextReader {
         for q in reading.either where !q.children.isEmpty && !q.open { labelled[q.fathers[1], default: []].insert(q.fathers[0]) }
         let often = Set(labelled.filter { $1.count > 1 }.keys)
         for q in reading.either where !q.open && often.contains(q.fathers[1]) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
+        for q in reading.either where q.goesOn { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
         for q in reading.either where q.girls && !q.children.isEmpty && !often.contains(q.fathers[1]) && !reading.entries.contains(where: { $0.father == q.fathers[1] && $0.id > q.children[0] }) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[1] } }
-        reading.either.removeAll { q in q.girls && q.children.allSatisfy { reading.entries[$0].father != nil } }
+        reading.either.removeAll { q in (q.girls || q.marked) && q.children.allSatisfy { reading.entries[$0].father != nil } }
         for i in reading.either.indices where Set(reading.either[i].fathers).count == 1 { reading.either[i].fathers = [reading.either[i].fathers[0]] }
         reading.either.removeAll { $0.children.isEmpty || !$0.open && often.contains($0.fathers[1]) }
         for i in reading.entries.indices { reading.entries[i].name = Letters.cased(reading.entries[i].name, family.language); reading.entries[i].mother = reading.entries[i].mother.map { Letters.cased($0, family.language) } }

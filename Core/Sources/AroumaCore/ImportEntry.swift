@@ -105,5 +105,7 @@ public struct ImportReading: Sendable {
         var open = false
         /// «البنات: …» below a list of sons: the father's, if no more sons follow.
         var girls = false
+        /// «الأولاد: …» below a list with marks: the last one's, if the list goes on after it.
+        var marked = false, goesOn = false
     }
 }

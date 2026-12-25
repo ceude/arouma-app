@@ -494,4 +494,21 @@ final class MessyTextTests: XCTestCase {
             let a = read(t), b = read(t, into: a.family); XCTAssertGreaterThan(a.family.count, 3); XCTAssertEqual(shape(b.family), shape(a.family), t); XCTAssertLessThan(b.proposal.questions.count, 6)
         }
     }
+
+    // MARK: a list inside a list
+    /// «عيال راشد: سالم توفي وعنده محمد وعلي، فهد»: the grandsons do not land with the sons, and what the text leaves open is asked.
+    func testChildrenInsideAList() {
+        func tree(_ t: String) -> (String, Int) { let l: Language = Letters.hasArabic(t) ? .ar : .tr, p = ImportProposal(text: t.replacingOccurrences(of: " / ", with: "\n"), into: Family(title: "", founder: "", language: l)); var e = FamilyEditor(p.family); XCTAssertNoThrow(try p.apply(to: &e)); return (shape(e.family), p.questions.count) }
+        for (t, w, q) in [("عيال راشد: سالم توفي وعنده محمد وعلي، فهد", "راشد(سالم†(محمد,علي),فهد)", 0), ("عيال راشد: سالم وله محمد وعلي، فهد", "راشد(سالم(محمد,علي),فهد)", 0), ("عيال راشد: سالم وعياله محمد وعلي، وفهد وعياله بدر وجاسم، وناصر", "راشد(سالم(محمد,علي),فهد(بدر,جاسم),ناصر)", 0),
+                          ("عيال راشد: سالم وفهد وبناته نورة وحصة", "راشد(سالم,فهد,نورة♀,حصة♀)", 0), ("عيال راشد: سالم وعياله محمد، علي، فهد", "راشد(سالم(محمد))", 1), ("عيال راشد: سالم (زوجته نورة، عياله: محمد، علي)، فهد", "راشد(سالم(محمد,علي),فهد)", 0),
+                          ("عيال راشد: سالم (محمد، علي)، فهد", "راشد(سالم(محمد,علي),فهد)", 0), ("Mustafa: Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan), Ali", "Mustafa(Hüseyin(Kemal,Orhan),Ali)", 0), ("Mustafa: Hüseyin ve çocukları Kemal ve Orhan, Ali", "Mustafa(Hüseyin(Kemal,Orhan),Ali)", 0),
+                          ("Mustafa: Hüseyin vefat etti, çocukları Kemal ve Orhan, Ali", "Mustafa(Hüseyin†,Ali)", 1), ("Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan)", "Hüseyin(Kemal,Orhan)", 0), ("Mustafa: Hüseyin (Bursa, Ankara), Ali", "Mustafa(Hüseyin,Ali)", 0)] { let r = tree(t); XCTAssertEqual(r.0, w, t); XCTAssertEqual(r.1, q, t) }
+    }
+    /// «- سالم / - فهد / الأولاد: محمد»: the last one's, or the father's? A list that goes on, or one label for each, tells.
+    func testLabelsBelowMarkedNames() {
+        func tree(_ t: String) -> (String, Int) { let l: Language = Letters.hasArabic(t) ? .ar : .tr, p = ImportProposal(text: t.replacingOccurrences(of: " / ", with: "\n"), into: Family(title: "", founder: "", language: l)); var e = FamilyEditor(p.family); XCTAssertNoThrow(try p.apply(to: &e)); return (shape(e.family), p.questions.count) }
+        for (t, w, q) in [("راشد / - سالم / - فهد / الاولاد: محمد", "راشد(سالم,فهد)", 1), ("راشد / - سالم / - فهد / الاولاد: / - محمد / - علي", "راشد(سالم,فهد)", 1), ("راشد / - سالم / الاولاد: محمد، علي / - فهد / الاولاد: بدر", "راشد(سالم(محمد,علي),فهد(بدر))", 0),
+                          ("راشد / - سالم / - ناصر / الاولاد: محمد، علي / - فهد", "راشد(سالم,ناصر(محمد,علي),فهد)", 0), ("راشد / - سالم / - فهد / البنات: نورة", "راشد(سالم,فهد,نورة♀)", 0), ("Mustafa / 1. Hüseyin / 2. Ali / Oğlu: Kemal", "Mustafa(Hüseyin,Ali)", 1),
+                          ("Mustafa / - Hüseyin / Çocukları: Kemal, Orhan / - Ali / Çocukları: Can", "Mustafa(Hüseyin(Kemal,Orhan),Ali(Can))", 0)] { let r = tree(t); XCTAssertEqual(r.0, w, t); XCTAssertEqual(r.1, q, t) }
+    }
 }
