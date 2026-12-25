@@ -67,7 +67,7 @@ final class TextImportTests: XCTestCase {
     func testDoubleNames() { check("أبناء ناصر: محمد علي، سيف الدين، أبو بكر", "ناصر(محمد علي,سيف الدين,أبو بكر)") }
     func testNamesThatStartWithWaw() { check("أبناء ناصر: وليد، وائل ووليد الدين", "ناصر(وليد,وائل,وليد الدين)") }
     func testTurkishDoubleNames() { check("Nasuh'un çocukları: Mehmet Ali, Ayşe Nur, Hasan", "Nasuh(Mehmet Ali,Ayşe Nur♀,Hasan)") }
-    func testTurkishCapitals() { check("NASUH'UN ÇOCUKLARI: İSMAİL, IŞIL\nİsmail'in çocukları: Can", "NASUH(İSMAİL(Can),IŞIL♀)") }
+    func testTurkishCapitals() { check("NASUH'UN ÇOCUKLARI: İSMAİL, IŞIL\nİsmail'in çocukları: Can", "Nasuh(İsmail(Can),Işıl♀)") }
     // MARK: WhatsApp
     func testWhatsAppAndroid() { check("12/03/2024، 9:41 م - أبو سعد: أبناء ناصر: راشد، خالد\n12/03/2024، 9:42 م - أبو سعد: أبناء راشد: علي، سعد", "ناصر(راشد(علي,سعد),خالد)") }
     func testWhatsAppPhone() { check("[12.03.2024 21:41:07] Ayşe Teyze: Nasuh'un çocukları: Raşit, Halit\n[12.03.2024 21:42:11] Ayşe Teyze: Raşit'in çocukları: Ali", "Nasuh(Raşit(Ali),Halit)") }
@@ -83,13 +83,16 @@ final class TextImportTests: XCTestCase {
     func testHeadingWithCount() { check("أبناء ناصر (3):\nراشد\nخالد\nسعد", "ناصر(راشد,خالد,سعد)") }
     // MARK: into a family
     func testIntoFamily() { check("أبناء راشد: علي، سعد", "ناصر(راشد(علي,سعد),خالد)", into: family("ناصر(راشد,خالد)")) }
+    /// Names below the same father are not asked about: the page says that they are there already.
     func testKnownNamesAreNotDoubled() {
-        let f = family("ناصر(راشد,خالد)"), t = "أبناء ناصر: راشد، خالد، سعد", r = read(t, into: f); XCTAssertEqual(shape(r.family), "ناصر(راشد,خالد,سعد)"); XCTAssertEqual(r.proposal.questions.map(\.kind), [.samePerson, .samePerson])
-        let a = r.proposal.questions.map(\.id); check(t, "ناصر(راشد,خالد,سعد)", into: f, answer: a.map { ($0, .same) }); check(t, "ناصر(راشد,خالد,خالد,سعد)", into: f, answer: [(a[0], .same), (a[1], .different)])
+        let f = family("ناصر(راشد,خالد)"), t = "أبناء ناصر: راشد، خالد، سعد", r = read(t, into: f); XCTAssertEqual(shape(r.family), "ناصر(راشد,خالد,سعد)"); XCTAssertTrue(r.proposal.questions.isEmpty); XCTAssertEqual(r.proposal.known, ["راشد", "خالد"])
+        let g = family("ناصر(راشد,خالد,علي,فهد,بدر,سالم,ماجد)"); let k = read("أبناء ناصر: راشد، خالد، علي، فهد، بدر، سالم، ماجد، تركي", into: g); XCTAssertEqual(shape(k.family), "ناصر(راشد,خالد,علي,فهد,بدر,سالم,ماجد,تركي)"); XCTAssertEqual(k.proposal.known.count, 7)
+        let late = read("أبناء ناصر: راشد (متوفى)", into: f).family; XCTAssertEqual(shape(late), "ناصر(راشد†,خالد)")
     }
-    func testManyKnownNamesAreOneQuestion() throws {
-        let f = family("ناصر(راشد,خالد,علي,فهد,بدر,سالم,ماجد)"), t = "أبناء ناصر: راشد، خالد، علي، فهد، بدر، سالم، ماجد، تركي", r = read(t, into: f); XCTAssertEqual(r.proposal.questions.count, 1); XCTAssertEqual(r.proposal.questions.first?.count, 7)
-        check(t, "ناصر(راشد,خالد,علي,فهد,بدر,سالم,ماجد,تركي)", into: f, answer: [("same", .same)])
+    /// The list has the name twice and the tree once: only the second one is a question.
+    func testKnownNameTwiceInTheList() {
+        let f = family("ناصر(راشد)"), t = "أبناء ناصر: راشد، راشد", r = read(t, into: f); XCTAssertEqual(r.proposal.questions.map(\.kind), [.samePerson]); let q = r.proposal.questions[0].id
+        check(t, "ناصر(راشد)", into: f, answer: [(q, .same)]); check(t, "ناصر(راشد,راشد)", into: f, answer: [(q, .different)])
     }
     func testLineageFindsItsPlace() { check("فهد بن علي بن راشد بن ناصر", "ناصر(راشد(علي(فهد)),خالد(علي))", into: family("ناصر(راشد(علي),خالد(علي))")) }
     func testDeathIsAdded() { let r = read("ناصر رحمه الله: راشد رحمه الله، سعد\nراشد: علي", into: family("ناصر(راشد,خالد)")); XCTAssertEqual(shape(r.family), "ناصر†(راشد†(علي),خالد,سعد)"); XCTAssertEqual(r.proposal.updates.count, 2) }

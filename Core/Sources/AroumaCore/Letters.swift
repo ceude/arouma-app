@@ -61,6 +61,26 @@ public enum Letters {
         return String(o)
     }
 
+    /// Names in Latin letters start with a capital: "mustafa" → Mustafa, "HASAN HÜSEYİN" → Hasan Hüseyin, "HUSEYIN" → Hüseyin. Words with both kinds of letters stay as they are, so do Arabic ones.
+    public static func cased(_ s: String, _ l: Language) -> String {
+        guard s.contains(where: \.isLowerOrUpperLatin) else { return s }
+        let turkish = l == .tr || s.contains { "çğıöşüÇĞİÖŞÜ".contains($0) }, place = Locale(identifier: turkish ? "tr_TR" : "en_US")
+        var first = true
+        func word(_ w: String) -> String {
+            defer { if w.contains(where: \.isLetter) { first = false } }
+            let letters = w.filter(\.isLetter), low = w.lowercased(with: place)
+            guard !letters.isEmpty, letters.allSatisfy(\.isLowerOrUpperLatin) else { return w }
+            let small = letters.allSatisfy(\.isLowercase), big = letters.count > 1 && letters.allSatisfy(\.isUppercase)
+            guard small || big, !(big && ["II", "III", "IV", "VI", "VII", "VIII"].contains(letters)) else { return w }
+            if !first, joining.contains(fold(w)) { return low }
+            if big, l == .tr, let known = KnownNames.turkishAsWritten[fold(w)] { return known }
+            guard let i = low.firstIndex(where: \.isLetter) else { return w }
+            return low[..<i] + String(low[i]).uppercased(with: place) + low[low.index(after: i)...]
+        }
+        return s.split(separator: " ", omittingEmptySubsequences: false).map { $0.split(separator: "-", omittingEmptySubsequences: false).map { word(String($0)) }.joined(separator: "-") }.joined(separator: " ")
+    }
+    private static let joining: Set<String> = ["bin", "ibn", "ibni", "bint", "binti", "oglu", "kizi", "ve", "and", "of", "son", "daughter", "al", "el"]
+
     /// Letters folded for comparing: alef, yeh, hamza, teh marbuta, Persian and Turkish letters; case; vowel marks; digits.
     static func fold(_ s: String) -> String {
         var o: [UInt8] = []; o.reserveCapacity(s.utf8.count)

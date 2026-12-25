@@ -63,7 +63,9 @@ import Observation
 @MainActor @Observable final class Adding {
     let father: Person.ID
     var text = ""
-    var sex = Sex.male
+    /// What the person pressed: son or daughter. Until then a name that only women carry puts the switch on "daughter" by itself.
+    var chosenSex: Sex?
+    var sex: Sex { get { if let c = chosenSex { return c }; let n = names; return !n.isEmpty && n.allSatisfy { $0.sex == .female } ? .female : .male } set { chosenSex = newValue } }
     var late = false
     @ObservationIgnored private unowned let app: AppModel
     init(_ app: AppModel, father: Person.ID) { self.app = app; self.father = father }
@@ -71,18 +73,23 @@ import Observation
     var children: [Person] { app.family?.children(of: father) ?? [] }
     /// The very first names of a new tree.
     var isFirst: Bool { (app.family?.count ?? 0) <= 1 }
-    /// Several names in one line are separated by a comma, a semicolon or a new line.
-    static func split(_ t: String) -> [String] { t.split { "،,؛;\n".contains($0) }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }
-    var canAdd: Bool { !Adding.split(text).isEmpty }
+    /// The names as they were understood: «عبدالله وفهد» are two, «هيا بنت محمد» is هيا, a daughter.
+    var names: [TypedName] { app.family.map { TypedNames.read(text, below: father, in: $0) } ?? [] }
+    /// «سعد راشد ناصر»: perhaps three brothers.
+    var apart: [String]? { app.family.flatMap { TypedNames.apart(text, below: father, in: $0) } }
+    func setApart() { if let a = apart { text = a.joined(separator: Letters.hasArabic(text) ? "، " : ", ") } }
+    var canAdd: Bool { Letters.clean(text).contains(where: \.isLetter) }
 
     @discardableResult func add() -> Bool {
-        let names = Adding.split(text); guard !names.isEmpty else { return false }
-        let ok = add(names); if ok { text = ""; late = false; sex = .male }
+        let n = names; guard !n.isEmpty else { return false }
+        let ok = add(n); if ok { text = ""; late = false; chosenSex = nil }
         return ok
     }
-    @discardableResult func add(_ names: [String]) -> Bool {
-        let s = sex, l = late, f = father
-        let done: Void? = app.edit { e in var t = e; for n in names { try t.add(n, sex: s, to: f, passedAway: l) }; e = t }
+    /// Names that were spoken.
+    @discardableResult func add(_ spoken: [String]) -> Bool { guard let g = app.family else { return false }; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }) }
+    private func add(_ names: [TypedName]) -> Bool {
+        let s = chosenSex, l = late, f = father
+        let done: Void? = app.edit { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? .male, passedAway: l, to: f) }; e = t }
         return done != nil
     }
     func moved(from: IndexSet, to: Int) {

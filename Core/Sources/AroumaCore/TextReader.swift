@@ -31,6 +31,8 @@ struct TextReader {
     // MARK: a named person
     struct Mention {
         var name = "", sex: Sex?, dead = false, birth: LifeDate?, death: LifeDate?, note = "", mother: String?
+        /// «أم خالد» behind the name: kept in the note, too.
+        var called: String?
         /// Fathers, nearest first.
         var up: [Mention] = []
         var key: String { Letters.key(name) }
@@ -666,7 +668,8 @@ struct TextReader {
         let rest = String(x.key.dropFirst())
         return known(rest) || rest.count > 2 && !KnownNames.isKnown(x.key)
     }
-    func chunks(_ t: [Token]) -> [Chunk] {
+    /// The tokens of one name each.
+    func pieces(_ t: [Token]) -> [[Token]] {
         var parts: [[Token]] = [[]]
         for x in t {
             if x.isSeparator || x.isColon { parts.append([]); continue }
@@ -677,8 +680,11 @@ struct TextReader {
             }
             parts[parts.count - 1].append(x)
         }
+        return parts.filter { !$0.isEmpty }
+    }
+    func chunks(_ t: [Token]) -> [Chunk] {
         var o: [Chunk] = []
-        for p in parts where !p.isEmpty {
+        for p in pieces(t) {
             let c = chunk(p)
             if case .nothing = c {
                 // «راشد، رحمه الله، خالد»: the remark belongs to the name before
@@ -706,7 +712,7 @@ struct TextReader {
 
     private enum Join { case down(Sex), turkish(Sex) }
     /// One person with fathers, or several names without a sign between them.
-    private func chunk(_ t0: [Token]) -> Chunk {
+    func chunk(_ t0: [Token]) -> Chunk {
         var t = t0, sibling = false, mark: Sex?
         if let f = t.first(where: \.isWord) {
             if Words.wife.contains(f.key) { return .wife }
@@ -777,7 +783,7 @@ struct TextReader {
             if joins.isEmpty, let names = apart(u) { return .spaced(names) }
             // «د. محمد»: the letter is no part of the name
             if u[0].count > 1, u[0][0].text.count == 1, Letters.titles.contains(u[0][0].key) { u[0].removeFirst() }
-            var m = Mention(name: Letters.clean(text(u))); if let c = called { m.add(note: c) }
+            var m = Mention(name: Letters.clean(text(u))); if let c = called { m.called = c; m.add(note: c) }
             guard Letters.hasLetter(m.name), m.key.count > 1 else { return .nothing }
             for k in info[p].sorted(by: { a, _ in if case .date = a { return false }; return true }) { m.take(k) }
             for x in notes[p] { m.add(note: x) }
@@ -808,6 +814,8 @@ struct TextReader {
         let often = Set(labelled.filter { $1.count > 1 }.keys)
         for q in reading.either where often.contains(q.fathers[1]) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
         reading.either.removeAll { $0.children.isEmpty || often.contains($0.fathers[1]) }
+        for i in reading.entries.indices { reading.entries[i].name = Letters.cased(reading.entries[i].name, family.language); reading.entries[i].mother = reading.entries[i].mother.map { Letters.cased($0, family.language) } }
+        for i in reading.unread.indices { reading.unread[i].name = Letters.cased(reading.unread[i].name, family.language) }
         for i in reading.entries.indices where reading.entries[i].sex == nil && !reading.entries[i].isReference {
             let k = Letters.key(reading.entries[i].name)
             if KnownNames.isFemale(k) { reading.entries[i].sex = .female; reading.assumedDaughters.insert(reading.entries[i].id) } else if KnownNames.isUnclear(k) { reading.unclearSex.insert(reading.entries[i].id) }

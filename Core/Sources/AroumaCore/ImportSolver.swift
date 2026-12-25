@@ -11,7 +11,7 @@ struct Solver {
     private var headings: Set<Int>, restated: Set<Int>
     // result
     var additions: [ImportProposal.NewPerson] = [], updates: [ImportProposal.Update] = [], groups: [ImportProposal.Group] = [], questions: [ImportQuestion] = []
-    var there: [Int: Person.ID] = [:], waiting: [ImportEntry] = [], leftOut: Set<Int> = [], rootLinks: [Int: Person.ID] = [:]
+    var there: [Int: Person.ID] = [:], waiting: [ImportEntry] = [], known: [String] = [], leftOut: Set<Int> = [], rootLinks: [Int: Person.ID] = [:]
 
     /// Fathers the user chose among the names of the import, and the man he called the oldest.
     var fathers: [Int: Int] = [:], oldest: Int?
@@ -651,21 +651,14 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         return ImportQuestion(id: id, kind: kind, subject: lineage(about[0], 2, family.language), names: about.map { e[$0].name }, lines: lines(about), sharedName: e[t].name, count: c.count, choices: choices + extra, allowsSearch: true, isTable: isTable, entries: about.map { e[$0].id })
     }
 
-    /// Names that already stand below the same father, or stand twice in the list.
+    /// Names that already stand below the same father, or stand twice in the list. Two brothers hardly ever have the same name, so a name
+    /// that is there is the same person; it is shown, but nobody is asked. Only when the list has it once more there is a question.
     private mutating func finishSame() {
-        let open = same; same = []
-        let inTree = open.filter { $0.person != nil }, all = answers["same"]
-        if inTree.count > 5, all == nil {
-            let first = inTree[0].node
-            questions.append(ImportQuestion(id: "same", kind: .samePeople, subject: lineage(first, 2, family.language), names: inTree.map { e[$0.node].name }, lines: lines(inTree.map(\.node)), sharedName: e[first].name, count: inTree.count, choices: [
-                .init(id: "same", title: Text3(ar: "هم أنفسهم", tr: "Aynı kişiler", en: "The same people"), answer: .same), .init(id: "each", title: Text3(ar: "اسألني عن كل اسم", tr: "Tek tek sor", en: "Ask me one by one"), answer: .different)], allowsSearch: false, isTable: isTable))
-            for s in inTree { keep(s.node, reference: false); var a = father(s.node); while a >= 0 { keep(a, reference: true); a = father(a) } }
-        }
+        let open = same; same = []; var met: Set<Person.ID> = []
         for s in open {
             let id = "s\(e[s.node].id)"
             if let p = s.person {
-                if inTree.count > 5 { if all == nil { continue }; if all == .same { align(s.node, p); continue } }
-                if answers[id] == .same { align(s.node, p); continue }
+                if answers[id] == .same || answers[id] == nil && met.insert(p).inserted && !there.contains(where: { $0.value == p && answers["s\($0.key)"] != .same }) { align(s.node, p); known.append(e[s.node].name); continue }
                 if answers[id] == .different { start(s.node, s.under); continue }
                 if answers[id] == .leaveOut { leave(s.node); continue }
             } else if answers[id] == .leaveOut { leave(s.node); continue }
@@ -693,7 +686,7 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
             }
             groups.append(.init(id: id, father: name, fatherSex: sex, sons: sons[p] ?? [], daughters: girls[p] ?? []))
         }
-        questions.sort { ($0.id == "same" ? 0 : 1, $0.lines.first ?? Int.max) < ($1.id == "same" ? 0 : 1, $1.lines.first ?? Int.max) }
+        questions.sort { ($0.lines.first ?? Int.max) < ($1.lines.first ?? Int.max) }
     }
 }
 

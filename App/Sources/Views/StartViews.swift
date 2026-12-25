@@ -153,6 +153,7 @@ struct AddNamesPage: View {
                     VStack(alignment: .leading, spacing: kids.isEmpty ? 14 : 10) {
                         if kids.isEmpty { VStack(alignment: .leading, spacing: 2) { Heading(f.map { Lineage.childrenHeading(of: model.father, in: $0, l) } ?? "", 29); Para(T.eldestHint[l], 16, color: .ink) } }
                         entry(l, first: kids.isEmpty)
+                        if let a = model.apart { LinkButton(T.apart(a.count, l), height: 40) { model.setApart() }.accessibilityIdentifier("apart") }
                         kind(l)
                         if kids.isEmpty { ways(l).padding(.top, 24) } else { list(kids, l) }
                         if !kids.isEmpty, let n = model.next, let f { LinkButton(T.nextKids(Lineage.childrenHeading(of: n.id, in: f, l), l), height: 44) { if model.canAdd { model.add() }; app.swap(.addNames(n.id)) }.accessibilityIdentifier("next-father") }

@@ -110,7 +110,7 @@ public struct Family: Identifiable, Hashable, Sendable {
 
     /// A new tree with its oldest ancestor. «حمد بن راشد» becomes the person «حمد»; the full name goes on the plate.
     public init(title: String, founder: String, language: Language, script: Script? = nil, founderPassedAway: Bool = true, now: Date = Date()) {
-        id = UUID(); self.title = Letters.clean(title); self.founder = Letters.clean(founder); self.language = language
+        id = UUID(); self.title = Letters.cased(Letters.clean(title), language); self.founder = Letters.cased(Letters.clean(founder), language); self.language = language
         self.script = script ?? (language == .ar || Letters.hasArabic(founder) ? .arab : .latn)
         phrase = Phrase.standard; artworks = [:]; branches = []; pending = []; created = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)); changed = created; nextID = 1
         let n = Lineage.firstName(of: self.founder, title: self.title)

@@ -90,7 +90,7 @@ public struct FamilyEditor: Sendable {
     @discardableResult public mutating func redo() -> EditNote? { guard let s = undone.popLast() else { return nil }; play(s, back: false); done.append(s); return s.note }
 
     private func need(_ id: Person.ID) throws -> Person { guard let p = family[id] else { throw EditProblem.unknownPerson }; return p }
-    private func proper(_ name: String) throws -> String { let n = Letters.clean(name); guard Letters.hasLetter(n) else { throw EditProblem.emptyName }; return n }
+    private func proper(_ name: String) throws -> String { let n = Letters.cased(Letters.clean(name), family.language); guard Letters.hasLetter(n) else { throw EditProblem.emptyName }; return n }
     private func note(_ k: EditNote.Kind, _ p: Person, _ others: Int = 0) -> EditNote { EditNote(kind: k, name: p.name, sex: p.sex, others: others) }
     /// Children get the numbers 0, 1, 2 … in this order.
     private mutating func number(_ ids: [Person.ID]) { for (i, k) in ids.enumerated() { if var p = family[k], p.order != i { p.order = i; put(p) } } }
@@ -101,6 +101,13 @@ public struct FamilyEditor: Sendable {
         let n = try proper(name); _ = try need(father)
         return try perform({ [f = sex] _ in EditNote(kind: .add, name: n, sex: f, others: 0) }) { e in
             e.insert(Person(id: e.family.newID(), name: n, spelling: spelling, sex: sex, passedAway: passedAway || death != nil, birth: birth, death: death), under: father, at: place)
+        }
+    }
+    /// Adds what was typed on the page "add names".
+    @discardableResult public mutating func add(_ t: TypedName, sex: Sex, passedAway: Bool = false, to father: Person.ID) throws -> Person.ID {
+        let n = try proper(t.name); _ = try need(father)
+        return try perform({ _ in EditNote(kind: .add, name: n, sex: sex, others: 0) }) { e in
+            e.insert(Person(id: e.family.newID(), name: n, sex: sex, passedAway: passedAway || t.passedAway, birth: t.birth, death: t.death, mother: t.mother, note: t.note), under: father)
         }
     }
     /// Adds without a step of its own.
@@ -209,10 +216,10 @@ public struct FamilyEditor: Sendable {
 
     // MARK: the family
     private mutating func settings(_ edit: (inout Family) -> Void) { let t = family.title; _ = try? perform({ (_: Void) in EditNote(kind: .settings, name: t, sex: .male, others: 0) }) { edit(&$0.family) } }
-    public mutating func setTitle(_ t: String, spelling: String? = nil) { settings { $0.title = Letters.clean(t); $0.titleSpelling = spelling.map(Letters.clean) } }
+    public mutating func setTitle(_ t: String, spelling: String? = nil) { settings { $0.title = Letters.cased(Letters.clean(t), $0.language); $0.titleSpelling = spelling.map(Letters.clean) } }
     /// Full name on the plate of the oldest ancestor. His own name in the tree follows.
     public mutating func setFounder(_ full: String, spelling: String? = nil) {
-        let f = Letters.clean(full); guard !f.isEmpty else { return }
+        let f = Letters.cased(Letters.clean(full), family.language); guard !f.isEmpty else { return }
         let n = Lineage.firstName(of: f, title: family.title)
         _ = try? perform({ (_: Void) in EditNote(kind: .rename, name: f, sex: .male, others: 0) }) { e in
             e.family.founder = f; e.family.founderSpelling = spelling.map(Letters.clean)

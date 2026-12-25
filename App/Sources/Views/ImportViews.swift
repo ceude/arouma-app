@@ -69,6 +69,8 @@ struct PastePage: View {
         Card(pad: 14, ground: .calm) {
             Text(m.proposal.summary(l)).plex(17, .bold).foregroundStyle(Color.ink).padding(.bottom, 4)
             ForEach(m.proposal.groups.prefix(12)) { CheckLine($0.text(l)) }
+            if m.proposal.groups.count > 12 { Para("+\(m.proposal.groups.count - 12)", 14, color: .ink) }
+            Known(names: m.proposal.known)
             if !m.proposal.assumedDaughters.isEmpty { Para(T.takenAsDaughters[l] + Grammar.list(m.proposal.assumedDaughters, l), 14, color: .ink) }
             if !m.proposal.unclearSex.isEmpty { Para(T.takenAsSons[l] + Grammar.list(m.proposal.unclearSex, l), 14, color: .ink) }
         }
@@ -86,6 +88,12 @@ struct PastePage: View {
         if isBranchText { let t = text; if let s = app.edit({ try $0.receive(text: t) }) { app.path = [.branches, .branchReview(s.id)] }; return }
         if let m = model, m.apply(in: app) { app.importing = nil; app.home() }
     }
+}
+/// Names of the list that stand in the tree already; nothing is added twice.
+private struct Known: View {
+    let names: [String]
+    @Environment(AppModel.self) private var app
+    var body: some View { let l = app.language; if !names.isEmpty { Para(T.knownAlready[l] + Grammar.list(Array(names.prefix(12)), l) + (names.count > 12 ? " +\(names.count - 12)" : ""), 14, color: .ink) } }
 }
 private struct Skipped: View {
     let lines: [SkippedLine]
@@ -130,6 +138,7 @@ struct ImportPage: View {
                         }
                     }
                 }
+                Known(names: m.proposal.known)
                 if !m.proposal.assumedDaughters.isEmpty { Para(T.takenAsDaughters[l] + Grammar.list(Array(m.proposal.assumedDaughters.prefix(12)), l), 14, color: .ink) }
                 if !m.proposal.skipped.isEmpty { Skipped(lines: m.proposal.skipped) }
             } foot: {

@@ -9,8 +9,6 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
         case fatherMissing
         /// The same name already stands below the same father.
         case samePerson
-        /// Many such names at once (a list that was imported before).
-        case samePeople
         /// Lines of names without «بن» or commas.
         case howToRead
     }
@@ -60,7 +58,6 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
             }
             return Text3(ar: "لا نجد \(sharedName) في الشجرة. ابن من هو؟", tr: "\(sharedName) ağaçta yok. Babası kim?", en: "\(sharedName) is not in the tree yet. Who is his father?")[l]
         case .samePerson: return Text3(ar: "موجود في الشجرة من قبل. هل هو نفسه؟", tr: "Bu isim ağaçta var. Aynı kişi mi?", en: "This name is already in the tree. Is it the same person?")[l]
-        case .samePeople: return Text3(ar: "\(Grammar.count(count, .name, .ar)) موجودة في الشجرة من قبل. هل هم أنفسهم؟", tr: "\(count) isim ağaçta zaten var. Aynı kişiler mi?", en: "\(Grammar.count(count, .name, .en)) are already in the tree. Are they the same people?")[l]
         case .howToRead: return Text3(ar: "«\(subject)»: كيف نقرأ هذا السطر؟", tr: "“\(subject)”: bu satırı nasıl okuyalım?", en: "“\(subject)”: how should we read this line?")[l]
         }
     }
@@ -163,6 +160,8 @@ public struct ImportProposal: Sendable {
     public private(set) var questions: [ImportQuestion] = []
     /// People of the list who already stand in the tree at the right place.
     public private(set) var alreadyThere: [Int: Person.ID] = [:]
+    /// Names of the list that were left out because they stand below the same father already.
+    public private(set) var known: [String] = []
     /// Entries that wait for an answer; they are kept with the family.
     private(set) var waiting: [ImportEntry] = []
     private(set) var leftOut: Set<Int> = []
@@ -302,7 +301,7 @@ public struct ImportProposal: Sendable {
         var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated)
         s.fathers = fathers; s.oldest = oldest; s.members = members
         s.run()
-        additions = s.additions; updates = s.updates; groups = s.groups; alreadyThere = s.there; waiting = s.waiting; leftOut = s.leftOut; rootLinks = s.rootLinks
+        additions = s.additions; updates = s.updates; groups = s.groups; alreadyThere = s.there; known = s.known; waiting = s.waiting; leftOut = s.leftOut; rootLinks = s.rootLinks
         questions = s.questions
         // lines nobody can read for sure wait as well, together with the names of their fathers
         for u in reading.unread {

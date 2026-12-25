@@ -403,7 +403,7 @@ final class MessyTextTests: XCTestCase {
             let titles = q.choices.map { $0.title[.ar] }
             if Set(titles).count < titles.count { XCTFail("choices look the same: \(titles)\n\(what)", file: file, line: line); return nil }
             var a: ImportAnswer?
-            if q.kind == .samePerson || q.kind == .samePeople { a = .different }
+            if q.kind == .samePerson { a = .different }
             else if fathers.count > 1 { a = .separate }
             else if let g = fathers.first ?? nil { a = q.choices.first { switch $0.answer { case .person(let x), .childOf(let x): return x == g; case .entry(let x): return who(x) == g; default: return false } }?.answer
                 // otherwise he is looked up, as on the screen
