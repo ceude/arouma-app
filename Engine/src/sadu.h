@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 namespace ar::sadu {
 inline constexpr double PW = .80, PH = 1.28, W_ = 700, H_ = 1000;
@@ -31,15 +32,16 @@ Path fit_box(const Path& p, double cx, double cy, double w, double h);  // w or 
 // ---------------------------------------------------------------- the plan (sadu_plan.cpp)
 struct Prof { std::vector<double> y, l, r; };                          // left and right extent of a drawing for every 0.1 mm of height
 Prof profile(const Path& p);
-struct Fit { int L = 0; double dx = 0, dy = 0, k = 1; };                // plate length in yarns, seat and scale of the name
+struct Fit { int L = 0, H = 0; double dx = 0, dy = 0, k = 1; };         // plate in yarns and picks, seat and scale of the name
+struct Words { Path name, note; double up = 0; Path all() const; };                    // name and the small line below it, together centred on their ink; up: middle of the name above that centre (negative = higher)
 /// All sizes that follow from one number z (1 = the sheet of 300 names).
 struct Size {
     double z = 1; int H[5], tooth[5][2], tip[5], ring[5]; double vm[5], K[5]; int SW, TG, STEM, GAPR, CH, CV, DEP, TH[3], ARM; bool latin = false, turkish = true, hoist = false, wide = false; int rootL = 140;
     void set(double z, int strands, int root_rows, bool latin);
     int inset(int kind, int H, int i) const;
-    double alif() const; Path name(const std::string& t, int kind, double k, double cx, double cy) const;
-    const Fit& fit(const std::string& t, int kind) const; struct Units; std::shared_ptr<Units> units;
-private: mutable std::map<std::pair<std::string, int>, Fit> F;
+    double alif() const; Path name(const std::string& t, int kind, double k, double cx, double cy) const; Words words(const Person* p, int kind, double k, double cx, double cy) const;
+    const Fit& fit(const Person* p, int kind) const; int chain_rows(const Person* p) const; struct Units; std::shared_ptr<Units> units;
+private: mutable std::map<std::tuple<std::string, std::string, int>, Fit> F;
 };
 struct Pat { const Person* p; int kind, x, r, L, H; };                  // plate, in outward columns and rows relative to its limb
 struct Bar { const Person* p; int x, r, w, h; bool arm; bool solid; };  // warp stem or cross arm of a household; solid: counts when room is measured
@@ -51,7 +53,7 @@ struct Limb { const Person* g = nullptr; int son = 0, sg = 1; std::vector<Pat> p
 struct Plate { const Person* p; int kind, son, c0, r0, L, H; double dx = 0, dy = 0, k = 1; double cx() const { return (c0 + L / 2.0) * PW; } double cy() const { return (r0 + H / 2.0) * PH; } };
 struct Span { int a = 0, b = 0; };
 struct Plan {
-    double z = 0; bool hoist = false; double air[3] = {0, 0, 0}; std::map<int, Try> ex; std::vector<int> order; int right = 0; bool crown = false;
+    double z = 0; bool hoist = false; double air[3] = {0, 0, 0}; std::map<int, Try> ex; std::vector<int> order; int right = 0; bool crown = false; std::vector<int> west;   // west: sons of the crown son whose bands leave to the left
     std::vector<Limb> limbs; std::vector<Plate> sons, chain; std::vector<Span> S; std::map<const Person*, Span> G; int top = 0, tR = 0, tL = 0, mid = -1, ends[2] = {0, 0}, yroot = 0;
 };
 struct Frame { int level = 0, sbw = 0, hbh = 0, root_rows = 33, rootL = 140, topL = 0, t_top = 0, t_h = 62, top = 0, yroot = 0, reach = 0; };
@@ -65,8 +67,10 @@ public:
     Planner(const Family& f, const Wishes& w); Frame fr; Size sz; const Person *root, *base; std::vector<const Person*> chain; int N = 0, strands = 1; bool turkish = true;
     Plan search(const Progress& p); bool rebuild(Plan& q);              // rebuild: limbs from z, hoist, air, ex, order
     std::vector<Plate> plates(const Plan& q) const;
+    /// The plan as it lies on the cloth. Everything is planned from right to left, the way Arabic is read; a family in Latin letters gets the mirror image, so that the eldest stands at the left.
+    Plan face(const Plan& q) const;
     bool solve(Plan& q, uint64_t seed, int K, const Size& s, const std::map<int, Try>* fixed) const;
-    void pick_order(std::vector<int>& o, int& right, bool& crown, double area = 0, const std::vector<double>* rows = nullptr) const;   // area: 0 = by expected rows, 1 = by number of names; rows: measured rows of every son
+    void pick_order(Plan& q, double area = 0, const std::vector<double>* rows = nullptr) const;   // area: 0 = by expected rows, 1 = by number of names; rows: measured rows of every son
 private:
     std::map<int, int> deep; const Family& fam; int base_row(const Size& s) const;
 };
