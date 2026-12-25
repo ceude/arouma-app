@@ -26,6 +26,7 @@ struct Plan {
     double r_c = 38, s_R = 21.6, r_s = 70, r_b0 = 96, r_b1 = 106;             // founder, sons, plaited ring
     std::vector<Ring> rings; double r_rim0 = 302; bool dense = false;         // rings[i].gen = 3 + i; dense: narrow tags in two rows outside
     std::vector<double> div; std::vector<Spot> at; double cost = 0; std::string mode;   // at: same order as Family::all
+    bool column() const { return mode == "column"; }                          // one line of sons: no rings of names, all stand below each other in the middle of the tray
 };
 struct Kin {                                                                  // the family as the rings need it
     Family& f; bool latin; int G = 1, NS = 0; std::vector<std::vector<Person*>> lv; std::unordered_map<const Person*, int> ix; std::vector<int> house;
@@ -50,6 +51,7 @@ void seat_names(const Kin& k, Plan& p);                                        /
 void seat_round(const Kin& k, int i, double room, double top, Spot& s);         // name inside a circle of radius `room`; a very long one is written narrower before it gets small
 double son_room(const Plan& p, double& top);                                    // free radius in a son's medallion and the largest letters there
 double smallest_letter(const Kin& k, const Plan& p);
+V2 in_column(const Plan& p, int gen);                                          // middle of the medallion of this generation when all stand in one column
 int gates(const Kin& k, const Plan& p);                                         // people who stand under the gate of a man who is not their father
 constexpr double NARROW = .88;
 constexpr double LEGIBLE = 4.6, SMALLEST = 3.2, GOOD = 9.5;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made; above the third there is no need to look for a better plan

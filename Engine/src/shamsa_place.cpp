@@ -15,7 +15,8 @@ static Path on_two_lines(const std::string& n, const std::string& font) {   // b
 static Pts hull_of(const Path& t) { Region g; g.r.emplace_back(); for (auto& r : rings(t, 8, 8)) g.r[0].insert(g.r[0].end(), r.begin(), r.end()); return g.r[0].empty() ? Pts{} : g.hull(); }
 static std::pair<double, double> reach_of(const Pts& H) { double br = 1e9, bs = 1e9, bd = 0; for (int i = -6; i <= 6; i++) { double dy = .02 * i, m = 0; for (auto& q : H) m = std::max(m, std::hypot(q.x, q.y - dy)); if (m + std::abs(dy) * .35 < bs) bs = m + std::abs(dy) * .35, br = m, bd = dy; } return {br, bd}; }
 Kin::Kin(Family& fam, bool latin_) : f(fam), latin(latin_) {
-    if (f.size() == 0) throw std::runtime_error("The family is empty."); int n = int(f.size()); for (int i = 0; i < n; i++) ix[f.all[S(i)].get()] = i, G = std::max(G, f.all[S(i)]->gen); lv.resize(S(std::max(G, 4) + 1)); for (auto* p : walk(f.root())) lv[S(p->gen)].push_back(p);
+    if (f.size() == 0) throw std::runtime_error("The family is empty."); int n = int(f.size()); for (int i = 0; i < n; i++) ix[f.all[S(i)].get()] = i, G = std::max(G, f.all[S(i)]->gen); lv.resize(S(G == 2 ? 4 : std::max(G, 4) + 1));   // rings of names only where there are names; the last one may be empty and holds the palms
+     for (auto* p : walk(f.root())) lv[S(p->gen)].push_back(p);
     house.assign(S(n), -1); NS = int(f.root()->kids.size()); for (int s = 0; s < NS; s++) for (auto* p : walk(f.root()->kids[S(s)])) house[S(at(p))] = s;
     for (int i = 0; i < n; i++) { auto& p = *f.all[S(i)]; if (p.name.find_first_not_of(' ') == std::string::npos) throw std::runtime_error("A person has no name."); font_of.push_back(face(p.name, latin)); TextOpt o; o.size = 1; Path t = text_path(p.name, font_of.back(), o); auto b = tight(t); h.push_back(b.height()); w.push_back(b.width()); hull.push_back(hull_of(t)); if (hull.back().empty()) throw std::runtime_error("This name cannot be written: " + p.name); auto best = reach_of(hull.back()); Path u = t; Pts H = hull.back(); if (p.name.find(' ') != std::string::npos) { Path q = on_two_lines(p.name, font_of.back()); if (!q.isEmpty()) { auto z = reach_of(hull_of(q)); if (z.first < best.first * .9) best = z, u = q, H = hull_of(q); } } for (auto& v : H) v.x *= NARROW; auto thin = reach_of(H); reach2.push_back(thin.first); rise2.push_back(thin.second); reach.push_back(best.first); rise.push_back(best.second); flat.push_back(t); round.push_back(u); }
 }
@@ -103,6 +104,7 @@ void seat_names(const Kin& k, Plan& P) {
     for (S i = 0; i < P.at.size(); i++) {
         auto* p = k.f.all[i].get(); Spot& s = P.at[i]; s.sx = 1; s.dx = 0; if (p->gen == 1) continue;
         if (p->gen == 2) { double top, room = son_room(P, top); seat_round(k, int(i), room, top, s); continue; }
+        if (P.column()) { seat_round(k, int(i), medal_room(P.s_R), 34, s); continue; }
         auto& r = P.rings[S(p->gen - 3)]; auto& c = r.rows[S(std::min(s.row, int(r.rows.size()) - 1))]; if (!r.tag) { seat_round(k, int(i), medal_room(c.r1), r.emcap, s); continue; }
         seat(k.hull[i], tag_points(c, s.hw), upside(s.ang), r.gen == int(k.lv.size()) - 1 ? .4 : .2, .25 + 1.12 * r.bead + .3, r.emax[S(s.row) % r.emax.size()], r.emin, r.margin, s);
     }
@@ -120,7 +122,10 @@ std::vector<int> stack_arcs(const Kin& k, Plan& P) {
 /// One word of more than 20 letters is small in every plan: it does not decide whether the sheet can be made.
 static bool endless(const std::string& t) { int n = 0; for (char32_t c : code_points(t)) if (c == U' ') n = 0; else if (++n > 20) return true; return false; }
 double smallest_letter(const Kin& k, const Plan& P) { double m = 1e9; for (S i = 0; i < P.at.size(); i++) if (k.f.all[i]->gen > 1 && !endless(k.f.all[i]->name)) m = std::min(m, P.at[i].em); return m; }
+V2 in_column(const Plan& P, int gen) {
+    double n = double(P.at.size()), a = P.r_c, b = P.s_R, step = P.r_s + b - a, y = CY - (2 * a + (n - 1) * step) / 2 + a; return {CX, gen == 1 ? y : y + P.r_s + (gen - 2) * step};   // step: from son to son
+}
 int gates(const Kin& k, const Plan& P) {
-    int n = 0; for (S g = 3; g < k.lv.size(); g++) { auto& r = P.rings[g - 3]; for (auto* f : k.lv[g - 1]) if (!f->kids.empty()) { bool in = false; for (auto* p : k.lv[g]) { auto& s = P.at[S(k.at(p))]; double d = gap(s.ang, P.at[S(k.at(f))].ang), h = r.tag ? s.hw : deg(r.rows[S(s.row) % r.rows.size()].r1 / r.rows[0].r0); if (p->parent != f && d < h * .75) in = true; } n += in; } } return n;
+    int n = 0; if (P.column()) return 0; for (S g = 3; g < k.lv.size(); g++) { auto& r = P.rings[g - 3]; for (auto* f : k.lv[g - 1]) if (!f->kids.empty()) { bool in = false; for (auto* p : k.lv[g]) { auto& s = P.at[S(k.at(p))]; double d = gap(s.ang, P.at[S(k.at(f))].ang), h = r.tag ? s.hw : deg(r.rows[S(s.row) % r.rows.size()].r1 / r.rows[0].r0); if (p->parent != f && d < h * .75) in = true; } n += in; } } return n;
 }
 }  // namespace ar::shamsa
