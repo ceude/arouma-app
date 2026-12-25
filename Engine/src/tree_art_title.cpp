@@ -59,6 +59,13 @@ Path brush_title(const Str& t, double x, double y, const TitleBox& b, double wei
 static Path sturdy(const Path& p) {   // hamza and madda are cut as strongly as the letters, hair cracks are closed
     std::vector<Region> o; for (auto& g : Region::from(p).parts()) { double a = g.area(), r = g.bounds().w() / 2; if (a < .02 && std::abs(a - M_PI * r * r) > .12 * M_PI * r * r) { V2 c = g.centroid(); g = g.scaled(1.18, 1.18, c).buffer(.012); } o.push_back(g); } return Region::unite(o).buffer(.012).buffer(-.012).path();
 }
+/// Letters thickened one by one: joining all of a long title in one go takes many times as long, and letters that stand apart do not need it.
+static Path bold_apart(const Path& p, double w) {
+    struct Piece { PB path; SkRect box; }; std::vector<Piece> v; PB c; auto end = [&] { Path q = c.detach(); if (q.isEmpty()) return; SkRect k = tight(q); k.outset(SkScalar(w), SkScalar(w)); Piece n{PB(), k};
+        for (bool again = true; again;) { again = false; for (size_t i = 0; i < v.size(); i++) if (SkRect::Intersects(v[i].box, n.box)) { n.path.addPath(v[i].path.detach()); n.box.join(v[i].box); v.erase(v.begin() + long(i)); again = true; break; } } n.path.addPath(q); v.push_back(std::move(n)); };
+    SkPathIter it = p.iter(); while (auto r = it.next()) { auto& P = r->fPoints; switch (r->fVerb) { case SkPathVerb::kMove: end(); c.moveTo(P[0]); break; case SkPathVerb::kLine: c.lineTo(P[1]); break; case SkPathVerb::kQuad: c.quadTo(P[1], P[2]); break; case SkPathVerb::kConic: c.conicTo(P[1], P[2], r->conicWeight()); break; case SkPathVerb::kCubic: c.cubicTo(P[1], P[2], P[3]); break; case SkPathVerb::kClose: c.close(); break; } } end();
+    PB o; o.setFillType(SkPathFillType::kEvenOdd); for (auto& q : v) { q.path.setFillType(p.getFillType()); o.addPath(bold(q.path.detach(), w)); } return o.detach();
+}
 Path slab_title(const Str& t, double x, double y, const TitleBox& b, double latin_em) {
     auto W = words(t); if (W.empty()) return Path(); if (!has_arabic(t)) { Str f = face(t, "Fondamento-Regular.ttf"); TextOpt o; o.size = 1; auto k = tight(text_path(t, f, o)); o.size = fitted(k, {latin_em, b.w, b.h, 1.1}, latin_em * 4.95); if (Path two; two_rows(words(t), [&](auto& W, bool) { return latin_row(W, f); }, b, latin_em, o.size, two)) return centred(xform(two, Mat::Scale(SkScalar(o.size), SkScalar(o.size))), x, y + 2); o.cx = x; o.cy = y + 2; return text_path(t, f, o); }
     if (!font_covers(t, RK)) return bold(plain(t, x, y, {b.em, b.w, b.h}, "Amiri-Bold.ttf"), 2.4);
@@ -74,6 +81,6 @@ Path slab_title(const Str& t, double x, double y, const TitleBox& b, double lati
         }
     }
     return q.detach(); };
-    Path p = row(W, false); double e = fitted(tight(p), b, b.em * 3.3); two_rows(W, row, b, b.em, e, p); return bold(centred(xform(p, Mat::Scale(SkScalar(e), SkScalar(e))), x, y), 1.2);
+    Path p = row(W, false); double e = fitted(tight(p), b, b.em * 3.3); two_rows(W, row, b, b.em, e, p); return bold_apart(centred(xform(p, Mat::Scale(SkScalar(e), SkScalar(e))), x, y), 1.2);
 }
 }  // namespace ar::tree
