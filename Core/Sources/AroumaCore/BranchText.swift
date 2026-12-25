@@ -28,16 +28,14 @@ public enum BranchText {
     }
 
     /// Reads the message a relative sent back and gives his people the ids they had when they were sent. New names get ids from one million on.
-    static func read(_ text: String, sent: [Person], family: Family) throws -> [Person] {
+    /// - Returns: the people, the lines nobody could use, and the new names whose father we only suppose.
+    static func read(_ text: String, sent: [Person], family: Family, code: String = "") throws -> (people: [Person], unread: [String], doubtful: [Person.ID]) {
         guard let head = sent.first else { throw BranchProblem.unknownBranch }
-        // our own words around the list, and the example, are not names
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).filter { l in
-            let w = Letters.words(Letters.plain(String(l))); let j = w.joined(separator: " ")
-            return !(j.contains("رمز الفرع") || j.contains("dal kodu") || j.contains("branch code") || j.contains("صحح ما تراه") || j.contains("yanlis olani") || j.contains("correct what is wrong") || (j.contains("من شجره") && j.contains("فرع")) || j.contains("agacindan") || (j.contains("branch of") && j.contains("tree")))
-        }
-        let r = TextReader.read(lines.joined(separator: "\n"), family: family, spaced: .oneName)
+        let answer = BranchAnswer(text, sent: sent, family: family, code: code)
+        let r = TextReader.read(answer.lines.map(\.text).joined(separator: "\n"), family: family, spaced: .oneName)
+        func line(_ e: ImportEntry) -> BranchAnswer.Line? { e.line > 0 && e.line <= answer.lines.count ? answer.lines[e.line - 1] : nil }
         // one node per person: mentions with the same number or the same place are one
-        var list = r.entries, kids: [Int: [Int]] = [:], tops: [Int] = []
+        let list = r.entries; var kids: [Int: [Int]] = [:], tops: [Int] = []
         let numbers = Dictionary(numbered(sent).map { ($0.number, $0.person.id) }, uniquingKeysWith: { a, _ in a })
         let byID = Dictionary(sent.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for e in list { if let f = e.father { kids[f, default: []].append(e.id) } else { tops.append(e.id) } }
@@ -46,9 +44,13 @@ public enum BranchText {
         let sentKids = Dictionary(grouping: sent.dropFirst()) { $0.father ?? -1 }.mapValues { $0.sorted { ($0.order, $0.id) < ($1.order, $1.id) } }
         // a man named without number or father: somebody of the branch with this name, if there is only one
         func only(_ name: String) -> Person.ID? { let k = Letters.key(name), m = sent.filter { Letters.key($0.name) == k }; return m.count == 1 ? m[0].id : nil }
-        guard let top = tops.first(where: { r.numbers[$0] == "1" }) ?? tops.first(where: { Letters.key(list[$0].name) == Letters.key(head.name) }) ?? (tops.contains { only(list[$0].name) != nil } ? -1 : nil) else { throw BranchProblem.nothingFound }
+        guard let top = tops.first(where: { r.numbers[$0] == "1" }) ?? tops.first(where: { Letters.key(list[$0].name) == Letters.key(head.name) }) ?? (tops.contains { only(list[$0].name) != nil } || !answer.unread.isEmpty || !answer.dead.isEmpty || !answer.renamed.isEmpty ? -1 : nil) else { throw BranchProblem.nothingFound }
+        // half of the names came back: whoever is missing at his place was moved or removed
+        let names = Dictionary(list.filter { !(line($0)?.ours ?? false) }.map { (Letters.key($0.name), 1) }, uniquingKeysWith: +), old = Set(sent.map { Letters.key($0.name) + "|" + ($0.father.flatMap { byID[$0] }.map { Letters.key($0.name) } ?? "") })
+        let whole = Set(list.filter { !(line($0)?.ours ?? false) }.map { Letters.key($0.name) + "|" + ($0.father.map { Letters.key(list[$0].name) } ?? "") }).intersection(old).count * 2 >= old.count
         func write(_ e: Int, _ id: Person.ID, _ father: Person.ID?, _ order: Int) {
             let x = list[e]; found[e] = id; listed.insert(id)
+            if line(x)?.ours ?? false, var p = byID[id] { p.father = father; p.order = order; out[id] = p; return }
             var p = byID[id] ?? Person(id: id, name: x.name)
             if byID[id] == nil || p.name != x.name { p.name = x.name }
             if byID[id] == nil || (x.sex != nil && !r.assumedDaughters.contains(x.id)) { p.sex = x.sex ?? .male } else if let old = byID[id], old.sex == .female, x.sex == nil || r.assumedDaughters.contains(x.id) { p.sex = .female }
@@ -68,7 +70,7 @@ public enum BranchText {
                 var order = out.values.filter { $0.father == id }.count
                 for c in mine {
                     var q = match[c]
-                    if q == nil, let k = kids[c], !k.isEmpty || r.numbers[c] != nil, let o = only(list[c].name), !listed.contains(o), o != head.id, !(kids.values.contains { v in v.contains { $0 != c && Letters.key(list[$0].name) == Letters.key(list[c].name) } }) { q = o }      // moved to another father
+                    if q == nil, !(kids[c] ?? []).isEmpty || r.numbers[c] != nil && whole && names[Letters.key(list[c].name)] == 1, let o = only(list[c].name), !listed.contains(o), o != head.id, !(kids.values.contains { v in v.contains { $0 != c && Letters.key(list[$0].name) == Letters.key(list[c].name) } }) { q = o }      // moved to another father
                     let id2 = q ?? next; if q == nil { next += 1 }
                     write(c, id2, id, order); order += 1; work.append((c, id2))
                 }
@@ -85,14 +87,23 @@ public enum BranchText {
             if list[t].passedAway { out[id]!.passedAway = true }
             found[t] = id; below(t, id)
         }
-        list = []
         // only a few of the names came back: he wrote what is missing, nothing was meant to be removed
-        let kept = sent.filter { out[$0.id] != nil }.count
-        guard kept > 0, kept > 1 || sent.count == 1 || out.count > kept else { throw BranchProblem.nothingFound }
-        if kept * 2 < sent.count || top < 0 { for p in sent where out[p.id] == nil { out[p.id] = p } }
+        let own = Set(found.filter { line(list[$0.key])?.ours ?? false }.values), kept = sent.filter { out[$0.id] != nil && !own.contains($0.id) }.count, new = out.keys.filter { byID[$0] == nil }.count
+        // «شكرًا لكم» is no answer, «كله صحيح» is one
+        guard kept > 1 || kept == 1 && sent.count == 1 || new > 0 || !answer.dead.isEmpty || !answer.renamed.isEmpty || !answer.unread.isEmpty else { throw BranchProblem.nothingFound }
+        if kept * 2 < sent.count || top < 0 {
+            for p in sent { if out[p.id] == nil { out[p.id] = p } else if out[p.id]!.father == p.father { out[p.id]!.order = p.order } }
+            for (id, p) in out where byID[id] == nil { out[id]!.order = p.order + 100_000 }
+        }
+        for id in answer.dead { out[id]?.passedAway = true }
+        for (id, n) in answer.renamed { out[id]?.name = n }
         // whoever kept his place but lost his father hangs on the head
         for (id, p) in out where id != head.id { if p.father == nil || out[p.father!] == nil { out[id]!.father = head.id } }
         var h = out[head.id]!; h.father = nil; out[head.id] = nil
-        return [h] + out.values.sorted { $0.id < $1.id }
+        // what stands in his answer and not in the people
+        let used = Set((list.map(\.name) + sent.map(\.name) + Array(answer.renamed.values)).flatMap { Letters.words(Letters.plain($0)) }), lost = Set(list.filter { !$0.isReference && found[$0.id] == nil }.map(\.line) + r.skipped.map(\.line))
+        let unread = answer.unread + answer.lines.enumerated().filter { !$1.ours && !$1.raw.isEmpty && (lost.contains($0 + 1) || answer.leaves($1, names: used)) }.map(\.1.raw)
+        var seen = Set<String>()
+        return ([h] + out.values.sorted { $0.id < $1.id }, unread.filter { seen.insert($0).inserted }, found.filter { byID[$0.value] == nil && line(list[$0.key])?.doubtful ?? false }.map(\.value).sorted())
     }
 }

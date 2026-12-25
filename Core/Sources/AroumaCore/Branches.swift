@@ -47,6 +47,8 @@ public struct BranchPackage: Codable, Hashable, Sendable {
     /// Set when a relative sends the branch back.
     public internal(set) var returnedBy: String?
     public internal(set) var message: String?
+    /// Lines of an answer as a message that could not be used, and new names whose father we only suppose.
+    var unread: [String]?, doubtful: [Person.ID]?
 
     public var isReturn: Bool { returnedBy != nil }
     public func data() throws -> Data { try FamilyFile.encoder().encode(self) }
@@ -87,6 +89,14 @@ extension Family {
     public func share(inText t: String) -> BranchShare? { let w = Set(t.uppercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map(String.init)); return branches.last { w.contains($0.code) } }
 }
 
+extension Family {
+    /// The one whose children are the main branches: the first from the top with more than one child. «سالم ← راشد ← حمد، زيد»: راشد.
+    public var branchTop: Person.ID? {
+        var t = rootID; while let r = t, childIDs(of: r).count == 1 { t = childIDs(of: r)[0] }
+        return t.map { childIDs(of: $0).isEmpty } ?? true ? rootID : t
+    }
+}
+
 extension BranchPackage {
     static func cleaned(_ p: [Person]) -> [Person] { p.map { var q = $0; q.note = ""; return q } }
 }
@@ -119,14 +129,14 @@ extension FamilyEditor {
     /// Takes in the corrected list a relative sent back as a message.
     @discardableResult public mutating func receive(text: String, for share: UUID? = nil, now: Date = Date()) throws -> BranchShare {
         guard let s = share.flatMap({ id in family.branches.first { $0.id == id } }) ?? family.share(inText: text), let head = s.sent.first else { throw BranchProblem.unknownBranch }
-        let people = try BranchText.read(text, sent: s.sent, family: family)
-        return try receive(BranchPackage(share: s.id, title: family.title, titleSpelling: nil, sender: "", head: head.id, headLine: head.name, language: family.language, script: family.script, people: people, returnedBy: s.to), now: now)
+        let a = try BranchText.read(text, sent: s.sent, family: family, code: s.code)
+        return try receive(BranchPackage(share: s.id, title: family.title, titleSpelling: nil, sender: "", head: head.id, headLine: head.name, language: family.language, script: family.script, people: a.people, returnedBy: s.to, unread: a.unread.isEmpty ? nil : a.unread, doubtful: a.doubtful.isEmpty ? nil : a.doubtful), now: now)
     }
     /// «أعده إليه بملاحظة»: the same branch once more, as the relative left it, with a remark.
     public mutating func sendBack(_ share: UUID, message: String, now: Date = Date()) throws -> BranchPackage {
         guard let i = family.branches.firstIndex(where: { $0.id == share }), var p = family.branches[i].returned else { throw BranchProblem.unknownBranch }
         var b = family.branches; b[i].state = .sent; b[i].returned = nil; b[i].date = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)); setBranches(b)
-        p.returnedBy = nil; p.message = message; return p
+        p.returnedBy = nil; p.message = message; p.unread = nil; p.doubtful = nil; return p
     }
 }
 
@@ -158,7 +168,9 @@ public struct BranchReview: Sendable {
     }
     public let share: BranchShare
     public let changes: [Change]
-    /// Lines the owner agrees with. At first all, except removals from a text answer (a line may simply have been cut off).
+    /// Lines of his answer that were not used, as he wrote them. The page shows them: «أسطر لم نضفها».
+    public var unread: [String] { share.returned?.unread ?? [] }
+    /// Lines the owner agrees with. At first all, except removals from a text answer (a line may simply have been cut off) and names without a number.
     public var accepted: Set<String>
     private let back: [Person.ID: Person], order: [Person], kids: [Person.ID: [Person.ID]]
 
@@ -171,14 +183,14 @@ public struct BranchReview: Sendable {
         back = now; order = list; kids = Dictionary(uniqueKeysWithValues: list.map { ($0.id, t.childIDs(of: $0.id)) })
         func line(_ id: Person.ID) -> String { let f = now[id]?.father ?? family[id]?.father; let p = now[id] ?? sent[id]!; let q = f.flatMap { now[$0] ?? family[$0] }; return q == nil ? p.name : Lineage.join([p.name, q!.name], sexes: [p.sex, q!.sex], l) }
         func known(_ id: Person.ID) -> Bool { sent[id] != nil }
-        var o: [Change] = []
+        var o: [Change] = []; let doubtful = Set(r.doubtful ?? [])
 
         // new names, together with everybody new below them
         for p in list where !known(p.id) && p.father.map(known) ?? false {
             var n = 0, s = [p.id]; while let i = s.popLast() { n += 1; s += (kids[i] ?? []).filter { !known($0) } }
             let c = t.children(of: p.id), same = family.children(of: p.father!).contains { sent[$0.id] == nil && Letters.key($0.name) == Letters.key(p.name) && $0.sex == p.sex }
-            let gone = !family.contains(p.father!)
-            o.append(Change(id: "n\(p.id)", kind: .new, title: line(p.id), detail: BranchReview.childrenText(c, of: p), conflict: gone ? Text3(ar: "الأب لم يعد في شجرتك", tr: "Babası artık ağacınızda yok", en: "The father is no longer in your tree") : same ? Text3(ar: "أضفته أنت أيضًا، فيُجمعان في اسم واحد", tr: "Siz de eklemişsiniz, tek isimde birleşir", en: "You added this name too; both become one") : nil, names: n, person: p.id))
+            let gone = !family.contains(p.father!), open = doubtful.contains(p.id)
+            o.append(Change(id: "n\(p.id)", kind: .new, title: line(p.id), detail: BranchReview.childrenText(c, of: p), conflict: gone ? Text3(ar: "الأب لم يعد في شجرتك", tr: "Babası artık ağacınızda yok", en: "The father is no longer in your tree") : same ? Text3(ar: "أضفته أنت أيضًا، فيُجمعان في اسم واحد", tr: "Siz de eklemişsiniz, tek isimde birleşir", en: "You added this name too; both become one") : open ? Text3(ar: "كُتب بلا رقم، فتأكد من \(p.sex == .female ? "أبيها" : "أبيه")", tr: "Numarasız yazılmış, babasını kontrol edin", en: "Written without a number; check the father") : nil, names: n, person: p.id))
         }
         // corrected and moved names
         for p in list { guard let s = sent[p.id], let mine = family[p.id] else { continue }
@@ -210,7 +222,7 @@ public struct BranchReview: Sendable {
             if was != isNow, family.childIDs(of: p.id).filter(Set(was).contains) != isNow { o.append(Change(id: "o\(p.id)", kind: .order, title: line(p.id), detail: Text3(ar: "تغيّر ترتيب \(p.sex == .male ? "أبنائه" : "أبنائها")", tr: "Çocuklarının sırası değişti", en: "The order of the children changed"), conflict: nil, names: 1, person: p.id)) }
         }
         changes = o
-        accepted = Set(o.filter { !($0.kind == .removed && careful) && !($0.conflict != nil && $0.kind == .new && !family.contains(now[$0.person]?.father ?? -1)) }.map(\.id))
+        accepted = Set(o.filter { !($0.kind == .removed && careful) && !($0.kind == .new && doubtful.contains($0.person)) && !($0.conflict != nil && $0.kind == .new && !family.contains(now[$0.person]?.father ?? -1)) }.map(\.id))
     }
 
     // MARK: differences of one person
@@ -257,15 +269,20 @@ public struct BranchReview: Sendable {
             case .en: parts.append("\(en) \(Grammar.count(n, .name, .en))")
             }
         }
+        // never «changed nothing» when he wrote something we did not understand
+        let more = unread.count == 1 ? Text3(ar: "في الرد سطر لم نضفه", tr: "Cevapta eklenmeyen bir satır var", en: "The answer has a line we did not add")[l] : Text3(ar: "في الرد أسطر لم نضفها", tr: "Cevapta eklenmeyen satırlar var", en: "The answer has lines we did not add")[l]
+        if parts.isEmpty, !unread.isEmpty { return (more, Text3(ar: unread.count == 1 ? "اقرأه وأضف ما فيه بنفسك." : "اقرأها وأضف ما فيها بنفسك.", tr: "Okuyup kendiniz ekleyin.", en: "Read it and add what it says yourself.")[l]) }
+        let end = unread.isEmpty ? "" : (l == .ar ? "و" : "") + more + "."
         guard !parts.isEmpty else { return (Text3(ar: who.isEmpty ? "لا تغيير في هذا الفرع" : "\(she ? "لم تغيّر" : "لم يغيّر") \(who) شيئًا", tr: who.isEmpty ? "Bu dalda değişiklik yok" : "\(who) bir şey değiştirmedi", en: who.isEmpty ? "Nothing changed in this branch" : "\(who) changed nothing")[l], "") }
         func up(_ s: String) -> String { Grammar.sentence(s, l) }
+        func second(_ s: String) -> String { [s, end].filter { !$0.isEmpty }.joined(separator: " ") }
         let rest = Array(parts.dropFirst())
         switch l {
         case .ar:
             let first = who.isEmpty ? parts[0] : { let w = parts[0].split(separator: " ", maxSplits: 1); return "\(w[0]) \(who) \(w[1])" }()
-            return (first, rest.isEmpty ? "" : rest.map { "و" + $0 }.joined(separator: "، ") + ".")
-        case .tr: return (who.isEmpty ? up(parts[0]) : "\(who) \(parts[0])", rest.isEmpty ? "" : up(rest.joined(separator: ", ")) + ".")
-        case .en: return (who.isEmpty ? up(parts[0]) : "\(who) \(parts[0])", rest.isEmpty ? "" : up(rest.joined(separator: ", ")) + ".")
+            return (first, second(rest.isEmpty ? "" : rest.map { "و" + $0 }.joined(separator: "، ") + "."))
+        case .tr: return (who.isEmpty ? up(parts[0]) : "\(who) \(parts[0])", second(rest.isEmpty ? "" : up(rest.joined(separator: ", ")) + "."))
+        case .en: return (who.isEmpty ? up(parts[0]) : "\(who) \(parts[0])", second(rest.isEmpty ? "" : up(rest.joined(separator: ", ")) + "."))
         }
     }
 
@@ -343,8 +360,10 @@ public struct BranchRow: Identifiable, Hashable, Sendable {
     public let share: BranchShare?
 
     public static func all(_ f: Family, _ l: Language) -> [BranchRow] {
-        guard let r = f.rootID else { return [] }
-        return f.children(of: r).filter { $0.sex == .male || !f.childIDs(of: $0.id).isEmpty }.map { p in
+        guard let r = f.branchTop else { return [] }
+        let main = f.children(of: r).filter { $0.sex == .male || !f.childIDs(of: $0.id).isEmpty }, ids = Set(main.map(\.id))
+        // a branch that is on its way stays in the list, wherever it hangs
+        return (main + f.branches.compactMap { ids.contains($0.person) ? nil : f[$0.person] }).map { p in
             let n = f.branchCount(p.id), s = f.share(of: p.id)
             let w: (String, String, Int)
             switch s?.state {
