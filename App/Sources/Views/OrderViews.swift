@@ -42,7 +42,7 @@ struct ArtworkPage: View {
     var body: some View {
         let l = app.language, a = Artwork.of(art), many = (app.family?.count ?? 0) >= 12, job = many ? app.order.job(art) : nil
         Page { Header() } content: {
-            Button { if job != nil { large = true } } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
+            Button { if job != nil { large = true } } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).padding(.top, 12).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
             VStack(spacing: 2) { Heading(a.name[l], 32, side: .middle); Para(a.about[l], 16, color: .ink, side: .middle) }
             VStack(spacing: 6) { CloseUp(job: job, fallback: "strip" + T.ofPicture[l]).frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 16)); Para(T.closeUp[l], 14.5, color: .ink, side: .middle) }
             Spacer(minLength: 4)
@@ -63,8 +63,9 @@ private struct CloseUp: View {
         GeometryReader { g in
             Group { if let image { Image(uiImage: image).resizable() } else { Image(fallback).resizable() } }.scaledToFill().frame(width: g.size.width, height: g.size.height).clipped().accessibilityHidden(true)
                 .task(id: job.map { $0.key + app.shop.look($0.art, app.language).tag }) {
-                    guard let job, let s = try? await app.studio.sheet(job), let p = s.spots.dropFirst().filter({ $0.w > 14 }).min(by: { abs($0.y - s.height * 0.45) < abs($1.y - s.height * 0.45) }) else { return }
-                    let w = 88.0, h = w * g.size.height / max(g.size.width, 1), r = try? await app.studio.region(job, x: min(max(p.x - w / 2, 0), s.width - w), y: min(max(p.y - h / 2, 0), s.height - h), width: w, height: h, scale: 12, look: app.shop.look(job.art, app.language))
+                    guard let job, let s = try? await app.studio.sheet(job) else { return }
+                    guard let (p, w, h) = s.piece(tall: g.size.height / max(g.size.width, 1)) else { return }
+                    let r = try? await app.studio.region(job, x: min(max(p.x - w / 2, 0), s.width - w), y: min(max(p.y - h / 2, 0), s.height - h), width: w, height: h, scale: 12, look: app.shop.look(job.art, app.language))
                     if let c = r?.cgImage, !Task.isCancelled { image = UIImage(cgImage: c) }
                 }
         }
@@ -75,14 +76,15 @@ private struct CloseUp: View {
 struct DaughtersPage: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        let l = app.language, now = app.family?.daughters
-        Page(spacing: 11) { StepHeader(route: .daughters) } content: {
+        // asked before a file of a bought artwork: one answer, then back to the files
+        let l = app.language, now = app.family?.daughters, alone = app.path.count <= 1
+        Page(spacing: 11) { if alone { Header() } else { StepHeader(route: .daughters) } } content: {
             Heading(T.daughtersTitle[l], 29); Para(T.daughtersText[l], 16, color: .ink)
             VStack(spacing: 10) { option(.names, "sp_all", now, l); option(.count, "sp_count", now, l); option(.hidden, "sp_sons", now, l) }
             Card(pad: 12, ground: .calm) { Text(T.twoCopies[l]).plex(16.5, .bold).foregroundStyle(Color.ink); Para(T.twoCopiesText[l], 14.5, color: Color(hex: 0x2F3B34)) }
             Para(T.daughtersKept[l], 14.5, color: .ink, weight: .bold)
             Spacer(minLength: 4)
-            BigButton(T.next[l], enabled: now != nil) { app.go(app.order.next(after: .daughters)) }.accessibilityIdentifier("next")
+            BigButton((alone ? T.done : T.next)[l], enabled: now != nil) { if alone { app.back() } else { app.go(app.order.next(after: .daughters)) } }.accessibilityIdentifier("next")
         }
     }
     private func option(_ d: DaughterChoice, _ picture: String, _ now: DaughterChoice?, _ l: Language) -> some View {
@@ -215,7 +217,7 @@ struct WallPage: View {
                         }
                         .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 8)
                     } }
-                    .layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } }
+                    .layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in if abs(h - shelf) > 0.5 { shelf = h } } } }
                 }
             }
         }

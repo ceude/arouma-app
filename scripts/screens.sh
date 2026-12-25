@@ -8,7 +8,7 @@ d=[(k,v) for k,l in json.load(sys.stdin)['devices'].items() if 'iOS' in k for v 
 best=max(k for k,_ in d); c=[v for k,v in d if k==best]
 print(next((v for v in c if v['name'].endswith('Pro')),c[0])['udid'])")}
 xcrun simctl boot "$SIM" 2>/dev/null || true; xcrun simctl bootstatus "$SIM" > /dev/null
-xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 xcrun simctl install "$SIM" "$APP"
 shot() {   # language, page, seconds, shop
   xcrun simctl terminate "$SIM" $ID 2>/dev/null || true

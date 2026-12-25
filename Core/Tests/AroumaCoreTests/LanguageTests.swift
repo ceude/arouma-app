@@ -20,6 +20,12 @@ final class LanguageTests: XCTestCase {
     // MARK: Turkish names in Arabic letters
     func testDictionary() { XCTAssertGreaterThanOrEqual(ArabicSpelling.knownNames, 400); for (n, w) in [("Mehmet", "محمد"), ("Ahmet", "أحمد"), ("Ömer", "عمر"), ("Osman", "عثمان"), ("Halit", "خالد"), ("Raşit", "راشد"), ("Hüseyin", "حسين"), ("Yusuf", "يوسف"), ("İbrahim", "إبراهيم"), ("Fatma", "فاطمة")] { XCTAssertTrue(ArabicSpelling.isKnown(n), n); XCTAssertEqual(ArabicSpelling.propose(n).first.map(Letters.key), Letters.key(w), n) } }
     func testRules() { for n in ["Tuğberk", "Göktürk", "Ilgaz", "Çınarhan", "Öykü"] { let p = ArabicSpelling.propose(n); XCTAssertFalse(p.isEmpty); XCTAssertTrue(Letters.hasArabic(p[0])); XCTAssertFalse(p[0].unicodeScalars.contains { $0.isASCII && $0.properties.isAlphabetic }) } }
+    func testEnglishLetters() {
+        for (n, w) in [("Rakan", "راكان"), ("Mutaib", "متعب"), ("Thamer", "ثامر"), ("Nawwaf", "نواف"), ("Nayef", "نايف"), ("Abdulkareem", "عبدالكريم"), ("Abdul Rahman", "عبدالرحمن"), ("Abd Al Aziz", "عبدالعزيز"), ("Ghaliah", "غالية"), ("Munirah", "منيرة"), ("Yaqoub", "يعقوب"), ("Moaath", "معاذ"), ("Fulan", "فلان"), ("Al-Qahtani", "القحطاني"), ("Al Saud", "آل سعود"), ("Hamad", "حمد"), ("Hamed", "حامد")] { XCTAssertEqual(ArabicSpelling.propose(n, .en).first, w, n) }
+        for (n, w) in [("The Al Warif Family", "آل وارف"), ("Hamad bin Rashid", "حمد بن راشد"), ("Khalid Al-Rashid", "خالد الراشد"), ("The Otaibi Family", "عائلة العتيبي"), ("Smith Family", "عائلة سميث"), ("Çınar Ailesi", "چنار عائلەسی")] { XCTAssertEqual(ArabicSpelling.proposeFull(n, .en), w, n) }
+        XCTAssertEqual(ArabicSpelling.propose("Ali-Rıza").first, "علي رضا")
+        for n in ["x", "Q", "zzzz", "Æ", "O’Connor", "Jean-Luc", "al", "The", "Family", "Abdul"] { let p = ArabicSpelling.propose(n, .en); XCTAssertFalse(p.isEmpty, n); XCTAssertFalse(p[0].isEmpty, n) }
+    }
     func testSpellingList() throws {
         let f = family("Nasuh(Mehmet(Mehmet),Tuğberk,علي)", language: .tr, script: .arab); let s = SpellingItem.open(in: f); XCTAssertEqual(s.map(\.name), ["Nasuh", "Mehmet", "Tuğberk"]); XCTAssertEqual(s[1].people.count, 2); XCTAssertTrue(s[1].isKnown)
         var e = FamilyEditor(f); e.confirmSpellings(s[1].confirmed("محمد")); XCTAssertEqual(SpellingItem.open(in: e.family).count, 2); XCTAssertEqual(try ArtRequest(e.family, art: .najd, app: .tr).unconfirmed.count, 2); XCTAssertTrue(SpellingItem.open(in: family("Nasuh(Ali)")).isEmpty)

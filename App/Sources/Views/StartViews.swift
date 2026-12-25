@@ -97,8 +97,8 @@ struct StartPage: View {
     }
     @ViewBuilder private func scriptChoice(_ l: Language) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(T.whichScript[l]).plex(15, .bold).foregroundStyle(Color.ink)
-            HStack(spacing: 10) { letters(.latn, "script_latn", T.scriptLatin[l]); letters(.arab, "script_arab", T.scriptArabic[l]) }
+            Text(T.whichScript[l]).plex(15, .bold, loose: true).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) { letters(.latn, l == .en ? "script_latn_en" : "script_latn", T.scriptLatin[l]); letters(.arab, l == .en ? "script_arab_en" : "script_arab", T.scriptArabic[l]) }
             if script == .arab, editing, let f = app.family, f.count > 0 {
                 Button { save(); app.go(.script) } label: { HStack(spacing: 10) { Text(T.scriptNote[l]).plex(14.5, .bold).multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.forest).frame(minHeight: 44) }.buttonStyle(Pressed())
             } else if script == .arab { Para(T.spellText[l], 14, color: .ink) }

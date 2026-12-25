@@ -36,6 +36,17 @@ enum Touch {
     }
 }
 
+extension Sheet {
+    /// A name to look at from near by: level if there is such a one, near the middle of the sheet. The piece around it holds the whole name; `tall` is its height for each unit of width.
+    func piece(tall: Double) -> (spot: Spot, width: Double, height: Double)? {
+        func tilt(_ s: Spot) -> Double { abs(sin(s.ang)) }
+        func rank(_ s: Spot) -> (Int, Double) { (tilt(s) < 0.35 ? 0 : 1, abs(s.y - height * 0.45)) }
+        guard let s = spots.dropFirst().filter({ $0.w > 14 }).min(by: { rank($0) < rank($1) }), tall > 0 else { return nil }
+        let c = abs(cos(s.ang)), d = tilt(s), w = min(max(88, (s.w * c + s.h * d) * 1.12, (s.w * d + s.h * c) * 1.12 / tall), width)
+        return (s, w, min(w * tall, height))
+    }
+}
+
 /// True sizes on a phone.
 enum TrueSize {
     /// Points per millimetre of glass: 460 pixels per inch at three pixels per point, 326 at two.

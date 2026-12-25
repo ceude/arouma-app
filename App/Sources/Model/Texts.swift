@@ -331,7 +331,7 @@ enum T {
     static func filePrintText(_ p: String, _ l: Language) -> String { t("مقاس \(p) سم وكل المقاسات، PDF", "\(p) cm ve bütün ölçüler, PDF", "\(p) cm and every size, PDF")[l] }
     static let filePrintTextWall = t("جدارية وكل المقاسات، PDF", "Duvar ve bütün ölçüler, PDF", "Wall size and every other size, PDF")
     static let fileSmall = t("مقاسات صغيرة", "Küçük ölçüler", "Small sizes")
-    static let fileSmallText = t("A4 وA3، تُطبع في البيت أو المكتب", "A4 ve A3, evde ya da ofiste basılır", "A4 and A3, to print at home or at the office")
+    static let fileSmallText = t("تُطبع في البيت أو المكتب: A4 وA3", "A4 ve A3, evde ya da ofiste basılır", "A4 and A3, to print at home or at the office")
     static let fileChat = t("صورة للواتساب", "WhatsApp görseli", "Picture for WhatsApp")
     static let fileChatText = t("للمشاركة فقط، ليست للطباعة", "Paylaşmak için, baskıya uygun değil", "For sharing only, not for printing")
     static let fileWallpaper = t("خلفية الجوال", "Telefon duvar kâğıdı", "Phone wallpaper")
@@ -391,6 +391,6 @@ enum T {
     /// "%45" in Turkish, "45%" in Arabic and English.
     static func drawingPercent(_ s: String, _ f: Double) -> String { let n = Int((min(max(f, 0), 1) * 100).rounded()); return s + (s == drawing.tr || s == drawingArt.tr ? " %\(n)" : " \(n)%") }
     static func pendingNames(_ n: Int, _ l: Language) -> String { t(n == 1 ? "اسم واحد ينتظر جوابك" : n == 2 ? "اسمان ينتظران جوابك" : "\(Grammar.count(n, .name, .ar)) تنتظر جوابك", "\(n) isim cevabınızı bekliyor", n == 1 ? "One name is waiting for your answer" : "\(n) names are waiting for your answer")[l] }
-    static func spellAsk(_ name: String, _ l: Language) -> String { t("\(name) يُكتب بأكثر من صورة. أيها كتابتكم؟", "\(name) birkaç türlü yazılır. Sizinki hangisi?", "\(name) can be written in more than one way. Which is yours?")[l] }
+    static func spellAsk(_ name: String, _ l: Language) -> String { t("\u{200F}\(name) يُكتب بأكثر من صورة. أيها كتابتكم؟", "\(name) birkaç türlü yazılır. Sizinki hangisi?", "\(name) can be written in more than one way. Which is yours?")[l] }
     static func aroundName(_ name: String, _ l: Language) -> String { t("قطعة من اللوحة بحجمها الحقيقي على الورق: اسم \(name) وما حوله", "Tablodan gerçek boyutunda bir parça: \(name) ve çevresi", "A piece of the artwork in its true size: \(name) and what is around")[l] }
 }

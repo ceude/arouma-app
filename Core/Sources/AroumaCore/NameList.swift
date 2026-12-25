@@ -86,7 +86,7 @@ public struct SpellingItem: Identifiable, Hashable, Sendable {
         guard f.script == .arab else { return [] }
         var order: [String] = [], people: [String: [Person.ID]] = [:], name: [String: String] = [:]
         for p in f.allPeople where !Letters.hasArabic(p.name) && (p.spelling ?? "").isEmpty { let k = Letters.key(p.name); if people[k] == nil { order.append(k); name[k] = p.name }; people[k, default: []].append(p.id) }
-        return order.map { SpellingItem(id: $0, name: name[$0]!, proposals: ArabicSpelling.propose(name[$0]!), isKnown: ArabicSpelling.isKnown(name[$0]!), people: people[$0]!) }
+        return order.map { SpellingItem(id: $0, name: name[$0]!, proposals: ArabicSpelling.propose(name[$0]!, f.language), isKnown: ArabicSpelling.isKnown(name[$0]!), people: people[$0]!) }
     }
     /// What to hand to `FamilyEditor.confirmSpellings` when the user agrees with a spelling.
     public func confirmed(_ s: String) -> [Person.ID: String] { Dictionary(uniqueKeysWithValues: people.map { ($0, s) }) }

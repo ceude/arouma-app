@@ -37,6 +37,10 @@ final class WalkTests: XCTestCase {
     func testFile() {
         let a = launch("ar", ["-test-page", "files", "-test-shop", "all"])
         at(a, "file-chat").tap()
+        // the family has daughters and the app speaks Arabic: their question comes first, once
+        at(a, "daughters-names").tap(); let next = at(a, "next")
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: next); waitForExpectations(timeout: 10)
+        next.tap(); at(a, "file-chat").tap()
         // the sheet has other names from one iOS to the next
         let sheet = a.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'ActivityListView', 'UIActivityContentView', 'shareSheet', 'ShareSheet.RemoteContainerView', 'header.closeButton'}")).firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 200), "the share sheet did not open")

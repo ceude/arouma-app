@@ -61,7 +61,7 @@ struct PersonEditPage: View {
             let him = p.sex == .male, d = Binding(get: { draft ?? PersonDraft(p, l) }, set: { draft = $0 })
             Page(spacing: 12) { Header(T.edit[l]) { Button { save(back: true) } label: { Text(T.save[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(minWidth: 48, minHeight: 48) }.accessibilityIdentifier("save") } } content: {
                 Field(T.name[l], d.name).accessibilityIdentifier("person-name")
-                if f.script == .arab, !Letters.hasArabic(d.wrappedValue.name) { Field(T.arabicSpelling[l], d.spelling, sample: ArabicSpelling.propose(d.wrappedValue.name).first ?? "") }
+                if f.script == .arab, !Letters.hasArabic(d.wrappedValue.name) { Field(T.arabicSpelling[l], d.spelling, sample: ArabicSpelling.propose(d.wrappedValue.name, f.language).first ?? "") }
                 Segments([(Sex.male, T.son[l]), (Sex.female, T.daughter[l])], d.sex, label: T.sonOrDaughter[l])
                 VStack(alignment: .leading, spacing: 5) { Field(T.birthDate[l], d.birth); Para((d.wrappedValue.birthIsWrong ? T.dateWrong : T.dateHint)[l], 14, color: d.wrappedValue.birthIsWrong ? .danger : .ink) }
                 Card(pad: 4) {

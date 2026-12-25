@@ -50,7 +50,7 @@ import XCTest
         for id in ArtID.allCases {
             a.order.choose(id); await a.order.measure(); let c = try XCTUnwrap(a.order.check, id.rawValue); XCTAssertGreaterThan(c.smallest, 1)
             let look = Look.marked(T.watermark[.ar], strength: 0.8), u = try await a.studio.picture(a.order.previewJob!, longest: 700, look: look); XCTAssertEqual(a.studio.known(a.order.previewJob!, longest: 700, look: look), u); XCTAssertNil(a.studio.known(a.order.previewJob!, longest: 700, look: .clean)); keep(u, "p_\(id).jpg")
-            let s = try await a.studio.sheet(a.order.previewJob!); XCTAssertEqual(s.faults, [:], id.rawValue); XCTAssertNotNil(a.order.closest(in: s))
+            let s = try await a.studio.sheet(a.order.previewJob!); XCTAssertEqual(s.faults, [:], id.rawValue); XCTAssertNotNil(a.order.closest(in: s)); let near = try XCTUnwrap(s.piece(tall: 0.42), id.rawValue); XCTAssertLessThan(near.spot.w * abs(sin(near.spot.ang)) + near.spot.h * abs(cos(near.spot.ang)), near.height, id.rawValue); XCTAssertLessThan(near.width, 140, id.rawValue)
         }
         // another state of the ornaments uses the same placement
         a.order.choose(.layl); let before = a.order.previewJob!; a.edit { $0.setOrnament("arch", of: .layl, on: false) }; let after = a.order.previewJob!

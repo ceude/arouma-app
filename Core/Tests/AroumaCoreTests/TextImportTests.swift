@@ -40,6 +40,11 @@ final class TextImportTests: XCTestCase {
     func testTurkishSonsAndDaughters() { check("Nasuh'un oğulları: Raşit, Halit\nNasuh'un kızları: Elif, Zeynep", "Nasuh(Raşit,Halit,Elif♀,Zeynep♀)") }
     func testEnglish() { check("children of Omar: Ali, Hasan and Yusuf", "Omar(Ali,Hasan,Yusuf)") }
     func testEnglishSonOf() { check("Ali son of Omar\nMaryam daughter of Omar", "Omar(Ali,Maryam♀)") }
+    func testCommaBeforeFather() {
+        check("Ali, son of Omar\nMaryam, daughter of Omar", "Omar(Ali,Maryam♀)"); check("Adam, son of Ali, son of Omar", "Omar(Ali(Adam))"); check("آدم، ابن عمر\nمريم، بنت عمر", "عمر(آدم,مريم♀)")
+        check("children of Omar: Ali, Hasan, Yusuf", "Omar(Ali,Hasan,Yusuf)"); check("أبناء عمر: علي، حسن، يوسف", "عمر(علي,حسن,يوسف)")
+        XCTAssertEqual(TextReader.withoutCommaBeforeFather("علي، بندر، بنيان"), "علي، بندر، بنيان"); XCTAssertEqual(TextReader.withoutCommaBeforeFather("Ali, Binyamin"), "Ali, Binyamin")
+    }
     // MARK: marks of death, dates, notes
     func testDeathMarks() { check("ناصر رحمه الله\n- راشد الله يرحمه\n- خالد †\n- سعد (متوفى)\n- علي", "ناصر†(راشد†,خالد†,سعد†,علي)") }
     func testDeathBefore() { check("أبناء المرحوم ناصر: راشد، المرحوم خالد", "ناصر†(راشد,خالد†)") }

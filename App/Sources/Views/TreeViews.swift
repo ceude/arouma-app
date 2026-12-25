@@ -24,7 +24,7 @@ struct TreePage: View {
                 // the picture still shows the state before the last change
                 if m.shown != nil, m.failed { Button { m.retry() } label: { Text(T.drawFailed[l] + " " + T.retry[l]).plex(13.5, .bold).multilineTextAlignment(.center).foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44).background(Color.surface, in: RoundedRectangle(cornerRadius: 17)).lifted() }.buttonStyle(Pressed()) }
                 Spacer(minLength: 0)
-                Shelf { Fitting { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) } }.layoutPriority(1).background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in shelf = h } } }
+                Shelf { Fitting { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) } }.layoutPriority(1).background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in if abs(h - shelf) > 0.5 { shelf = h } } } }
             }
         }
         .onAppear { m.refresh() }.onChange(of: app.edition) { m.refresh() }.onChange(of: app.shop.purchased) { m.refresh() }
@@ -342,6 +342,8 @@ struct RelationPage: View {
     @State private var failed = false
     @State private var tries = 0
     @State private var shelf: CGFloat = 340
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let l = app.language
         GeometryReader { g in
@@ -351,7 +353,7 @@ struct RelationPage: View {
                 if let f = app.family, let me = f.me, me != other, let k = Kinship(me, other, in: f) {
                     ZStack { if let picture, let scene { GoldenThread(picture: picture, scene: scene, leaves: leaves(k, f)) } else if failed || app.tree.failed { VStack(spacing: 12) { Text(T.drawFailed[l]).plex(16, .bold).foregroundStyle(Color.ink); BigButton(T.retry[l], .outline) { tries += 1; app.tree.retry() }.frame(width: 220) } } else { ProgressView().tint(Color.forest) } }.frame(width: size.width, height: size.height).clipped().ignoresSafeArea(edges: .top).accessibilityElement(children: .ignore).accessibilityLabel(Text(T.threadPicture[l]))
                         .task(id: "\(app.tree.shown?.job.key ?? "")|\(me)|\(Int(high / 20))|\(tries)") { await draw(k, size, head: min((g.safeAreaInsets.top + 56) / high, 0.4), foot: 34 / high) }
-                    VStack(spacing: 0) { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6); Spacer(minLength: 0); words(k, f, l).layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in shelf = h } } } }
+                    VStack(spacing: 0) { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6); Spacer(minLength: 0); words(k, f, l).layoutPriority(1).background { GeometryReader { s in Color.clear.onAppear { shelf = s.size.height }.onChange(of: s.size.height) { _, h in if abs(h - shelf) > 0.5 { shelf = h } } } } }
                 } else { HStack { round(l); Spacer() }.padding(.horizontal, 12).padding(.top, 6).onAppear { app.leave(.relation(other)) } }
             }
         }
@@ -359,14 +361,16 @@ struct RelationPage: View {
     }
     private func round(_ l: Language) -> some View { Button { app.back() } label: { IconView(.back, 24).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()).lifted() }.buttonStyle(Pressed()).accessibilityLabel(Text(T.back[l])).accessibilityIdentifier("back") }
     private func words(_ k: Kinship, _ f: Family, _ l: Language) -> some View {
-        let n = k.names(l)
+        let n = k.names(l), title = Grammar.sentence(k.title(l), l)
+        /// One width for all three lines; a long relation breaks into two lines beside it.
+        let side: CGFloat = l == .ar ? (title.count > 9 ? 96 : 58) : l == .tr ? (title.count > 12 ? 112 : 94) : 118
         return Shelf(ground: .forest, radius: 26) { Fitting {
             VStack(alignment: .leading, spacing: 12) {
                 Heading(k.headline(l), 29, color: .gold)
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack { pair(T.you[l], n.me); Button { app.go(.search(.me)) } label: { Text(T.change[l]).plex(15, .bold).underline().foregroundStyle(Color.gold).frame(minWidth: 44, minHeight: 44) }.buttonStyle(Pressed()) }
-                    pair(Grammar.sentence(k.title(l), l), n.other)
-                    if let m = k.meeting(l) { pair(T.yourMeeting[l], m) }
+                    HStack { pair(T.you[l], n.me, side); Button { app.go(.search(.me)) } label: { Text(T.change[l]).plex(15, .bold).underline().foregroundStyle(Color.gold).frame(minWidth: 44, minHeight: 44) }.buttonStyle(Pressed()) }
+                    pair(title, n.other, side)
+                    if let m = k.meeting(l) { pair(T.yourMeeting[l], m, side) }
                 }
                 Para(T.threadText[l], 14.5, color: Color(hex: 0xD5DDD6))
                 BigButton(T.sendRelation[l], .gold, icon: .share, enabled: picture != nil) { send(k, l) }
@@ -374,7 +378,7 @@ struct RelationPage: View {
             .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 10)
         } }
     }
-    private func pair(_ a: String, _ b: String) -> some View { Beside(spacing: 16, alignment: .firstTextBaseline) { Text(a).plex(16).foregroundStyle(Color(hex: 0xC6D3CA)).frame(minWidth: app.language == .ar ? 58 : 94, alignment: .leading); Text(b).plex(16).foregroundStyle(Color.light).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }.accessibilityElement(children: .combine) }
+    private func pair(_ a: String, _ b: String, _ side: CGFloat) -> some View { Beside(spacing: 16, alignment: .firstTextBaseline) { Text(a).plex(16).foregroundStyle(Color(hex: 0xC6D3CA)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(width: type.isAccessibilitySize ? nil : side * scale, alignment: .leading); Text(b).plex(16).foregroundStyle(Color.light).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }.accessibilityElement(children: .combine) }
     private func draw(_ k: Kinship, _ size: CGSize, head: Double, foot: Double) async {
         failed = false
         guard let s = app.tree.shown, let t = ThreadScene(k, shown: s, aspect: size.width / size.height, head: head, foot: foot) else { return }

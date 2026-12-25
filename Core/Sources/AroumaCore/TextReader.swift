@@ -64,10 +64,15 @@ struct TextReader {
             }
             if WhatsApp.isPlaceholder(s) { continue }
             nested = s.contains("&") && lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map { let a = Mark(s), b = Mark(String($0)); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
-            read(line: s)
+            read(line: TextReader.withoutCommaBeforeFather(s))
             gap = s.allSatisfy(\.isWhitespace)
         }
         finish()
+    }
+    /// "Adam, son of Nasir" and «آدم، ابن ناصر» say the same as without the comma.
+    static func withoutCommaBeforeFather(_ s: String) -> String {
+        guard s.contains(where: { $0 == "," || $0 == "،" }) else { return s }
+        return s.replacingOccurrences(of: "\\s*[,،]\\s*(?=(?:(?:the )?(?:son|daughter) of|s/o|d/o|bin|bint|ibn|ابن|بن|بنت|ابنة)\\s+\\p{L})", with: " ", options: [.regularExpression, .caseInsensitive])
     }
     mutating func skip(_ t: String, _ r: SkippedLine.Reason) { reading.skipped.append(SkippedLine(line: line, text: Letters.clean(t), reason: r)) }
 

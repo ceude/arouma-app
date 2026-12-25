@@ -64,7 +64,7 @@ import Foundation
             typed = l == .ar ? "ريان بن هشام بن خالد\nيزيد بن حاتم بن إبراهيم\nغازي وفواز ابنا متعب" : l == .tr ? "Kemal oğlu Yiğit\nTarık: Yunus, Vedat, Çınar\nOrhan oğlu Vahit" : "Rayan son of Hisham\nHatim: Yazid, Zayn, Adam\nMutaib: Ghazi"
             m.path = [.paste(nil)]
         case "import":
-            let list = l == .ar ? "هزاع بن سليمان بن حمد\nزياد بن خالد بن ناصر\nنايف بن راشد\nقصي بن فلان" : l == .tr ? "Selman oğlu Hamza\nHalit oğlu Ziya\nRaşit oğlu Nail\nAhmet oğlu Kasım" : f.childIDs(of: root).prefix(3).compactMap { f[$0]?.name }.map { "Adam, son of " + $0 }.joined(separator: "\n") + "\nSam, son of Oliver"
+            let list = l == .ar ? "هزاع بن سليمان بن حمد\nزياد بن خالد بن ناصر\nنايف بن راشد\nقصي بن فلان" : l == .tr ? "Selman oğlu Hamza\nHalit oğlu Ziya\nRaşit oğlu Nail\nAhmet oğlu Kasım" : "Hazza, son of Sulayman\nZiyad, son of Khalid\nMishal, son of Rashid\nQusay, son of Fulan"
             if m.startImport(Data(list.utf8), name: "list.txt") { m.path = [.importFile] }
         case "names": m.path = [.names(nil)]
         case "search": m.path = [.search(.browse)]

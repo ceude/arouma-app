@@ -78,9 +78,9 @@ public struct ArtRequest: Sendable {
             let name = Letters.inKnownLetters(p.name)
             guard f.script == .arab, !Letters.hasArabic(name) else { return Letters.clean(name) }
             if let s = p.spelling, !s.isEmpty { return Letters.clean(s) }
-            unspelled.append(p.id); return ArabicSpelling.propose(name).first ?? name
+            unspelled.append(p.id); return ArabicSpelling.propose(name, f.language).first ?? name
         }
-        func inScript(_ t: String, _ spelled: String?) -> String { let s = Letters.inKnownLetters(t); return f.script == .arab && !Letters.hasArabic(s) && !s.isEmpty ? (spelled?.isEmpty == false ? spelled! : ArabicSpelling.proposeFull(s)) : Letters.clean(s) }
+        func inScript(_ t: String, _ spelled: String?) -> String { let s = Letters.inKnownLetters(t); return f.script == .arab && !Letters.hasArabic(s) && !s.isEmpty ? (spelled?.isEmpty == false ? spelled! : ArabicSpelling.proposeFull(s, f.language)) : Letters.clean(s) }
 
         // the tree, without recursion: a very deep family must not end the program
         var body = "", stack: [(Int, Int)] = []          // person's place in `order`, next child

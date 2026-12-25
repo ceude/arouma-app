@@ -26,6 +26,8 @@ enum KnownNames {
         }
     }
     static let waw = keys(wawNames)
+    /// All names of the two lists as they are written.
+    static let arabicNames: [String] = { var seen = Set<String>(); return (arabicMale + " " + arabicFemale).split(whereSeparator: { $0 == " " || $0 == "\n" }).map { $0.replacingOccurrences(of: "_", with: " ") }.filter { seen.insert(Letters.key($0)).inserted } }()
     private static let femaleArabic = keys(arabicFemale), maleArabic = keys(arabicMale)
     private static let femaleLatin = Set((latin(TurkishNames.female) + latin(TurkishNames.englishFemale)).map { Letters.key($0.0) })
     private static let maleLatin = Set((latin(TurkishNames.male) + latin(TurkishNames.english)).map { Letters.key($0.0) })
@@ -55,21 +57,25 @@ public enum ArabicSpelling {
     public static func isKnown(_ name: String) -> Bool { let w = Letters.key(name).split(separator: " "); return !w.isEmpty && w.allSatisfy { KnownNames.turkishSpellings[String($0)] != nil } }
 
     /// Spellings, most likely first. A name that is already in Arabic letters comes back unchanged.
-    public static func propose(_ name: String) -> [String] {
+    /// `language`: of the family. Anything but Turkish is read the English way ("sh", "kh", "Al-"), unless it has Turkish letters.
+    public static func propose(_ name: String, _ language: Language = .tr) -> [String] {
         let n = Letters.clean(Letters.inKnownLetters(name)); if n.isEmpty || Letters.hasArabic(n) { return n.isEmpty ? [] : [n] }
         if let whole = KnownNames.turkishSpellings[Letters.key(n)] { return whole }
-        let parts = n.split(separator: " ").map { w in KnownNames.turkishSpellings[Letters.key(String(w))] ?? byRule(String(w)) }
+        if english(n, language) { return EnglishSpelling.propose(n) }
+        let parts = n.split(whereSeparator: { $0 == " " || $0 == "-" }).map { w in KnownNames.turkishSpellings[Letters.key(String(w))] ?? byRule(String(w)) }
         var o = [""]
         for p in parts { o = o.flatMap { a in p.prefix(3).map { a.isEmpty ? $0 : a + " " + $0 } } }
         return Array(o.prefix(6))
     }
     /// First proposal for a whole line such as "Hamdi Çınar" or "Çınar Ailesi".
-    public static func proposeFull(_ s: String) -> String {
+    public static func proposeFull(_ s: String, _ language: Language = .tr) -> String {
+        if english(s, language) { return EnglishSpelling.line(Letters.clean(s)) }
         let w = Letters.clean(s).split(separator: " ").map(String.init)
         if let l = w.last, w.count > 1, ["ailesi", "sulalesi"].contains(Letters.fold(l)) { return w.dropLast().map { propose($0).first ?? $0 }.joined(separator: " ") + " عائلەسی" }
         return w.map { propose($0).first ?? $0 }.joined(separator: " ")
     }
 
+    private static func english(_ s: String, _ l: Language) -> Bool { l != .tr && !Letters.hasArabic(s) && !s.contains { "çğıöşüÇĞİÖŞÜ".contains($0) } }
     /// Letter by letter: first with the letters چ گ پ, then with the plain Arabic ones.
     static func byRule(_ word: String) -> [String] {
         let w = Array(word.lowercased(with: Locale(identifier: "tr_TR"))), vowels = Set("aâeıiîoöuüû"), back = Set("aâıouû")

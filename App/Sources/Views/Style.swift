@@ -340,7 +340,7 @@ struct LowSheet<Content: View>: View {
     @State private var height: CGFloat = 360
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 12) { content }.padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 12).background { GeometryReader { g in Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { _, h in height = h } } } }
+        ScrollView { VStack(alignment: .leading, spacing: 12) { content }.padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 12).background { GeometryReader { g in Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { _, h in if abs(h - height) > 0.5 { height = h } } } } }
             .scrollBounceBehavior(.basedOnSize).background(Color.surface.ignoresSafeArea()).presentationDetents([.height(min(max(height, 160), 700)), .large]).presentationCornerRadius(26).presentationDragIndicator(.visible)
     }
 }
