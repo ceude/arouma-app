@@ -10,12 +10,16 @@ struct ListMarks {
 
     init(_ lines: [String]) {
         var open: [Int: [(line: Int, kind: Character)]] = [:], letters: [Int: (last: Int, Character)] = [:]
-        func close(_ i: Int) { if let b = open.removeValue(forKey: i) { settle(b[...], above: nil) } }
+        var before: [Int: Character] = [:]
+        func close(_ i: Int) { if let b = open.removeValue(forKey: i) { before[i] = b[0].kind; settle(b[...], above: nil) } }
         for (n, s) in lines.enumerated() where !s.allSatisfy(\.isWhitespace) && s.count < TextReader.maxLength {
             let m = Mark(s)
             for i in open.keys where i > m.indent { close(i) }
             switch m.style {
-            case .bullet(let c): open[m.indent, default: []].append((n, ListMarks.kind(c)))
+            case .bullet(let c):
+                // «• سالم / أبناء سالم: / - محمد / • فهد»: the mark from above the heading is back
+                let k = ListMarks.kind(c); if let a = open[m.indent]?.first?.kind, a != k, before[m.indent] == k, ListMarks.isPlain(a), ListMarks.isPlain(k) { close(m.indent); before[m.indent] = k }
+                open[m.indent, default: []].append((n, k))
             case .none:
                 // «عياله: …» between two marked names belongs to the name above
                 let w = Letters.words(String(s.prefix(40))).first ?? ""; if let k = Words.kids[w], k.form != .construct { break }
@@ -72,13 +76,13 @@ struct ListMarks {
         return (i + 1, who ? String(s.prefix { $0.isLetter }) + " " + n : n)
     }
     enum Next { case name, label, other }
-    /// Is the next line a single name, or does it begin with «الأولاد», «عياله»?
+    /// Is the next line made of names, or does it begin with «الأولاد», «عياله»?
     static func next(_ lines: [Substring], _ heads: [WhatsApp.Head], after i: Int) -> Next {
         guard let n = lines[(i + 1)...].prefix(3).firstIndex(where: { !$0.allSatisfy(\.isWhitespace) }), n < heads.count else { return .other }
         let s: String; switch heads[n] { case .none: s = String(lines[n].prefix(80)); case .message(_, let r): s = String(r.prefix(80)); case .system: return .other }
         let w = Letters.words(Mark(s).rest); guard let f = w.first else { return .other }
         if let k = Words.kids[f] ?? (f.first == "و" ? Words.kids[String(f.dropFirst())] : nil) { return k.form == .construct && w.count > 1 ? .other : .label }
-        return s.contains(where: { ":,،".contains($0) }) || w.count > 3 || w.contains { Words.kids[$0] != nil || Words.prose.contains($0) || Words.sonJoin.contains($0) } ? .other : .name
+        return s.contains(":") || w.contains { Words.kids[$0] != nil || Words.prose.contains($0) } ? .other : .name
     }
     /// The mark of a line as it is meant. `alone`: is this mark the first thing of the list, with nobody above?
     func meant(_ m: Mark, _ s: String, _ line: Int, alone: (Mark.Style) -> Bool) -> (mark: Mark, ask: Bool) {

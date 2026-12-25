@@ -66,7 +66,11 @@ struct TextReader {
             switch heads[i] {
             case .none: s = String(raw)
             case .system: continue
-            case .message(let who, let rest): if who != sender { if !goesOn(rest) { stack = [] }; sender = who }; s = rest
+            case .message(let who, let rest): 
+                s = TextReader.withoutYes(rest)
+                // «ايه», and «ايه وعلي» after «وعلي؟»: nothing new, the list goes on
+                if s != rest, s.isEmpty || lastListed.map({ let k = Letters.key(reading.entries[$0].name); return [k, "و" + k].contains(Letters.key(s)) }) ?? false { if s.isEmpty { skip(rest, .notNames) }; if trail?.line == line - 1 { trail!.line = line }; continue }
+                if who != sender { if !goesOn(s), ArabicRemarks.closing(s, end: false, titleWords: titleWords, known: known) != .talk { stack = [] }; sender = who }
             }
             if WhatsApp.isPlaceholder(s) { continue }
             nested = s.contains("&") && lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map { let a = Mark(s), b = Mark(String($0)); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
@@ -177,7 +181,10 @@ struct TextReader {
                     }
                     i -= 1; break
                 }
-                if !stack[..<i].contains(where: { $0.indent == m.indent && $0.style == m.style }) { break }        // a new kind of mark: one step deeper
+                let same = stack[..<i].last { $0.indent == m.indent && $0.style == m.style }
+                if same == nil { break }        // a new kind of mark: one step deeper
+                // «1- سالم / 2- فهد / عيال سالم: / 1- محمد»: the first line below a heading is his, unless it counts on
+                if !heading, l.open, l.kids == nil, l.style == .none, i == stack.count - 1, m.style != .number || same!.last + 1 != m.path[0] { break }
             }
             i -= 1
         }
@@ -274,6 +281,8 @@ struct TextReader {
         if isTitle(w, t) || isProse(w, t) || s.contains("://") { skip(s, .notNames); return }
         if let c = t.firstIndex(where: \.isColon), c > 0 { withColon(Array(t[..<c]), Array(t[(c + 1)...]), m, s) } else { plain(t.first?.isColon == true ? Array(t.dropFirst()) : t, m, s) }
     }
+    /// «ايه وعلي» → «وعلي». Only in a chat, and only written like this: آية is a girl's name.
+    private static func withoutYes(_ s: String) -> String { let w = s.split(separator: " ", maxSplits: 1).map(String.init); return w.first.map { ["ايه", "إيه", "أيه", "ايوه", "أيوه", "ايوا", "نعم", "اي"].contains($0) } ?? false ? w.dropFirst().first ?? "" : s }
     /// «وعلي؟»: somebody else adds a name to the list.
     private func goesOn(_ s: String) -> Bool { guard let w = Letters.words(s).first, w.first == "و", w.count > 2, !KnownNames.waw.contains(w) else { return false }; return known(String(w.dropFirst())) }
     /// A last line that may be a surname or a man: «الدريبي».
@@ -547,9 +556,11 @@ struct TextReader {
         let inline = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
         // «ذرية ناصر بن سعد» and on the next line «ناصر، أبناؤه: …»
         let titled = !explicit && p.up.isEmpty ? stack.last.flatMap { $0.open && $0.kids == nil && $0.entry >= 0 && Letters.key(reading.entries[$0.entry].name) == p.key ? $0.entry : nil } : nil
-        let at = enter(m, heading: explicit || !inline, explicit: explicit)
+        // «1- سالم» and below it «عيال سالم: …»: 2- goes on after it. Who is meant is decided below: there may be another سالم.
+        let his = m.style == .none && p.up.isEmpty && stack.last.map { !$0.open && $0.style != .none && $0.indent == m.indent && $0.entry >= 0 && Letters.key(reading.entries[$0.entry].name) == p.key } ?? false
+        let at = his ? stack.count - 1 : enter(m, heading: explicit || !inline, explicit: explicit)
         var entry: Int
-        let f = father(at)
+        let f = his ? (id: nil, sex: nil, mother: nil) : father(at)
         if let q = titled { entry = q; note(p, q) }
         else if let q = called(p) { entry = q; note(p, q) }
         else if !explicit, let q = f.id, p.up.isEmpty, let same = named["\(q)|\(p.key)"] { entry = same; note(p, same) }

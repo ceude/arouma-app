@@ -36,10 +36,12 @@ enum ArabicRemarks {
         let w = Letters.words(s); if Words.childless.contains(w) { return true }
         let t = w.map { Token(kind: .word, text: $0, key: $0) }; return about(t, 0)?.count == t.count
     }
+    /// What God is asked for. Only these: in «عوض الله يزن» the last word is a name.
+    private static let asks = ["يحفظ", "يطول", "يطيل", "يخل", "يشفي", "يهدي", "يعاف", "يبارك", "يوفق", "يسعد", "يصلح", "يعط", "يجز", "يرزق", "يستر", "يثبت", "يفرج", "يعين", "يقوي", "يجعل", "يديم", "يكرم", "ينور", "يسهل", "يغني", "يرض"]
+    private static func isAsking(_ v: String) -> Bool { asks.contains { v.hasPrefix($0) } && !KnownNames.isKnown(v) }
     /// «الله يشفيه», «الله يطول بعمره ويحفظه»: a wish for somebody alive.
     static func wish(_ t: [Token], _ i: Int) -> Int? {
-        guard key(t, i) == "الله" || key(t, i) == "والله", !["عبد", "سيف", "ضيف", "خلف", "عطا", "عون", "جار", "حمد", "نصر", "فتح"].contains(key(t, i - 1)) else { return nil }
-        let v = key(t, i + 1); guard v.first == "ي", v.count > 3, !KnownNames.isKnown(v) else { return nil }
+        guard key(t, i) == "الله" || key(t, i) == "والله", !["عبد", "سيف", "ضيف", "خلف", "عطا", "عون", "جار", "حمد", "نصر", "فتح"].contains(key(t, i - 1)), isAsking(key(t, i + 1)) else { return nil }
         var j = i + 2
         while case let k = key(t, j), wished.contains(k) || k.hasPrefix("وي") && k.count > 4 && !KnownNames.isKnown(k) && !KnownNames.isKnown(String(k.dropFirst())) { j += 1 }
         return j - i
@@ -52,16 +54,16 @@ enum ArabicRemarks {
     }
     /// «سلطان من أم خالد», «سعد أمه نورة»: the words without the mother, and her name.
     static func mother(_ t: [Token]) -> (t: [Token], name: String)? {
-        guard let i = t.indices.dropFirst().first(where: { let k = key(t, $0), n = key(t, $0 + 1); return Words.mother.contains(k) && !n.isEmpty || k == "من" && (n == "ام" && !key(t, $0 + 2).isEmpty || KnownNames.isFemale(n) || ArabicLine.wives.contains(n) && !key(t, $0 + 2).isEmpty) }), t[..<i].contains(where: \.isWord) else { return nil }
+        guard t.contains(where: { $0.isWord && Letters.hasArabic($0.text) }), let i = t.indices.dropFirst().first(where: { let k = key(t, $0), n = key(t, $0 + 1); return Words.mother.contains(k) && !n.isEmpty || k == "من" && (n == "ام" && !key(t, $0 + 2).isEmpty || KnownNames.isFemale(n) || ArabicLine.wives.contains(n) && !key(t, $0 + 2).isEmpty) }), t[..<i].contains(where: \.isWord) else { return nil }
         let a = ArabicLine.wives.contains(key(t, i + 1)) ? i + 2 : i + 1, e = t[a...].firstIndex { !$0.isWord } ?? t.count
         return (Array(t[..<i] + t[e...]), Letters.clean(t[a..<e].map(\.text).joined(separator: " ")))
     }
 
     // MARK: words that end a message
-    private static let closing = set("منقول منقوله انتهى انتهت وبس يتبع سلامتكم وسلامتكم دمتم ودمتم مشكورين وشكرا وخلاص"), signed = set("اخوكم أخوكم أختكم ابنكم ولدكم بنتكم محبكم عمكم خالكم والدكم اخوك ابنك محبك كتبه كتبها جمعه جمعها إعداد بقلم المرسل")
+    private static let closing = set("منقول منقوله انتهى انتهت وبس يتبع سلامتكم وسلامتكم دمتم ودمتم مشكورين وشكرا وخلاص"), signed = set("اخوكم أخوكم أختكم ابنكم ولدكم بنتكم محبكم عمكم خالكم والدكم اخوك ابنك محبك كتبه كتبها إعداد بقلم المرسل")
     private static let starts: [[String]] = ["ما قصرت", "صححوا", "صلوا على", "وصلوا على", "وصلى الله", "عدلوا لي", "راجعوا", "هذا اللي", "هذي اللي", "والباقي"].map { Letters.words($0) }
     /// Only as the very last line: تمام may be a man, and الكويت a word people sign with.
-    private static let last = set("تمام طيب اوكي اوك ok حلو زين صح خلاص بس نهاية النهاية الكويت السعودية الإمارات قطر البحرين عمان الرياض جدة مكة المدينة الدمام الأحساء الخبر القصيم بريدة عنيزة حائل تبوك أبها نجران الدوحة دبي أبوظبي الشارقة عجمان العين الفجيرة المنامة المحرق مسقط صلالة الجهراء الأحمدي")
+    private static let last = set("تمام طيب اوكي اوك ok حلو صح خلاص بس نهاية النهاية الكويت السعودية الإمارات قطر البحرين عمان الرياض جدة المدينة الدمام الأحساء الخبر القصيم بريدة عنيزة حائل تبوك أبها نجران الدوحة دبي أبوظبي الشارقة عجمان العين الفجيرة المنامة المحرق مسقط صلالة الجهراء الأحمدي")
     private static let tribes = set("العتيبي المطيري الشمري الدوسري القحطاني الحربي العنزي الغامدي الزهراني السبيعي الهاجري العجمي الرشيدي المري الكعبي المنصوري الظاهري الشامسي الكتبي الفلاسي المهيري الهاملي المزروعي السويدي النعيمي الكندري الشهري الأسمري القرني الخالدي التميمي الشهراني البلوي الجهني السهلي العازمي الفضلي الظفيري المهري الكثيري البوسعيدي الحارثي البلوشي الأنصاري العمري الثقفي المالكي السلمي العمودي الصيعري اليامي الوادعي البقمي العسيري الشريف")
     enum Closing: Equatable { case no, talk, surname(String), unsure }
     /// `titleWords`: the name of the family, if it is known. `end`: nothing but such lines follows.
@@ -72,7 +74,7 @@ enum ArabicRemarks {
         if w.count == 1, closing.contains(f) || f.count > 2 && f.allSatisfy({ $0 == "ه" }) || s.contains("آمين") { return .talk }
         if signed.contains(f), w.count < 6, !s.contains(where: { ":,،".contains($0) }) { return .talk }
         if starts.contains(where: { w.starts(with: $0) || w.count == $0.count && zip(w, $0).allSatisfy { $0.hasPrefix($1) } }) { return .talk }
-        if f == "الله" || f == "والله", w.count > 1, w[1].first == "ي", !["يرحم", "يغفر", "يسكن"].contains(where: { w[1].hasPrefix($0) }), !w.dropFirst().contains(where: known) { return .talk }
+        if f == "الله" || f == "والله", w.count > 1, isAsking(w[1]), !w.dropFirst().contains(where: known) { return .talk }
         guard end, w.count == 1 else { return .no }
         if tribes.contains(f) { return .surname(Letters.clean(s)) }
         if last.contains(f), !(known(f)) { return .talk }
