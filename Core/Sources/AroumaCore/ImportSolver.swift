@@ -401,7 +401,7 @@ struct Solver {
                 if case .childOfNew(let n) = a, Letters.hasLetter(n) { newFather(n, g); continue }
                 if case .leaveOut = a { for t in g { leave(t) }; continue }
             }
-            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: e[g[0]].name, names: g.map { e[$0].name }, lines: lines(g), sharedName: "", count: g.count, choices: eitherChoice(g[0]) ?? founderChoice + (g.count == 1 ? oldestChoice : []), allowsSearch: true, isTable: isTable, entries: g.map { e[$0].id }), g)
+            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: e[g[0]].name, names: g.map { e[$0].name }, lines: lines(g), sharedName: "", count: g.count, choices: eitherChoice(g[0]) ?? founderChoice + (g.count == 1 ? oldestChoice : []), allowsSearch: true, isTable: isTable, entries: g.map { e[$0].id }, reason: either.first { $0.children.contains(e[g[0]].id) }?.reason), g)
         }
         olderForefathers()
         finishSame()
@@ -423,7 +423,7 @@ struct Solver {
     }
     private func eitherChoice(_ t: Int) -> [ImportQuestion.Choice]? {
         guard let q = either.first(where: { $0.children.contains(e[t].id) }) else { return nil }
-        return q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in .init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)) } }
+        return ImportQuestion.Choice.distinct(q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in (.init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)), e[i].line) } }, isTable: isTable)
     }
     /// The most likely father of names without one, unless the user looks for another.
     private var founderChoice: [ImportQuestion.Choice] { family.rootID.map { r in let n = family.founder.isEmpty ? family[r]!.name : family.founder; return [.init(id: "root", title: Text3(ar: n, tr: n, en: n), answer: .childOf(r))] } ?? [] }
@@ -550,8 +550,8 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
     private mutating func noteUpdate(_ n: Int, _ q: Person.ID) {
         guard let p = family[q] else { return }; let x = e[n]
         let late = (x.passedAway || x.death != nil) && !p.passedAway
-        let u = ImportProposal.Update(id: q, passedAway: late, birth: p.birth == nil ? x.birth : nil, death: p.death == nil ? x.death : nil, mother: p.mother == nil ? x.mother : nil)
-        if (u.passedAway || u.birth != nil || u.death != nil || u.mother != nil), !updates.contains(where: { $0.id == q }) { updates.append(u) }
+        let u = ImportProposal.Update(id: q, passedAway: late, birth: p.birth == nil ? x.birth : nil, death: p.death == nil ? x.death : nil, mother: p.mother == nil ? x.mother : nil, note: x.note.isEmpty || Letters.fold(p.note).contains(Letters.fold(x.note)) ? nil : x.note)
+        if (u.passedAway || u.birth != nil || u.death != nil || u.mother != nil || u.note != nil), !updates.contains(where: { $0.id == q }) { updates.append(u) }
     }
     private mutating func child(_ c: Int, of p: Person.ID) {
         let m = family.childIDs(of: p).filter { personKey[$0] == key[c] }
@@ -588,7 +588,7 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         let x = e[n]
         additions.append(.init(id: x.id, name: x.name, sex: x.sex ?? .male, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: x.note, place: place, listed: !x.isReference, line: x.line))
     }
-    private mutating func updateAddition(_ n: Int) { if let i = additions.firstIndex(where: { $0.id == e[n].id }) { let a = additions[i], x = e[n]; additions[i] = .init(id: a.id, name: a.name, sex: a.sex, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: a.note, place: a.place, listed: a.listed, line: a.line) } }
+    private mutating func updateAddition(_ n: Int) { if let i = additions.firstIndex(where: { $0.id == e[n].id }) { let a = additions[i], x = e[n]; additions[i] = .init(id: a.id, name: a.name, sex: a.sex, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: x.note, place: a.place, listed: a.listed, line: a.line) } }
 
     private mutating func leave(_ t: Int) { var s = [t]; while let x = s.popLast() { leftOut.insert(e[x].id); s += kids[x] } }
 

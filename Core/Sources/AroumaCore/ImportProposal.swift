@@ -34,6 +34,8 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
     let isTable: Bool
     /// Ids of the import entries behind `names`.
     var entries: [Int] = []
+    /// Why the father is open, if there is more to say than that he is not written.
+    var reason: Text3?
     /// Should the screen offer a field for the father's name? The answer is `.childOfNew`.
     public var allowsNewFather: Bool { kind == .fatherMissing && sharedName.isEmpty && !choices.contains { if case .entry = $0.answer { return true }; return false } }
     /// Label of that field.
@@ -52,6 +54,7 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
             case .en: return "There are \(n) people named \(sharedName). Which one is the father?"
             }
         case .fatherMissing:
+            if let r = reason { return r[l] }
             if sharedName.isEmpty {
                 return many ? Text3(ar: "لم يُكتب اسم أبيهم. أبناء من هم؟", tr: "Babalarının ismi yazılmamış. Kimin çocukları?", en: "Their father is not written. Whose children are they?")[l]
                             : Text3(ar: "لم يُكتب اسم أبيه.", tr: "Babasının ismi yazılmamış.", en: "The father’s name is not written.")[l]
@@ -64,7 +67,7 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
     /// «السطر 41», "41. satır"
     public func place(_ l: Language) -> String {
         guard let n = lines.first, n > 0 else { return "" }
-        return Text3(ar: "السطر \(n)", tr: "\(n). satır", en: isTable ? "Row \(n)" : "Line \(n)")[l]
+        return Table.place(line: n, table: isTable)[l]
     }
 }
 extension ImportQuestion.Choice {
@@ -73,8 +76,8 @@ extension ImportQuestion.Choice {
         var n: [String: Int] = [:]; for x in a { n[x.choice.title.ar, default: 0] += 1 }
         return a.map { x in
             guard n[x.choice.title.ar]! > 1, x.line > 0 else { return x.choice }
-            let t = x.choice.title
-            return .init(id: x.choice.id, title: Text3(ar: t.ar + " · السطر \(x.line)", tr: t.tr + " · \(x.line). satır", en: t.en + (isTable ? " · row " : " · line ") + "\(x.line)"), answer: x.choice.answer)
+            let t = x.choice.title, p = Table.place(line: x.line, table: isTable)
+            return .init(id: x.choice.id, title: Text3(ar: t.ar + " · " + p.ar, tr: t.tr + " · " + p.tr, en: t.en + " · " + p.en.lowercased()), answer: x.choice.answer)
         }
     }
 }
@@ -122,13 +125,14 @@ public struct ImportProposal: Sendable {
         public let line: Int
     }
     /// Something the list knows about a person who is already in the tree: he passed away, a date, …
-    public struct Update: Identifiable, Hashable, Sendable { public let id: Person.ID; public let passedAway: Bool; public let birth: LifeDate?, death: LifeDate?, mother: String?
+    public struct Update: Identifiable, Hashable, Sendable { public let id: Person.ID; public let passedAway: Bool; public let birth: LifeDate?, death: LifeDate?, mother: String?; public var note: String?
         public func text(_ l: Language) -> String {
             var o: [String] = []
             if passedAway { o.append(Text3(ar: "صار: رحمه الله", tr: "Rahmetli olarak işaretlendi", en: "Now marked as passed away")[l]) }
             if let b = birth { o.append(Text3(ar: "الميلاد ", tr: "Doğum ", en: "Born ")[l] + b.text(l)) }
             if let d = death { o.append(Text3(ar: "الوفاة ", tr: "Vefat ", en: "Died ")[l] + d.text(l)) }
             if let m = mother { o.append(Text3(ar: "الأم ", tr: "Annesi ", en: "Mother ")[l] + m) }
+            if let n = note { o.append(Text3(ar: "ملاحظة: ", tr: "Not: ", en: "Note: ")[l] + n) }
             return o.joined(separator: l == .ar ? "، " : ", ")
         }
     }
@@ -275,7 +279,7 @@ public struct ImportProposal: Sendable {
             for u in plan.updates {
                 guard var p = e.family[u.id] else { continue }
                 if u.passedAway || u.death != nil { p.passedAway = true }
-                p.birth = p.birth ?? u.birth; p.death = p.death ?? u.death; p.mother = p.mother ?? u.mother; e.write(p)
+                p.birth = p.birth ?? u.birth; p.death = p.death ?? u.death; p.mother = p.mother ?? u.mother; if let n = u.note { p.note = p.note.isEmpty ? n : p.note + "، " + n }; e.write(p)
             }
             let left = plan.waiting
             e.with { f in

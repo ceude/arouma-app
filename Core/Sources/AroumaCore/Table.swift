@@ -3,16 +3,28 @@ import Foundation
 /// The cells of a list, whatever kind of file they came from.
 public struct Table: Sendable {
     public static let maxBytes = 40 << 20, maxRows = 60_000, maxColumns = 80, maxCells = 1_500_000, maxCell = 2_000
-    /// Rows and cells as text. Every row has its number in the file.
-    public private(set) var rows: [(line: Int, cells: [String])] = []
-    /// Sheets of the workbook that hold something, and the one that was read.
-    public private(set) var sheets: [String] = []
-    public private(set) var sheet = ""
+    public typealias Row = (line: Int, cells: [String])
+    /// One sheet of a workbook; any other file is one sheet without a name.
+    public struct Sheet: Sendable { public let name: String; public let hidden: Bool; public var rows: [Row] }
+    /// All sheets that hold something, the visible ones first.
+    public private(set) var sheets: [Sheet] = []
+    /// Rows and cells of all sheets as text. Every row has its number in the file; `place` tells the sheet, too.
+    public var rows: [Row] { sheets.flatMap(\.rows) }
 
-    init(rows: [[String]]) { self.rows = rows.enumerated().map { ($0 + 1, $1) } }
+    init(rows: [[String]]) { self.init(sheets: [("", rows)]) }
+    init(sheets: [(String, [[String]])]) { for (k, s) in sheets.enumerated() { self.sheets.append(Sheet(name: s.0, hidden: false, rows: s.1.enumerated().map { (k * Table.step + $0 + 1, $1) })) } }
+
+    /// The rows of the second sheet are numbered from one step on, those of the third from two steps on.
+    static let step = 10_000_000
+    /// «السطر 41», «الورقة 2، السطر 41»
+    static func place(line n: Int, table: Bool) -> Text3 {
+        let s = n / step, r = n % step
+        let t = Text3(ar: "السطر \(r)", tr: "\(r). satır", en: (table ? "Row" : "Line") + " \(r)")
+        return s == 0 ? t : Text3(ar: "الورقة \(s + 1)، " + t.ar, tr: "\(s + 1). sayfa, " + t.tr, en: "Sheet \(s + 1), " + t.en.lowercased())
+    }
 
     /// Reads .xlsx, .csv, .tsv or plain text. The contents decide, not the name.
-    /// - Parameter sheet: name of a sheet; without it the one with the most rows is taken.
+    /// - Parameter sheet: name of a sheet; without it all of them are read.
     public init(data: Data, name: String, sheet: String? = nil) throws {
         guard data.count <= Table.maxBytes else { throw FileProblem.tooBig }
         guard !data.isEmpty else { throw FileProblem.empty }
@@ -20,8 +32,8 @@ public struct Table: Sendable {
         if h.starts(with: [0x50, 0x4B]) { try readWorkbook(data, wanted: sheet) }
         else if h.starts(with: [0xD0, 0xCF, 0x11, 0xE0]) { throw Table.isLockedWorkbook(data) ? FileProblem.locked : FileProblem.oldExcel }
         else if h.starts(with: [0x25, 0x50, 0x44, 0x46]) || h.starts(with: [0xFF, 0xD8, 0xFF]) || h.starts(with: [0x89, 0x50, 0x4E, 0x47]) || h.starts(with: [0x7B, 0x5C]) { throw FileProblem.unknownKind }
-        else { rows = Table.separated(try Table.text(data)) }
-        rows = rows.map { r in var c = r.cells; while c.last?.isEmpty == true { c.removeLast() }; return (r.line, c) }
+        else { sheets = [Sheet(name: "", hidden: false, rows: Table.separated(try Table.text(data)))] }
+        for (k, s) in sheets.enumerated() { sheets[k].rows = s.rows.map { r in var c = r.cells; while c.last?.isEmpty == true { c.removeLast() }; return (k * Table.step + r.line, c) } }
         guard rows.contains(where: { $0.cells.contains(where: Letters.hasLetter) }) else { throw FileProblem.empty }
     }
     /// A workbook with a password is packed in the old container and has a stream with this name.
@@ -65,7 +77,8 @@ public struct Table: Sendable {
             if quoted {
                 if c == "\"" { if i + 1 < text.count, text[i + 1] == "\"" { cell.append(c); i += 1 } else { quoted = false } }
                 else { if c == "\n" { line += 1 }; if size < maxCell { cell.append(c == "\n" || c == "\r" ? " " : c); size += 1 } }
-            } else if c == "\"", cell.allSatisfy({ $0 == " " }), sep != nil { quoted = true; cell = String.UnicodeScalarView() }
+            // a single sign in its cell is a ditto mark («كما فوق») and opens nothing
+            } else if c == "\"", cell.allSatisfy({ $0 == " " }), sep != nil, i + 1 < text.count, text[i + 1] != sep, text[i + 1] != "\n", text[i + 1] != "\r" { quoted = true; cell = String.UnicodeScalarView() }
             else if c == sep { endCell() }
             else if c == "\n" || c == "\r" { if c == "\r", i + 1 < text.count, text[i + 1] == "\n" { i += 1 }; line += 1; endRow() }
             else if size < maxCell { cell.append(c); size += 1 }
@@ -118,17 +131,14 @@ public struct Table: Sendable {
         }
         if list.isEmpty { list = z.entries.keys.filter { $0.contains("worksheets/") && $0.hasSuffix(".xml") }.sorted().map { ($0, $0, false) } }
         let strings = try z.file(dir + "sharedStrings.xml").map(Table.strings) ?? [], dates = try z.file(dir + "styles.xml").map(Table.dateStyles) ?? []
-        var best: [(line: Int, cells: [String])] = [], total = 0
+        var total = 0
         for s in list.sorted(by: { !$0.hidden && $1.hidden }).prefix(40) {
             if let w = wanted, s.name != w { continue }
             guard let f = try z.file(s.file) else { continue }
             total += f.count; guard total <= Zip.maxTotal else { throw FileProblem.tooBig }
-            let r = Table.sheet(f, strings, dates, old1904), n = r.filter { $0.cells.contains(where: Letters.hasLetter) }.count
-            if n == 0 { continue }
-            sheets.append(s.name)
-            if best.isEmpty || n > best.filter({ $0.cells.contains(where: Letters.hasLetter) }).count && !s.hidden { best = r; sheet = s.name }
+            let r = Table.sheet(f, strings, dates, old1904)
+            if r.contains(where: { $0.cells.contains(where: Letters.hasLetter) }) { sheets.append(Sheet(name: s.name, hidden: s.hidden, rows: r)) }
         }
-        rows = best
     }
     /// Texts that several cells share; formatted pieces are joined, reading aids for Japanese are left out.
     private static func strings(_ b: [UInt8]) -> [String] {
@@ -189,7 +199,7 @@ public struct Table: Sendable {
                 if kind == "s" { v = Int(value).flatMap { strings.indices.contains($0) ? strings[$0] : nil } ?? "" }
                 else if kind == "e" { v = "" }
                 else if kind.isEmpty || kind == "n", let n = Double(value), n.isFinite {
-                    if dates.indices.contains(style), dates[style], n >= 1, n < 3_000_000 { v = day(Int(n), old1904) } else if n == n.rounded(), abs(n) < 1e15 { v = String(Int(n)) }
+                    if dates.indices.contains(style), dates[style], n >= 1, n < 3_000_000 { v = day(Int(n), old1904) } else if n == n.rounded(), abs(n) < 1e15 { v = String(Int(n)) } else if value.count > 12 { v = String(n) }          // 1.1 is kept as 1.1000000000000001
                 }
                 v = clean(v); if v.isEmpty { break }
                 while cells.count <= col { cells.append("") }
