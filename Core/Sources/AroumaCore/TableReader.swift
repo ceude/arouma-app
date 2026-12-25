@@ -548,11 +548,11 @@ struct TableReader {
                 let n = p.map { reader.reading.entries[$0].name }, two = n.count == 2
                 open.append(.init(children: [e], fathers: p, reason: Text3(ar: "الرقم \(f) مكتوب \(two ? "لاثنين" : "لأكثر من شخص"): \(Grammar.list(n, .ar)). \(two ? "أيهما" : "أيهم") أبوه؟", tr: "\(f) numarası \(two ? "iki" : "birden çok") kişiye yazılmış: \(Grammar.list(n, .tr)). Babası hangisi?", en: "Number \(f) is written for \(two ? "two" : "several") people: \(Grammar.list(n, .en)). Which one is the father?")))
             } else if !TableReader.isNothing(name), let q = father(name) { reader.reading.entries[e].father = reader.father(q) }
-            else if !TableReader.isNothing(f), let n = TableReader.place(f), n != [0], at[f] == nil { absent.append((e, f)) }
+            else if let n = TableReader.place(f), n != [0], at[f] == nil { absent.append((e, f)) }
         }
         // a number was written, but nobody carries it. The oldest one of all may have such a number, too
         if reader.reading.entries.filter({ $0.father == nil && !$0.isReference }).count > 1 { for x in absent {
-            open.append(.init(children: [x.entry], fathers: [], reason: Text3(ar: "الرقم \(x.number) غير موجود في الجدول. من أبوه؟", tr: "Tabloda \(x.number) numaralı kimse yok. Babası kim?", en: "Nobody in the table has the number \(x.number). Who is the father?")))
+            open.append(.init(children: [x.entry], fathers: [], reason: Text3(ar: "الرقم \(x.number) غير موجود في الجدول. من أبوه؟", tr: "Tabloda \(x.number) numaralı kimse yok. Babası kim?", en: "Nobody in the table has the number \(x.number). Who is the father?"), open: true))
         } }
     }
     /// «حمد، زيد» in a cell for one name: brothers. Nil: the cell names one person.

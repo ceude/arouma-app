@@ -592,7 +592,7 @@ struct Solver {
     }
     private var separateChoice: ImportQuestion.Choice { .init(id: "separate", title: Text3(ar: "ليسوا إخوة، اسأل عن كل اسم", tr: "Kardeş değiller, tek tek sor", en: "Not brothers, ask one by one"), answer: .separate) }
     private func eitherChoice(_ t: Int) -> [ImportQuestion.Choice]? {
-        guard let q = either.first(where: { $0.children.contains(e[t].id) }) else { return nil }
+        guard let q = either.first(where: { $0.children.contains(e[t].id) }), !q.fathers.isEmpty else { return nil }
         return ImportQuestion.Choice.distinct(q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in (.init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)), e[i].line) } }, isTable: isTable)
     }
     /// The most likely father of names without one, unless the user looks for another.
