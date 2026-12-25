@@ -58,7 +58,7 @@ enum Demo {
         Ibrahim son of Yusuf: Zaki, Hamdan, Jawahir
         """
         let girls: Set<String> = ["منيرة", "حصة", "نورة", "سارة", "لطيفة", "هند", "ريم", "أمل", "موضي", "دانة", "جواهر", "Münire", "Hafize", "Nur", "Sare", "Latife", "Hande", "Reyhan", "Emel", "Müge", "Dilara", "Cevahir", "Munira", "Hessa", "Noura", "Sarah", "Latifa", "Hind", "Reem", "Amal", "Maha", "Dana", "Jawahir"]
-        var e = FamilyEditor(Family(title: T.familyNameSample[l], founder: T.founderSample[l], language: l, script: script, now: Date(timeIntervalSince1970: 1_790_000_000)))
+        var e = FamilyEditor(Family(title: T.familyNameSample[l], founder: T.founderSample[l], language: l, script: script, founderPassedAway: true, now: Date(timeIntervalSince1970: 1_790_000_000)))
         guard let root = e.family.rootID else { return e.family }
         var at: [String: Person.ID] = [:]
         for (i, line) in lines.split(separator: "\n").map(String.init).enumerated() {
