@@ -196,7 +196,7 @@ struct WallPage: View {
         GeometryReader { g in
             ZStack(alignment: .top) {
                 Color.page.ignoresSafeArea()
-                Group { if let own { OwnWall(photo: own, job: job, paper: now) } else { RoomPicture(job: job, room: OrderModel.room(o.art, now), sample: app.sample(o.art)) } }
+                Group { if let own { OwnWall(photo: own, job: job, paper: now) } else { RoomPicture(job: job, room: OrderModel.room(o.art, now)) } }
                     .frame(width: g.size.width, height: max(g.size.height + g.safeAreaInsets.top - shelf + 26, 260)).clipped().ignoresSafeArea(edges: .top)
                 VStack(spacing: 0) {
                     HStack {
@@ -245,9 +245,9 @@ struct WallPage: View {
             .buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("size-\(p.id)")
     }
 }
-/// The sheet hangs in one of the approved rooms, in the light of that room.
+/// The family's own sheet in one of the approved rooms, in the light of that room; an empty frame hangs there until it is drawn.
 private struct RoomPicture: View {
-    let job: ArtJob?, room: String, sample: String
+    let job: ArtJob?, room: String
     @Environment(AppModel.self) private var app
     @State private var image: UIImage?
     @State private var shown = ""
@@ -255,7 +255,7 @@ private struct RoomPicture: View {
     var body: some View {
         ZStack {
             if let image { Image(uiImage: image).resizable().scaledToFill() } else if let u = Rooms.file(room, "jpg"), let i = UIImage(contentsOfFile: u.path) { Image(uiImage: i).resizable().scaledToFill() }
-            if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { ProgressView().controlSize(.large).tint(Color.gold) }
+            if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); Text(T.drawingArt[app.language]).plex(14, .bold).foregroundStyle(Color.ink) }.padding(.horizontal, 16).padding(.vertical, 10).background(Color.surface.opacity(0.94), in: Capsule()) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Text(T.wallPicture[app.language])).accessibilityAddTraits(.isImage)
         .task(id: id) {

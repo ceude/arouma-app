@@ -29,7 +29,7 @@ for l in ${LANGS:-ar tr en}; do
   shot $l files 5; shot $l files 12 all
   # for the pictures of the App Store (Store/pictures/make.js): a family of 300 names, as a buyer sees it
   FAMILY=$(cd "$(dirname "$0")/.." && pwd)/Store/pictures/family-$l.json
-  shot $l tree 60 all; for p in relation wall; do shot $l $p 30 all; done; for p in paste-full branches; do shot $l $p 8 all; done
+  shot $l tree 60 all; shot $l relation 30 all; shot $l wall 75 all; for p in paste-full branches; do shot $l $p 8 all; done
   FAMILY=
 done
 xcrun simctl spawn "$SIM" log show --last 60m --style compact --predicate "process == \"Arouma\" AND messageType >= 16" 2>/dev/null | tail -200 > "$OUT/log.txt" || true
