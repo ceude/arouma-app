@@ -103,7 +103,7 @@ enum Words {
 
     /// A line that starts with one of these is the title of the list.
     static let title = set("aile soy soyağacımız soyağacı sülalemiz ailemiz شجرة مشجرة عائلة أسرة قبيلة عشيرة آل نسب سلالة tree family genealogy")
-    static let titleEnd = set("ailesi soyağacı şeceresi sülalesi family tree ağacı")
+    static let titleEnd = set("ailesi soyağacı şeceresi sülalesi sülale sülalemiz ailemiz soyumuz şeceremiz family tree ağacı")
     /// A line with one of these is a message, not a list.
     static let prose = set("حياك حياكم حياكم هلا مرحبا صباح مساء بسم جزاكم وجزاكم جزاك وجزاك بارك وبارك تحياتي سلمت olsun sağol sağolun eyvallah kolay السلام عليكم وعليكم ورحمة وبركاته هذه هذا هؤلاء هاذي هذي الأسماء شكرا مشكور يا إلى كيف متى أين هل ليش وش ايش اللي الذي التي عندنا عندكم أرجو أرسل ارسل ارسلوا نسيت تأكد تأكدوا يعطيك العافية الخير اخوي أخوي عمي خالي ابوي أبوي جدي تم مرفق صورة فيديو أضف ضيف اضافة تعديل القائمة قائمة لكم لك فيه فيها ناقص باقي الباقي merhaba selam selamün aleyküm teşekkürler bunlar bunu listesi liste isimleri isimler lütfen arkadaşlar abi abla unuttum ekle eksik var yok için nasıl hello hi thanks thank please here names list missing the this that these those you your my our add forgot")
     static let conj: Set<String> = ["و", "ve", "and", "ile"]

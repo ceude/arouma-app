@@ -14,6 +14,9 @@ public struct Table: Sendable {
     init(rows: [[String]]) { self.init(sheets: [("", rows)]) }
     init(sheets: [(String, [[String]])]) { for (k, s) in sheets.enumerated() { self.sheets.append(Sheet(name: s.0, hidden: false, rows: s.1.enumerated().map { (k * Table.step + $0 + 1, $1) })) } }
 
+    /// Rows cut out of a text, with the numbers of their lines.
+    init(_ rows: [(line: Int, cells: [String])]) { sheets = [Sheet(name: "", hidden: false, rows: rows)] }
+
     /// The rows of the second sheet are numbered from one step on, those of the third from two steps on.
     static let step = 10_000_000
     /// «السطر 41», «الورقة 2، السطر 41»
