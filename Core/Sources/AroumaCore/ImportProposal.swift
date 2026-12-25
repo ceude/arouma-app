@@ -172,10 +172,15 @@ public struct ImportProposal: Sendable {
     public private(set) var alreadyThere: [Int: Person.ID] = [:]
     /// Names of the list that were left out because they stand below the same father already.
     public private(set) var known: [String] = []
-    /// How many names the user threw out because they are none.
-    public var thrownOut: Int { reading.entries.filter { leftOut.contains($0.id) && !$0.isReference }.count + (answers["read"] == .leaveOut ? reading.unread.count : 0) }
+    /// What the user threw out because it is no name. Shown on the page, so that a wrong tap is seen.
+    public var thrownOut: [String] { reading.entries.filter { leftOut.contains($0.id) && !$0.isReference }.map(\.name) + (answers["read"] == .leaveOut ? reading.unread.map(\.name) : []) }
+    /// Everything that will be added or changed, one line each: the fathers with their new children, a man who stands alone, and news about people who are there already.
+    public func news(_ l: Language) -> [String] {
+        let fathers = Set(groups.map(\.id))
+        return groups.map { $0.text(l) } + additions.filter { $0.place == .root && !fathers.contains("e\($0.id)") }.map(\.name) + updates.map { "\(Lineage.text($0.id, in: family, l, names: 2)): \($0.text(l))" }
+    }
     /// Is there anything to do: new names, news about known ones, or names that waited and are thrown out now?
-    public var canApply: Bool { if !additions.isEmpty || !updates.isEmpty { return true }; if case .entries = source { return thrownOut > 0 || !alreadyThere.isEmpty }; return false }
+    public var canApply: Bool { if !additions.isEmpty || !updates.isEmpty { return true }; if case .entries = source { return !thrownOut.isEmpty || !alreadyThere.isEmpty }; return false }
     /// Entries that wait for an answer; they are kept with the family.
     private(set) var waiting: [ImportEntry] = []
     private(set) var leftOut: Set<Int> = []

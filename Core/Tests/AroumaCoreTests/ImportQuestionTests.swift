@@ -123,11 +123,20 @@ final class ImportQuestionTests: XCTestCase {
         for (t, g) in [("Mustafa'nın çocukları Hüseyin, Ali\ntamam\nok", empty(.tr)), ("أبناء علي: فهد", f), ("أبناء جابر: فهد", f), ("خلف\nهادي", f), ("ناصر: راشد، راشد", f), ("أحفاد خالد: فهد", f), ("سعد راشد ناصر", f), ("أبناء جابر: فهد\nأبناء مبارك: بدر", f), ("ناصر\nسعد\nراشد بن سعد", f)] {
             var p = ImportProposal(text: t, into: g), n = 0; XCTAssertFalse(p.questions.isEmpty, t)
             while let q = p.questions.first, n < 9 { XCTAssertTrue(q.allowsLeaveOut); p.answer(q.id, .leaveOut); n += 1 }
-            XCTAssertTrue(p.questions.isEmpty, t); XCTAssertGreaterThan(p.thrownOut, 0, t); var e = FamilyEditor(g); try p.apply(to: &e); XCTAssertTrue(e.family.pending.isEmpty, t); if g.count > 0 { XCTAssertEqual(shape(e.family), shape(g), t) }
+            XCTAssertTrue(p.questions.isEmpty, t); XCTAssertFalse(p.thrownOut.isEmpty, t); var e = FamilyEditor(g); try p.apply(to: &e); XCTAssertTrue(e.family.pending.isEmpty, t); if g.count > 0 { XCTAssertEqual(shape(e.family), shape(g), t) }
         }
         // also when the names have been waiting with the family; names that were not in the question stay
         let r = read("أبناء جابر: فهد\nأبناء علي: بدر", into: f); var p = ImportProposal(pendingOf: r.family); XCTAssertEqual(p.questions.count, 2); let q = try XCTUnwrap(p.questions.first { $0.names == ["فهد"] })
         p.answer(q.id, .leaveOut); XCTAssertTrue(p.canApply); var e = FamilyEditor(r.family); try p.apply(to: &e); XCTAssertEqual(e.family.pending.filter { !$0.isReference }.map(\.name), ["بدر"]); XCTAssertEqual(shape(e.family), shape(f))
+    }
+
+    /// Whatever is added or changed can be read on the page before.
+    func testNewsShowsEverything() {
+        XCTAssertEqual(ImportProposal(text: "ناصر", into: empty()).news(.ar), ["ناصر"]); XCTAssertEqual(ImportProposal(text: "ناصر: راشد", into: empty()).news(.ar), ["ناصر: ابنه راشد"])
+        let p = ImportProposal(text: "ناصر: راشد (متوفى)، وليد", into: family("ناصر(راشد,خالد)")); XCTAssertEqual(p.news(.ar), ["ناصر: ابنه وليد", "راشد بن ناصر: صار: رحمه الله"])
+        for t in ["Mustafa: Hüseyin, Ali\nHüseyin: Kemal\nCan: Umut", "Mustafa\nHüseyin\nAli", "Mustafa'nın çocukları: Hüseyin (ö. 1990)"] {
+            let q = ImportProposal(text: t, into: family("Mustafa(Hüseyin)")), lines = q.news(.tr).joined(separator: "\n"); XCTAssertEqual(q.additions.filter { !lines.contains($0.name) }.map(\.name), []); XCTAssertEqual(q.canApply, !lines.isEmpty, t)
+        }
     }
 
     // MARK: a name above his children

@@ -19,6 +19,7 @@ private struct Answers: View {
                     Button { take() } label: { Text(T.addName[l]).plex(15, .bold).foregroundStyle(Color.forest).frame(minWidth: 56, minHeight: 46) }.buttonStyle(Pressed())
                 }
             }
+            if question.allowsLeaveOut { LinkButton(question.leaveOutLabel[l], size: 14.5, height: 44) { importing.answer(question.id, .leaveOut) }.accessibilityIdentifier("leave-out") }
         }
     }
     private func take() { let t = father.trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { importing.answer(question.id, .childOfNew(t)) } }
@@ -68,17 +69,19 @@ struct PastePage: View {
     @ViewBuilder private func result(_ m: Importing, _ l: Language) -> some View {
         Card(pad: 14, ground: .calm) {
             Text(m.proposal.summary(l)).plex(17, .bold).foregroundStyle(Color.ink).padding(.bottom, 4)
-            ForEach(m.proposal.groups.prefix(12)) { CheckLine($0.text(l)) }
-            if m.proposal.groups.count > 12 { Para("+\(m.proposal.groups.count - 12)", 14, color: .ink) }
+            News(importing: m)
             Known(names: m.proposal.known)
             if !m.proposal.assumedDaughters.isEmpty { Para(T.takenAsDaughters[l] + Grammar.list(m.proposal.assumedDaughters, l), 14, color: .ink) }
             if !m.proposal.unclearSex.isEmpty { Para(T.takenAsSons[l] + Grammar.list(m.proposal.unclearSex, l), 14, color: .ink) }
         }
-        if let q = m.questions.first {
+        if let q = m.current {
             VStack(alignment: .leading, spacing: 10) {
+                if q.kind != .howToRead { HStack(alignment: .firstTextBaseline) { Text(q.subject).amiri(20, bold: true); Spacer(minLength: 6); Text(q.place(l)).plex(14) }.foregroundStyle(Color.ink) }
                 Text(q.text(l)).plex(15.5, .bold, loose: true).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
                 Answers(question: q, importing: m).id(q.id)
-                if m.questions.count > 1 { Para(T.moreQuestions(m.questions.count - 1, l), 14, color: .ink) }
+                if m.questions.count > 1 {
+                    HStack(spacing: 8) { Para(T.moreQuestions(m.questions.count - 1, l), 14, color: .ink); Button { m.putOff(q.id) } label: { Text(T.notNow[l]).plex(15, .bold).foregroundStyle(Color.forest).frame(minWidth: 56, minHeight: 46) }.buttonStyle(Pressed()).accessibilityIdentifier("question-later") }
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 13).frame(maxWidth: .infinity, alignment: .leading).background(Color.question, in: RoundedRectangle(cornerRadius: 16))
         }
@@ -87,6 +90,19 @@ struct PastePage: View {
     private func add() {
         if isBranchText { let t = text; if let s = app.edit({ try $0.receive(text: t) }) { app.path = [.branches, .branchReview(s.id)] }; return }
         if let m = model, m.apply(in: app) { app.importing = nil; app.home() }
+    }
+}
+/// Everything the list adds or changes, and what was thrown out of it. The last answer can be taken back here.
+private struct News: View {
+    let importing: Importing
+    @Environment(AppModel.self) private var app
+    @State private var all = false
+    var body: some View {
+        let l = app.language, lines = importing.proposal.news(l), out = importing.proposal.thrownOut
+        ForEach(Array(lines.prefix(all ? lines.count : 12).enumerated()), id: \.offset) { CheckLine($0.element) }
+        if lines.count > 12, !all { LinkButton(T.showAll(lines.count, l), size: 14.5, height: 44) { all = true } }
+        if !out.isEmpty { Para(T.thrownOut[l] + Grammar.list(Array(out.prefix(12)), l) + (out.count > 12 ? " +\(out.count - 12)" : ""), 14, color: .ink) }
+        if importing.canTakeBack { LinkButton(T.changeAnswer[l], size: 14.5, height: 44) { importing.takeBack() }.accessibilityIdentifier("take-back") }
     }
 }
 /// Names of the list that stand in the tree already; nothing is added twice.
@@ -138,6 +154,7 @@ struct ImportPage: View {
                         }
                     }
                 }
+                if m.canAdd || m.canTakeBack { Card(pad: 14, ground: .calm) { News(importing: m) } }
                 Known(names: m.proposal.known)
                 if !m.proposal.assumedDaughters.isEmpty { Para(T.takenAsDaughters[l] + Grammar.list(Array(m.proposal.assumedDaughters.prefix(12)), l), 14, color: .ink) }
                 if !m.proposal.skipped.isEmpty { Skipped(lines: m.proposal.skipped) }
