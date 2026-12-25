@@ -134,7 +134,6 @@ enum T {
     static let hasOther = t("معه جوال آخر", "Başka telefonu var", "They have another phone")
     static let hasOtherText = t("تصله قائمة مكتوبة، يصححها ويعيدها", "Yazılı bir liste gider, düzeltip geri yollar", "They receive a written list, correct it and send it back")
     static let sendTo = t("لمن ترسله؟", "Kime gönderiyorsunuz?", "Who are you sending it to?")
-    static let sentToNobody = t("أُرسل دون اسم", "İsim yazılmadı", "Sent, no name given")
     static let branchOwn = t("أكملته بنفسي", "Bu dalı kendim tamamladım", "I completed it myself")
     static let branchNotOwn = t("لم يكتمل بعد", "Henüz tamam değil", "Not complete yet")
     static let branchCancel = t("ألغِ الإرسال", "Gönderimi iptal et", "Cancel sending")
@@ -197,6 +196,7 @@ enum T {
     static let headOfTree = t("أقدم جدّ في الشجرة", "Ağacın en eski dedesi", "Oldest ancestor of the tree")
     static let you = t("أنت", "Siz", "You")
     static let sendToElders = t("أرسل القائمة إلى كبار العائلة", "Listeyi aile büyüklerine gönder", "Send the list to the elders of the family")
+    static let checkedNext = t("راجعتُ هذه الأسماء، التالي", "Bu isimler tamam, sıradaki", "These names are checked, next")
     static let allChecked = t("راجعتُ كل الأسماء", "Bütün isimlere baktım", "I have checked every name")
     static let duplicates = t("أسماء قد تكون مكررة", "Tekrar edilmiş olabilir", "Possible duplicates")
 

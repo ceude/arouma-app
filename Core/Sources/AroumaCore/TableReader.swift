@@ -149,7 +149,7 @@ struct TableReader {
         findHeading()
         let own = heading.map { Letters.words($0) }
         rows = rows.filter { r in
-            if !own.isEmpty, r.cells.count >= own.lastIndex { !$0.isEmpty } ?? 0, zip(r.cells, own).allSatisfy({ Letters.words($0) == $1 }) { return false }                  // heading repeated on every printed page
+            if !own.isEmpty, r.cells.count >= own.lastIndex(where: { !$0.isEmpty }) ?? 0, zip(r.cells, own).allSatisfy({ Letters.words($0) == $1 }) { return false }                  // heading repeated on every printed page
             guard let f = r.cells.first(where: { !$0.isEmpty }) else { return false }
             let w = Letters.words(f)
             // «المجموع | 12», «ملاحظة: يوجد نقص في فرع زيد»

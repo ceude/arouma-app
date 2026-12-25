@@ -11,6 +11,7 @@ enum Icon: String, CaseIterable, Sendable {
     case search = "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0zM16 16l4.5 4.5"
     case plus = "M12 5v14M5 12h14"
     case share = "M12 15V4M8 7.5L12 3.5l4 4M5 12v7.5h14V12"
+    case up = "M12 19.5V5M5.5 11.5L12 5l6.500 6.500"
     case check = "M5 12.5l4.5 4.5L19 7.5"
     case grip = "M5 9h14M5 15h14"
     case mic = "M12 3.5h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h-0a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3zM5.5 11.5a6.5 6.5 0 0013 0M12 18v3"

@@ -365,12 +365,13 @@ public struct BranchRow: Identifiable, Hashable, Sendable {
         // a branch that is on its way stays in the list, wherever it hangs
         return (main + f.branches.compactMap { ids.contains($0.person) ? nil : f[$0.person] }).map { p in
             let n = f.branchCount(p.id), s = f.share(of: p.id)
+            let to = s.map { Letters.clean($0.to) }.flatMap { $0.isEmpty ? nil : $0 } ?? Text3(ar: "أُرسل دون اسم", tr: "İsim yazılmadı", en: "Sent, no name given")[l]
             let w: (String, String, Int)
             switch s?.state {
             case .own?: w = (Text3(ar: "أنت", tr: "Siz", en: "You")[l], Text3(ar: "مكتمل", tr: "Tamam", en: "Complete")[l], 3)
-            case .approved?: w = (s!.to, Text3(ar: "اعتُمد", tr: "Onaylandı", en: "Approved")[l], 3)
-            case .returned?: w = (s!.to, Text3(ar: "وصل، راجعه", tr: "Geldi, inceleyin", en: "Arrived, look at it")[l], 2)
-            case .sent?: w = (s!.to, Text3(ar: "أُرسل، ذكّره", tr: "Gönderildi, hatırlatın", en: "Sent, remind them")[l], 1)
+            case .approved?: w = (to, Text3(ar: "اعتُمد", tr: "Onaylandı", en: "Approved")[l], 3)
+            case .returned?: w = (to, Text3(ar: "وصل، راجعه", tr: "Geldi, inceleyin", en: "Arrived, look at it")[l], 2)
+            case .sent?: w = (to, Text3(ar: "أُرسل، ذكّره", tr: "Gönderildi, hatırlatın", en: "Sent, remind them")[l], 1)
             case nil: w = (Text3(ar: "لم يُرسل بعد", tr: "Henüz gönderilmedi", en: "Not sent yet")[l], "", 0)
             }
             return BranchRow(id: p.id, title: Lineage.branchName(p.name, l), size: n == 1 ? Text3(ar: "لم يبدأ", tr: "Başlamadı", en: "Not started")[l] : Grammar.count(n, .name, l), who: w.0, status: w.1, steps: w.2, share: s)

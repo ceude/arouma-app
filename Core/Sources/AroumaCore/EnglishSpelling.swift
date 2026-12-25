@@ -116,7 +116,7 @@ enum EnglishSpelling {
             let open = !s[i + 1].vowel && !s[i + 1].double && i + 2 < s.count && s[i + 2].vowel, after = beats.first { $0 > i }, u = Letters.fold(word).contains("o")
             if i == beats.first, open {
                 // «سالم» and «جمال», «هلال», «دوسري»
-                if c == "ا" ? after.map { s[$0].letters == "ي" && !s[$0].long && $0 != s.count - 1 } ?? false : c == "و" && u { o += c }
+                if c == "ا" ? after.map({ s[$0].letters == "ي" && !s[$0].long && $0 != s.count - 1 }) ?? false : c == "و" && u { o += c }
             } else if open || (c == "ا" && beats.count > 1 && after == nil) || (c == "و" && after == nil) { o += c }
         }
         return o.replacingOccurrences(of: "أا", with: "آ")

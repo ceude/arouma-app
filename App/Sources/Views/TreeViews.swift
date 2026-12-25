@@ -86,7 +86,7 @@ struct OlderSheet: View {
         let l = app.language
         Heading(app.family.map { $0.founder.isEmpty ? T.addHisFather[l] : T.addHisFather[l] + ": " + $0.founder } ?? "", 26)
         Field(T.fatherName[l], $name, hint: T.addAncestorHint[l]); LateBox(on: $late, sex: .male, wide: true)
-        BigButton(T.addName[l], enabled: Letters.hasLetter(name)) { let n = name, on = late; if app.edit(announce: true, { try $0.addAncestor(n, passedAway: on) }) != nil { done() } }.accessibilityIdentifier("add-father")
+        BigButton(T.addName[l], enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty) { let n = name, on = late; if app.edit(announce: true, { try $0.addAncestor(n, passedAway: on) }) != nil { done() } }.accessibilityIdentifier("add-father")
     }
 }
 /// Two or three tiles in a row, all as tall as the tallest; with very large letters one below the other, so that no word is broken.
