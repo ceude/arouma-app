@@ -108,6 +108,8 @@ enum T {
     static let chooseFather = t("اختر الأب", "Babasını seçin", "Choose the father")
     static let answerLater = t("يمكنك الإجابة الآن أو لاحقًا. لا يضيع أي سطر.", "Şimdi ya da sonra cevaplayabilirsiniz. Hiçbir satır kaybolmaz.", "You can answer now or later. No line is lost.")
     static let keepForLater = t("احفظها وأجيب لاحقًا", "Sakla, sonra cevaplarım", "Keep them, I will answer later")
+    static let readWithRest = t("لا يحتاج شيء جوابك. في الأسفل أسطر لم نضفها، فانظر فيها.", "Cevap bekleyen soru yok. Eklemediğimiz satırlar aşağıda, bir göz atın.", "Nothing needs your answer. The lines we left out are below, please have a look.")
+    static let unreadLines = t("كُتب في الرد أيضًا", "Cevapta ayrıca yazılanlar", "Also written in the answer")
     static let allRead = t("كل الأسطر مفهومة.", "Bütün satırlar anlaşıldı.", "Every line was understood.")
     static let knownColumns = t("عرفنا الأعمدة: ", "Sütunları tanıdık: ", "Columns found: ")
     static let chooseFile = t("اختر ملفًا", "Dosya seçin", "Choose a file")

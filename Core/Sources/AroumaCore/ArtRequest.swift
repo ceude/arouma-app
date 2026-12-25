@@ -84,7 +84,7 @@ public struct ArtRequest: Sendable {
             var k: [Person] = [], girls = 0
             for q in f.children(of: p.id) { if q.sex == .female && mode != .names { girls += 1; gone += f.branch(q.id).map(\.id) } else { k.append(q) } }
             var note = mode == .count ? Grammar.daughtersNote(girls, father: p.sex, lines, digits: digits) : ""
-            if f.showMothers, let m = p.mother.map(Letters.clean), !m.isEmpty { note += (note.isEmpty ? "" : "، ") + Text3(ar: (p.sex == .male ? "أمه " : "أمها ") + m, tr: "Annesi " + m, en: "Mother: " + m)[lines] }
+            if f.showMothers, let m = p.mother.map(Letters.clean), !m.isEmpty { note += (note.isEmpty ? "" : lines == .ar ? "، " : ", ") + Text3(ar: (p.sex == .male ? "أمه " : "أمها ") + m, tr: "Annesi " + m, en: "Mother: " + m)[lines] }
             if !note.isEmpty { notes[p.id] = note }
             shown[p.id] = k; order += k
         }

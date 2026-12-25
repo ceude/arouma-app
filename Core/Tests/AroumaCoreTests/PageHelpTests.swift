@@ -17,7 +17,7 @@ final class PageHelpTests: XCTestCase {
         XCTAssertEqual(e.family.count, 4); XCTAssertEqual(e.lastNote?.kind, .add); XCTAssertEqual(e.lastNote?.others, 2)
         e.undo(); XCTAssertEqual(e.family.count, 1)
         // one single change stays what it was
-        try e.together { e in try e.setPassedAway(r, false) }; XCTAssertTrue(e.canUndo); e.undo(); XCTAssertEqual(e.family.root?.passedAway, true)
+        try e.together { e in try e.setPassedAway(r, true) }; XCTAssertTrue(e.canUndo); e.undo(); XCTAssertEqual(e.family.root?.passedAway, false)
     }
     func testChildrenOfDaughtersAreNamed() throws {
         var e = FamilyEditor(Family(title: "الحربي", founder: "سالم", language: .ar)); let r = try XCTUnwrap(e.family.rootID)

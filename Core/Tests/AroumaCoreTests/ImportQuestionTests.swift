@@ -12,7 +12,7 @@ final class ImportQuestionTests: XCTestCase {
         XCTAssertEqual(p.questions.count, open, "\(t)\n\(p.questions.map { "\($0.names) \($0.text(.ar)) \($0.choices.map { $0.title[.ar] })" })", file: file, line: line)
         return p
     }
-    func plate(_ title: String, _ founder: String) -> Family { Family(title: title, founder: founder, language: Letters.hasArabic(founder) ? .ar : .tr) }
+    func plate(_ title: String, _ founder: String) -> Family { Family(title: title, founder: founder, language: Letters.hasArabic(founder) ? .ar : .tr, founderPassedAway: true) }
 
     // MARK: the oldest ancestor on the first line
     func testListBeginsWithTheOldestAncestor() {

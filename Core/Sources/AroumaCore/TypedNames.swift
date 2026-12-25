@@ -52,7 +52,7 @@ public enum TypedNames {
         switch r.chunk(t) {
         case .person(let m), .sibling(let m):
             n = TypedName(name: m.name, sex: m.sex, passedAway: m.dead || m.death != nil, birth: m.birth, death: m.death, mother: m.mother, note: m.note)
-            if let c = m.called { n.name += " " + c; n.note = n.note == c ? "" : n.note.replacingOccurrences(of: c + "، ", with: "").replacingOccurrences(of: "، " + c, with: "") }          // «حصة أم خالد» stays the name
+            if let c = m.called { n.name += " " + c; n.note = n.note == c ? "" : ["، ", ", "].reduce(n.note) { $0.replacingOccurrences(of: c + $1, with: "").replacingOccurrences(of: $1 + c, with: "") } }          // «حصة أم خالد» stays the name
             if let a = t.first, a.isWord, a.text.count == 1, Letters.titles.contains(a.key), t.count > 1 { n.name = a.text + ". " + n.name }          // «د. محمد»
             if let u = m.up.first, !isFather(u.name, father, f) {
                 // somebody else's child: a grandson goes below his own father, anybody else is asked about
@@ -74,7 +74,7 @@ public enum TypedNames {
         case .born(let d): n.birth = n.birth ?? d
         case .died(let d): n.death = n.death ?? d; n.passedAway = true
         case .date(let d): if n.passedAway { n.death = n.death ?? d } else { n.birth = n.birth ?? d }
-        case .remark(let dead): n.note += (n.note.isEmpty ? "" : "، ") + x.text; if dead { n.passedAway = true }
+        case .remark(let dead): n.note = Letters.noted(n.note, x.text); if dead { n.passedAway = true }
         default: break
         } }
     }

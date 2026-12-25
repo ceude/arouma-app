@@ -135,7 +135,7 @@ struct ImportPage: View {
         if let m = app.importing {
             let file: String? = { if case .file(let n) = m.source { return n }; return nil }()
             Page(spacing: 12) { Header((file == nil ? T.openQuestions : T.wayExcel)[l]) } content: {
-                VStack(alignment: .leading, spacing: 4) { Heading(m.proposal.summary(l), 29); Para(T.linesLeft(m.questions.count, l), 16, color: .ink) }
+                VStack(alignment: .leading, spacing: 4) { Heading(m.proposal.summary(l), 29); Para(m.questions.isEmpty && !m.proposal.skipped.isEmpty ? T.readWithRest[l] : T.linesLeft(m.questions.count, l), 16, color: .ink) }
                 if let file {
                     HStack(spacing: 12) {
                         IconView(.sheet, 24).foregroundStyle(Color.forest)

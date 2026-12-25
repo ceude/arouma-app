@@ -256,12 +256,12 @@ final class TreeSurface: UIScrollView, UIScrollViewDelegate {
 struct NamesPage: View {
     let start: Person.ID?
     @Environment(AppModel.self) private var app
-    /// Nil: the oldest ancestor and his children.
+    /// Nil: the oldest ancestor down to the brothers with whom the branches begin.
     @State private var branch: Person.ID?
     @State private var checked: Set<Person.ID> = []
     @State private var begun = false
     var body: some View {
-        let l = app.language, f = app.present, root = f.rootID ?? 0, heads = f.children(of: root).filter { !f.childIDs(of: $0.id).isEmpty }, now = heads.first { $0.id == branch }, parts = [root] + heads.map(\.id), here = now?.id ?? root
+        let l = app.language, f = app.present, root = f.rootID ?? 0, top = f.branchTop ?? root, heads = f.children(of: top).filter { !f.childIDs(of: $0.id).isEmpty }, now = heads.first { $0.id == branch }, parts = [root] + heads.map(\.id), here = now?.id ?? root
         VStack(spacing: 0) {
             Header(T.nameList[l])
             VStack(alignment: .leading, spacing: 10) {
@@ -283,7 +283,7 @@ struct NamesPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let p = f[here] { part((now == nil ? T.headOfTree : T.headOfBranch)[l], [p], f, l) }
-                    ForEach(now == nil ? Array(NameList.sections(f, l).prefix(1)) : NameList.sections(f, branch: here, l)) { s in part(s.title, s.people, below: s.id, f, l) }
+                    ForEach(now == nil ? Array(NameList.sections(f, l).prefix(max(1, f.generation(of: top)))) : NameList.sections(f, branch: here, l)) { s in part(s.title, s.people, below: s.id, f, l) }
                     ForEach(DuplicatePair.find(in: f, limit: 6)) { d in
                         Button { app.go(.editPerson(d.first)) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text(T.duplicates[l]).plex(14, .bold); Text(d.text(in: f, l)).plex(15) }.multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.ink).padding(14).background(Color.question, in: RoundedRectangle(cornerRadius: 16)) }.buttonStyle(Pressed()).padding(.top, 12)
                     }

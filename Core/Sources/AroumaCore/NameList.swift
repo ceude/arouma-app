@@ -19,11 +19,17 @@ public enum NameList {
     public static func branchHeadline(_ id: Person.ID, in f: Family, _ l: Language) -> String { Lineage.branchName(f[id]?.name ?? "", l) + Text3(ar: "، ", tr: ", ", en: ", ")[l] + Grammar.count(f.branchCount(id), .name, l) }
 
     /// The list for the elders. It can be pasted back into the app.
+    /// «الفهيد» alone would be read as a person when the message is pasted somewhere: «شجرة الفهيد», "Çınar soyağacı".
+    private static func heading(_ t: String) -> String {
+        let w = Letters.words(t); guard Letters.hasLetter(t), !w.contains(where: { ["ال", "عايله", "عائله", "اسره", "شجره", "بنو", "بني", "قبيله", "ailesi", "soyagaci", "sulalesi", "family", "tree"].contains($0) }) else { return Letters.hasLetter(t) ? t : "" }
+        return Letters.hasArabic(t) ? "شجرة " + t : t + " ailesi"
+    }
     public static func message(_ f: Family, branch: Person.ID? = nil, _ l: Language) -> String {
         guard let r = branch ?? f.rootID else { return "" }
         let late = Text3(ar: "رحمه الله", tr: "rahmetli", en: "deceased")[l], lateF = Text3(ar: "رحمها الله", tr: "rahmetli", en: "deceased")[l], comma = l == .ar ? "، " : ", "
         func name(_ p: Person) -> String { p.name + (p.passedAway ? " (\(p.sex == .male ? late : lateF))" : "") }
-        var o = ["*\(branch == nil ? f.title : branchHeadline(r, in: f, l))*", ""]
+        let title = branch == nil ? heading(f.title) : branchHeadline(r, in: f, l)
+        var o = title.isEmpty ? [] : ["*\(title)*", ""]
         if let p = f[r], p.passedAway || f.childIDs(of: r).isEmpty { o.append(name(p)) }
         for s in sections(f, branch: r, l) { o.append("*\(s.title)*: " + s.people.map(name).joined(separator: comma)) }
         return o.joined(separator: "\n")

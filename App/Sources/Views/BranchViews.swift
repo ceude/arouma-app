@@ -128,6 +128,8 @@ struct BranchReviewPage: View {
                         if !all && m.review.changes.count > 5 { RowButton(T.allChanges[l] + " (\(m.review.changes.count))", last: true, tint: .forest) { withAnimation { all = true } } }
                     }
                 }
+                // what the relative wrote and the app could not place: he should not think that it was read
+                if !m.review.unread.isEmpty { Card { VStack(alignment: .leading, spacing: 8) { Text(T.unreadLines[l]).plex(15, .bold); ForEach(Array(m.review.unread.enumerated()), id: \.offset) { Text($0.element).amiri(18).textSelection(.enabled) } }.foregroundStyle(Color.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8) } }
             }
         } foot: {
             if let m = model { VStack(spacing: 4) { BigButton(T.approveBranch[l]) { if m.approve(in: app) { app.back() } }.accessibilityIdentifier("approve"); LinkButton(T.backWithNote[l], icon: .chat) { noting = true } } }

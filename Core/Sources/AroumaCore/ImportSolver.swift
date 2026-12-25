@@ -215,7 +215,7 @@ struct Solver {
         rep[r] = c; since[c] = min(since[c], since[r]); unclear[r] = false; candidates[r] = nil; if headings.contains(e[r].id) { headings.insert(e[c].id) }
         e[c].passedAway = e[c].passedAway || e[r].passedAway; e[c].birth = e[c].birth ?? e[r].birth; e[c].death = e[c].death ?? e[r].death; e[c].mother = e[c].mother ?? e[r].mother; e[c].sex = e[c].sex ?? e[r].sex
         if bound[c] == nil { bound[c] = bound[r] }
-        if !e[r].note.isEmpty, e[r].note != e[c].note { e[c].note += (e[c].note.isEmpty ? "" : "، ") + e[r].note }
+        if !e[r].note.isEmpty, e[r].note != e[c].note { e[c].note = Letters.noted(e[c].note, e[r].note) }
         if e[c].isReference && !e[r].isReference { e[c].isReference = false }
     }
     /// Ties a node to a person, and the fathers named above him to that person's fathers.
@@ -553,7 +553,7 @@ struct Solver {
             else { choices = c == "f" ? above(t) : []; choices += founderChoice.filter { f in !choices.contains { $0.answer == f.answer } }; if c == "h" || !many { choices += oldestChoice(many ? t : nil) } }
             if many, !closed { choices.append(separateChoice) }
             let names = a.map { e[$0].name }
-            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: ImportQuestion.subject(names, family.language), names: names, lines: lines(a), sharedName: "", count: a.count, choices: choices, allowsSearch: true, isTable: isTable, entries: a.map { e[$0].id }, elder: elder, isClosed: closed), a)
+            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: ImportQuestion.subject(names, family.language), names: names, lines: lines(a), sharedName: "", count: a.count, choices: choices, allowsSearch: true, isTable: isTable, entries: a.map { e[$0].id }, elder: elder, isClosed: closed, reason: either.first { $0.children.contains(e[t].id) }?.reason), a)
         }
     }
     /// «أحفاد خالد: فهد، سعد»: his name, and his sons to choose from.
@@ -593,7 +593,7 @@ struct Solver {
     private var separateChoice: ImportQuestion.Choice { .init(id: "separate", title: Text3(ar: "ليسوا إخوة، اسأل عن كل اسم", tr: "Kardeş değiller, tek tek sor", en: "Not brothers, ask one by one"), answer: .separate) }
     private func eitherChoice(_ t: Int) -> [ImportQuestion.Choice]? {
         guard let q = either.first(where: { $0.children.contains(e[t].id) }) else { return nil }
-        return q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in .init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)) } }
+        return ImportQuestion.Choice.distinct(q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in (.init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)), e[i].line) } }, isTable: isTable)
     }
     /// The most likely father of names without one, unless the user looks for another.
     private var founderChoice: [ImportQuestion.Choice] { family.rootID.map { r in let n = family.founder.isEmpty ? family[r]!.name : family.founder; return [.init(id: "root", title: Text3(ar: n, tr: n, en: n), answer: .childOf(r))] } ?? begun.map { [entryChoice($0)] } ?? [] }
@@ -723,8 +723,8 @@ struct Solver {
     private mutating func noteUpdate(_ n: Int, _ q: Person.ID) {
         guard let p = family[q] else { return }; let x = e[n]
         let late = (x.passedAway || x.death != nil) && !p.passedAway
-        let u = ImportProposal.Update(id: q, passedAway: late, birth: p.birth == nil ? x.birth : nil, death: p.death == nil ? x.death : nil, mother: p.mother == nil ? x.mother : nil)
-        if (u.passedAway || u.birth != nil || u.death != nil || u.mother != nil), !updates.contains(where: { $0.id == q }) { updates.append(u) }
+        let u = ImportProposal.Update(id: q, passedAway: late, birth: p.birth == nil ? x.birth : nil, death: p.death == nil ? x.death : nil, mother: p.mother == nil ? x.mother : nil, note: x.note.isEmpty || Letters.fold(p.note).contains(Letters.fold(x.note)) ? nil : x.note)
+        if (u.passedAway || u.birth != nil || u.death != nil || u.mother != nil || u.note != nil), !updates.contains(where: { $0.id == q }) { updates.append(u) }
     }
     /// The names above him said nothing about his father: the user did, or the page he comes from.
     private mutating func child(_ c: Int, of p: Person.ID) {
@@ -776,7 +776,7 @@ struct Solver {
         let x = e[n]
         additions.append(.init(id: x.id, name: x.name, sex: x.sex ?? .male, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: x.note, place: place, listed: !x.isReference, line: x.line))
     }
-    private mutating func updateAddition(_ n: Int) { if let i = additions.firstIndex(where: { $0.id == e[n].id }) { let a = additions[i], x = e[n]; additions[i] = .init(id: a.id, name: a.name, sex: a.sex, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: a.note, place: a.place, listed: a.listed, line: a.line) } }
+    private mutating func updateAddition(_ n: Int) { if let i = additions.firstIndex(where: { $0.id == e[n].id }) { let a = additions[i], x = e[n]; additions[i] = .init(id: a.id, name: a.name, sex: a.sex, passedAway: x.passedAway || x.death != nil, birth: x.birth, death: x.death, mother: x.mother, note: x.note, place: a.place, listed: a.listed, line: a.line) } }
 
     private mutating func leave(_ t: Int) { var s = [t]; while let x = s.popLast() { leftOut.insert(e[x].id); s += kids[x] } }
 

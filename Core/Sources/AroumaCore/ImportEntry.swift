@@ -45,19 +45,22 @@ public struct ImportEntry: Codable, Hashable, Sendable, Identifiable {
 
 /// A line that could not be used, with the reason. Shown to the user, never dropped in silence.
 public struct SkippedLine: Hashable, Sendable, Identifiable {
-    public enum Reason: Sendable { case notNames, wife, empty, noName, tooMuch
+    public enum Reason: Sendable { case notNames, wife, empty, noName, tooMuch, column, hidden
         public var text: Text3 {
             switch self {
             case .notNames, .empty, .noName: return Text3(ar: "لم نجد فيه اسمًا", tr: "İsim bulunamadı", en: "No name found")
             case .wife: return Text3(ar: "زوجة، ولا تُكتب في الشجرة", tr: "Eş, ağaca yazılmaz", en: "A spouse, not written in the tree")
             case .tooMuch: return Text3(ar: "أطول مما نستطيع قراءته مرة واحدة", tr: "Bir seferde okunamayacak kadar uzun", en: "Too long to read at once")
+            case .column: return Text3(ar: "لم نعرف صلة هذه الأسماء بالباقين. اكتب فوق العمود: الاسم أو الأب أو الأبناء", tr: "Bu isimlerin diğerleriyle bağı anlaşılamadı. Sütunun üstüne İsim, Baba ya da Çocuklar yazın", en: "We could not tell how these names belong to the others. Write Name, Father or Children above the column")
+            case .hidden: return Text3(ar: "ورقة مخفية لم نقرأها", tr: "Gizli sayfa, okunmadı", en: "A hidden sheet, not read")
             }
         }
     }
     public let line: Int
     public let text: String
     public let reason: Reason
-    public var id: Int { line }
+    /// Two columns can be left out in one line.
+    public var id: String { "\(line) \(text)" }
 }
 
 /// Everything a reader found.
@@ -78,6 +81,8 @@ public struct ImportReading: Sendable {
     /// Which columns of a table were understood, e.g. «الاسم، الأب، الوفاة».
     public var columns: [Text3] = []
     public var isTable = false
+    /// Headings of the columns that hold names and were not used. Each of them is in `skipped`, too.
+    public var unusedColumns: [String] = []
     /// Names that stand side by side in a numbered or marked list without a father: entry id → number of the list.
     var peers: [Int: Int] = [:]
     /// Men whose children were announced («أبناء ناصر: …»), unlike forefathers who are only named inside a lineage.
@@ -86,5 +91,8 @@ public struct ImportReading: Sendable {
     var restated: Set<Int> = []
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
     var either: [Either] = []
-    struct Either: Sendable { var children: [Int], fathers: [Int] }
+    struct Either: Sendable { var children: [Int], fathers: [Int]
+        /// Why it is open, as a question: «الرقم 3 مكتوب لاثنين: زيد وسعد. أيهما أبوه؟»
+        var reason: Text3?
+    }
 }

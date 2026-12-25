@@ -36,7 +36,7 @@ struct TextReader {
         /// Fathers, nearest first.
         var up: [Mention] = []
         var key: String { Letters.key(name) }
-        mutating func add(note n: String) { if !n.isEmpty { note += (note.isEmpty ? "" : "، ") + n } }
+        mutating func add(note n: String) { note = Letters.noted(note, n) }
         mutating func take(_ k: Token.Kind) {
             switch k {
             case .dead: dead = true
