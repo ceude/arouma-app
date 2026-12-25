@@ -57,6 +57,17 @@ const Bits& bitmap(char32_t c) {
 }
 constexpr double S0 = .62;
 double kern(char32_t a, char32_t b) { static const struct { char a, b; double k; } K[] = {{'L', 'T', -2.2}, {'L', 'V', -1.5}, {'L', 'Y', -1.6}, {'F', 'A', -1}, {'T', 'A', -1}, {'Y', 'A', -1}, {'V', 'A', -.6}, {'A', 'V', -.6}, {'A', 'T', -1}, {'A', 'Y', -1}}; for (auto& q : K) if (char32_t(q.a) == a && char32_t(q.b) == b) return q.k; return 0; }
+bool joins(char32_t c) { return U32(U"بتثنيیپجحخچسشصضطظعغفقكکگلمهئـ").find(c) != U32::npos; }      // to the letter after it
+/// Places where this font lets a dot leave its letter. In front of ج ح خ چ it lifts a tooth over their stroke; the dots of ي have no place there and are set upright beside the tooth, where يحيى reads تحيى. A short stretch of the line keeps the tooth down and its dots clear of the leg of ج. The same for the dot of ب before a last ج ح خ (مصبح), and before چ. After ر and ز the dot of ب would hang on their tail (ربيع, زبير): a hair of air.
+U32 clear_dots(U32 u) {
+    auto hah = [](char32_t c) { return c == U'ج' || c == U'ح' || c == U'خ' || c == U'چ'; };
+    for (size_t i = u.size(); i-- > 0;) {
+        const char32_t c = u[i], n = i + 1 < u.size() ? u[i + 1] : 0, p = i ? u[i - 1] : 0; const bool first = !joins(p), last = i + 2 >= u.size() || u[i + 2] == U' ';
+        if (hah(n) && ((first && (c == U'ي' || c == U'ی' || c == U'پ')) || (n == U'چ' && (c == U'ب' || c == U'پ')) || (!first && last && c == U'ب'))) u.insert(u.begin() + long(i) + 1, U'\u0640');
+        if (c == U'ب' && (p == U'ر' || p == U'ز' || p == U'ژ')) u.insert(u.begin() + long(i), U'\u200A');
+    }
+    return u;
+}
 }  // namespace
 Cells cells(const std::string& t, bool tr) { Cells o; int x = 0; for (char32_t c : upper(t, tr)) { if (c == ' ') { x += 4; continue; } auto& b = bitmap(c); for (auto [i, j] : b.on) o.at.push_back({x + i, j}); x += b.w + 1; } o.w = x - 1; return o; }
 Path cell_path(const Cells& C, double k, double cx, double cy) {
@@ -75,8 +86,8 @@ Path latin_strokes(const std::string& t, bool tr, double sx, double w, double ga
 }
 Path latin_line(const std::string& t, bool tr, double cx, double cy, double z) { Path p = latin_strokes(t, tr, 1.05, 2.0, 1.6); double k = z * .56 / 10; Path q = xform(p, Mat::Scale(float(k), float(k))); auto b = tight(q); return moved(q, cx - (b.left() + b.right()) / 2, cy + 5 * k); }
 Path thread_text(const std::string& t, double size, double cx, double cy, double wght) {
-    U32 u = decode(t); Feature f{"cv01", {}, 1}; Feats fs; for (size_t i = 0; i < u.size(); i++) if (u[i] == 0x647 || u[i] == 0x629) fs.push_back({"cv01", {int(i), int(i) + 1}, 1});   // plain heh and teh marbuta
-    TextOpt o; o.size = size; o.cx = cx; o.cy = cy; if (font_covers(t, "ReemKufi.ttf")) { o.feats = fs; o.var = {{"wght", wght}}; return text_path(t, "ReemKufi.ttf", o); } o.size = size * 1.05; return text_path(t, "Amiri-Bold.ttf", o);
+    const U32 u = clear_dots(decode(t)); Feats fs; for (size_t i = 0; i < u.size(); i++) { if (u[i] == 0x647 || u[i] == 0x629) fs.push_back({"cv01", {int(i), int(i) + 1}, 1}); if ((u[i] == U'ت' || u[i] == U'ث' || u[i] == U'ن') && i + 1 < u.size() && u[i + 1] == U'خ') fs.push_back({"rclt", {int(i), int(i) + 1}, 0}); }   // plain heh and teh marbuta; dots of ت before خ side by side, not one over the other
+    TextOpt o; o.size = size; o.cx = cx; o.cy = cy; if (font_covers(t, "ReemKufi.ttf")) { o.feats = fs; o.var = {{"wght", wght}}; return text_path(to_utf8({u.begin(), u.end()}), "ReemKufi.ttf", o); } o.size = size * 1.05; return text_path(t, "Amiri-Bold.ttf", o);
 }
 Path fit_box(const Path& p, double cx, double cy, double w, double h) { auto b = tight(p); if (b.isEmpty()) return p; double k = std::min(w > 0 ? w / b.width() : 1e9, h > 0 ? h / b.height() : 1e9); Path q = xform(p, Mat::Scale(float(k), float(k))); b = tight(q); return moved(q, cx - (b.left() + b.right()) / 2, cy - (b.top() + b.bottom()) / 2); }
 }  // namespace ar::sadu
