@@ -181,6 +181,7 @@ enum T {
     static let navigation = t("التنقل", "Gezinme", "Navigation")
     static let drawing = t("نرسم شجرتكم", "Ağacınız çiziliyor", "Drawing your tree")
     static let drawingArt = t("نرسم لوحتكم", "Tablonuz çiziliyor", "Drawing your artwork")
+    static let tooManyNames = t("أسماء عائلتكم أكثر مما تتسع له هذه اللوحة. اختر لوحة أخرى.", "Aileniz bu tabloya sığmayacak kadar kalabalık. Başka bir tablo seçin.", "Your family has more names than this artwork can hold. Please choose another one.")
     static let drawFailed = t("لم نتمكن من الرسم هذه المرة.", "Bu sefer çizilemedi.", "The drawing did not work this time.")
     static let treePicture = t("شجرة العائلة مرسومة. اضغط اسمًا لتفتح بطاقته.", "Çizilmiş aile ağacı. Kartını açmak için bir isme dokunun.", "The drawn family tree. Tap a name to open its card.")
     static let nextStep = t("أكمل الأسماء، أو اختر لوحتك من «اللوحات».", "İsimleri tamamlayın ya da “Tablolar”dan tablonuzu seçin.", "Complete the names, or choose your artwork under “Artworks”.")

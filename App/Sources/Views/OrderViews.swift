@@ -265,7 +265,7 @@ private struct RoomPicture: View {
     var body: some View {
         ZStack {
             if let image { Image(uiImage: image).resizable().scaledToFill() } else if let u = Rooms.file(room, "jpg"), let i = UIImage(contentsOfFile: u.path) { Image(uiImage: i).resizable().scaledToFill() }
-            if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); Text(T.drawingArt[app.language]).plex(14, .bold).foregroundStyle(Color.ink) }.padding(.horizontal, 16).padding(.vertical, 10).background(Color.surface.opacity(0.94), in: Capsule()) }
+            if failed { Text(app.order.sorry(app.language)).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); Text(T.drawingArt[app.language]).plex(14, .bold).foregroundStyle(Color.ink) }.padding(.horizontal, 16).padding(.vertical, 10).background(Color.surface.opacity(0.94), in: Capsule()) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Text(T.wallPicture[app.language])).accessibilityAddTraits(.isImage)
         .task(id: id) {
@@ -316,7 +316,7 @@ struct CheckPage: View {
         Page(spacing: 10) { StepHeader(route: .check) } content: {
             Heading(T.checkTitle[l], 30)
             GeometryReader { g in
-                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else if failed { Text(T.drawFailed[l]).plex(14, .bold).foregroundStyle(Color.ink) } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
+                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else if failed { Text(o.sorry(l)).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(20) } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
                     .task(id: (job.map { $0.key + app.shop.look($0.art, app.language).tag } ?? "") + p.id) { await cut(job, p, g.size, f) }
             }
             .frame(height: 262).padding(.horizontal, -22)
@@ -332,7 +332,7 @@ struct CheckPage: View {
                 }
             }
         } foot: {
-            BigButton(T.checkedGoOn[l]) { if app.shop.owns(o.art) { app.files.art = o.art; app.home(.files) } else { app.go(.buy) } }.accessibilityIdentifier("next")
+            BigButton(T.checkedGoOn[l], enabled: !o.cannotBeMade || app.shop.owns(o.art)) { if app.shop.owns(o.art) { app.files.art = o.art; app.home(.files) } else { app.go(.buy) } }.accessibilityIdentifier("next")
         }
         .task(id: o.previewJob?.layoutKey) { await o.measure() }
     }
