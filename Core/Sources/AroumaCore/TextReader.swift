@@ -134,6 +134,8 @@ struct TextReader {
         var kids: (indent: Int, style: Mark.Style)?, plainKids = 0, namedKids = 0
         /// Place in `reading.either`, if the father is one of two men.
         var either: Int?
+        /// «أحفاد خالد»: whose grandchildren follow (`ImportEntry.grandfather`).
+        var elder: Int?
     }
     private var stack: [Level] = [], paths: [[Int]: Int] = [:], allOnes = false
 
@@ -167,8 +169,8 @@ struct TextReader {
         if i >= 0, stack[i].kids == nil { stack[i].kids = (m.indent, m.style) }
         return i
     }
-    private mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false) {
-        stack.append(Level(indent: m.indent, style: m.style, last: m.path.last ?? 0, path: m.path, entry: entry, open: open, label: label, sex: sex, grand: grand, mother: open ? wife : nil))
+    private mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false, elder: Int? = nil) {
+        stack.append(Level(indent: m.indent, style: m.style, last: m.path.last ?? 0, path: m.path, entry: entry, open: open, label: label, sex: sex, grand: grand, mother: open ? wife : nil, elder: elder))
         if wife != nil, entry >= 0 { husband = entry }
         if !m.path.isEmpty, entry >= 0 { paths[m.path] = entry; reading.numbers[entry] = m.path.map(String.init).joined(separator: ".") }
     }
@@ -482,10 +484,11 @@ struct TextReader {
         if explicit { list += 1; generation = nil }
         reading.headings.insert(entry)
         if outer.map({ named["\($0)|\(p.key)"] == nil }) ?? true { outer = entry }
-        if k.grand { entry = -1 }
-        push(m, entry, open: !inline, sex: inline ? nil : k.sex)
-        if inline { list(r, father: entry < 0 ? nil : entry, sex: k.sex, mother: wife, line: "") }
+        let elder = k.grand ? entry : nil; if k.grand { entry = -1 }
+        push(m, entry, open: !inline, sex: inline ? nil : k.sex, elder: elder)
+        if inline { grandchildren(list(r, father: entry < 0 ? nil : entry, sex: k.sex, mother: wife, line: ""), of: elder) }
     }
+    private mutating func grandchildren(_ made: [Int], of elder: Int?) { if let g = elder { for e in made where reading.entries[e].father == nil { reading.entries[e].grandfather = g } } }
     private mutating func peer(_ e: [Int], _ m: Mark) {
         guard m.style != .none, m.path.count < 2 else { return }
         if m.path == [1], !allOnes { list += 1 }
@@ -514,12 +517,14 @@ struct TextReader {
                 return
             }
         }
-        guard let e = stack.last?.entry else { if r.contains(where: \.isWord) { brothers(list(r, father: nil, sex: k.sex, line: s)) } else { push(m, -1, open: true, label: true, sex: k.sex) }; return }
+        guard let e = stack.last?.entry else {
+            if r.contains(where: \.isWord) { let made = list(r, father: nil, sex: k.sex, line: s); brothers(made); grandchildren(made, of: k.grand ? -1 : nil) } else { push(m, -1, open: true, label: true, sex: k.sex, elder: k.grand ? -1 : nil) }; return
+        }
         subject(e, k, r, m, s)
     }
     private mutating func subject(_ e: Int, _ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
-        if r.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { list(r, father: e < 0 || k.grand ? nil : e, sex: k.sex, mother: wife, line: s) }
-        else { push(m, k.grand ? -1 : e, open: true, label: true, sex: k.sex) }
+        if r.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { grandchildren(list(r, father: e < 0 || k.grand ? nil : e, sex: k.sex, mother: wife, line: s), of: k.grand ? e : nil) }
+        else { push(m, k.grand ? -1 : e, open: true, label: true, sex: k.sex, elder: k.grand ? e : nil) }
     }
     /// Children of a list who have a line «وله: …» of their own.
     private var labelled: [Int: Set<Int>] = [:]
@@ -591,6 +596,7 @@ struct TextReader {
         if at >= 0, let x = stack[at].either { reading.either[x].children += made }
         else if f.id == nil, m.style == .none, made.count > 1 { brothers(made) }
         else if f.id == nil { peer(made.filter { reading.entries[$0].father == nil }, m) }
+        if at >= 0 { grandchildren(made, of: stack[at].elder) }
         push(m, made.count == 1 ? made[0] : -1)
     }
     /// Words such as "are", "from", numbers and signs at the edges.

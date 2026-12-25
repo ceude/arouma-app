@@ -8,6 +8,8 @@ import Foundation
 /// Wherever more than one person fits, a question is asked and the names below wait for the answer.
 struct Solver {
     let entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int], either: [ImportReading.Either]
+    /// Lines that hold no names; they do not separate the lines around them. Nil: names that waited, they are no list.
+    let passed: Set<Int>?
     private var headings: Set<Int>, restated: Set<Int>
     // result
     var additions: [ImportProposal.NewPerson] = [], updates: [ImportProposal.Update] = [], groups: [ImportProposal.Group] = [], questions: [ImportQuestion] = []
@@ -23,14 +25,16 @@ struct Solver {
     private var bound: [Person.ID?] = [], unclear: [Bool] = [], candidates: [Int: [Candidate]] = [:], absorbed: Set<Int> = []
     private enum Candidate: Hashable { case person(Person.ID), node(Int) }
     private enum Fit { case no, open, whole }
+    /// New people by their place and name, so that nobody gets the same child twice.
+    private var placed: [ImportProposal.Place: [Int: Int]] = [:], done: Set<Int> = []
     // the tree
     private var keys = KeyCache(), personKey: [Person.ID: Int] = [:], byName: [Int: [Person.ID]] = [:], founderExtra: [Int] = []
     private var nodesByName: [Int: [Int]] = [:]
     /// Older forefathers named above the oldest ancestor of the tree: lowest node.
     private var above: Int?
 
-    init(entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int] = [:], either: [ImportReading.Either] = [], headings: Set<Int> = [], restated: Set<Int> = []) {
-        self.headings = headings; self.restated = restated
+    init(entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int] = [:], either: [ImportReading.Either] = [], headings: Set<Int> = [], restated: Set<Int> = [], passed: Set<Int>? = []) {
+        self.passed = passed; self.headings = headings; self.restated = restated
         self.peers = peers; self.either = either.filter { !$0.children.isEmpty }
         self.entries = entries; self.family = family; self.context = context.flatMap { family.contains($0) ? $0 : nil }; self.answers = answers; self.isTable = isTable; e = entries
     }
@@ -42,17 +46,17 @@ struct Solver {
     private func listed(_ i: Int) -> Bool { !e[i].isReference }
 
     mutating func run() {
-        let n = e.count; guard n > 0 else { return }
+        guard !e.isEmpty else { return }
         prepare()
         tieFounder()
         mergeMentions()
         buildKids()
         placeTops()
-        _ = n
     }
 
     private mutating func prepare() {
-        let at = Dictionary(e.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        typed()
+        at = Dictionary(e.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         key = e.map { keys.id($0.name) }; rep = Array(e.indices); since = rep; bound = e.map { p in p.person.flatMap { family.contains($0) ? $0 : nil } }; unclear = Array(repeating: false, count: e.count)
         up = e.map { x in x.father.flatMap { at[$0] } ?? -1 }
         for i in e.indices where e[i].isReference && answers["p\(e[i].id)"] == .separate {
@@ -73,7 +77,84 @@ struct Solver {
         for w in full { if ["بن", "ابن", "bin", "ibn"].contains(w) { names.append(cur.joined(separator: " ")); cur = [] } else { cur.append(w) } }
         names.append(cur.joined(separator: " "))
         founderExtra = names.dropFirst().filter { !$0.isEmpty }.map { keys.id($0) }
+        for (q, a) in answers where "fhn".contains(q.first ?? " ") { for i in about(q) where q.first == "n" || sayings[i] == nil { sayings[i] = a } }
+        namedAgain()
+        speaksOf()
         for i in e.indices { nodesByName[key[i], default: []].append(i) }
+    }
+    private var at: [Int: Int] = [:]
+    /// The names an answer is about.
+    private func about(_ q: String) -> [Int] { q.hasPrefix("p") ? Int(q.dropFirst()).map { [$0] } ?? [] : members[q] ?? Int(q.dropFirst()).map { [$0] } ?? [] }
+    /// A father whose name the user typed stands in the list from now on as if he had been written above his children: he may be in the tree, in the list, or new.
+    private mutating func typed() {
+        for (q, a) in answers.sorted(by: { $0.key < $1.key }) {
+            guard case .childOfNew(let t) = a, Letters.hasLetter(t) else { continue }
+            let g = e.indices.filter { about(q).contains(e[$0].id) }; guard let first = g.first else { continue }
+            var names = [""]; for w in Letters.clean(t).split(separator: " ") { if !names.last!.isEmpty, Words.sonJoin.contains(Letters.fold(String(w))) { names.append("") } else { names[names.count - 1] += (names.last!.isEmpty ? "" : " ") + w } }
+            // a grandson’s father is a son of the grandfather
+            var f = e[first].grandfather.flatMap { id in id < 0 ? nil : id }
+            for (n, name) in names.enumerated().reversed() where !name.isEmpty {
+                let id = 3_000_000 + e[first].id + n * 10_000_000; e.append(ImportEntry(id: id, name: name, isReference: true, father: f, line: e[first].line)); f = id
+            }
+            for i in g { e[i].father = f; e[i].grandfather = nil }
+        }
+    }
+
+    /// What was answered about a name without a father, alone or together with others.
+    private var sayings: [Int: ImportAnswer] = [:]
+    private func said(_ i: Int) -> ImportAnswer? { sayings[e[i].id] }
+
+    // MARK: 0. how the list begins
+    /// «سالم» alone on a line with «الأولاد: …» below it, although he was listed before: a heading, no second سالم.
+    private mutating func namedAgain() {
+        guard passed != nil, !isTable else { return }
+        struct Child: Hashable { let father: Int, key: Int }
+        let fathers = Set(up); var before: Set<Int> = [], below: Set<Child> = []
+        for i in e.indices where listed(i) {
+            if fathers.contains(i), up[i] < 0 ? before.contains(key[i]) : below.contains(Child(father: up[i], key: key[i])) { e[i].isReference = true; headings.insert(e[i].id); continue }
+            if !fathers.contains(i) { before.insert(key[i]); below.insert(Child(father: up[i], key: key[i])) }
+        }
+    }
+    /// The man of the first line, if he is the oldest ancestor of the tree or the one whose page is open.
+    private var head: Int?, headAsked: (node: Int, persons: [Person.ID])?
+    /// People type the oldest ancestor on the first page and then paste the list, which begins with that same man: «راشد», "Mustafa Karaduman". He is no son of his own;
+    /// the names below him are his children (`belowHead`).
+    private mutating func speaksOf() {
+        guard passed != nil, !isTable, let p = context ?? family.rootID, up[0] < 0, bound[0] == nil, isName(e[0].name, of: p) else { return }
+        let k = personKey[p]!, mine = Set(family.childIDs(of: p).map { personKey[$0]! }), others = (byName[k] ?? []).filter { $0 != p }
+        func father(_ i: Int) -> Int? { up[i] < 0 ? nil : key[up[i]] == key[0] || key[up[i]] == k ? k : key[up[i]] }
+        // his children, as far as they are written: below him, «سالم بن راشد», or on the lines after a name that stands alone
+        let own = e.indices.contains { up[$0] == 0 }, alone = listed(0) && !own && !e.indices.dropFirst().contains { e[$0].line == e[0].line }
+        let below = Set(e.indices.dropFirst().filter { father($0) == k || alone && up[$0] < 0 }.map { key[$0] })
+        guard own || !listed(0) || alone else { return }
+        if case .person(let x)? = answers["p\(e[0].id)"] { if alone, family.contains(x) { begin(x) }; return }
+        if alone, answers["p\(e[0].id)"] == .different || context != nil && e.count == 1 { return }
+        // the tree says who he is as soon as it knows the names below him
+        let same = !below.isDisjoint(with: mine) && others.allSatisfy { x in !family.childIDs(of: x).contains { below.contains(personKey[$0]!) } }
+        let both = mine.intersection(below).count, sure = same && (both > 1 && (both == mine.count || both == below.count) || mine == below && e.contains { $0.father != nil && $0.father != e[0].id })
+        if sure || others.isEmpty && (!alone || context != nil || mine.isEmpty || same || below.isEmpty || e.indices.contains { up[$0] >= 0 && father($0) == k }) { begin(p) }
+        else if alone { headAsked = (0, [p] + others) }
+    }
+    private mutating func begin(_ p: Person.ID) { head = 0; bound[0] = p; key[0] = personKey[p]! }
+    /// The same name, or the same with the name of the family behind it.
+    private func isName(_ n: String, of p: Person.ID) -> Bool {
+        let a = Letters.key(n), b = Letters.key(family[p]!.name); if a == b { return true }
+        let short = min(a.count, b.count) == a.count ? a : b, long = short == a ? b : a
+        return long.hasPrefix(short + " ") && long.dropFirst(short.count + 1).split(separator: " ").allSatisfy { !KnownNames.isKnown(String($0)) }
+    }
+    /// The names on the lines after the first one, as long as nothing comes in between: an empty line may only stand below the first line and before a father with his children.
+    private mutating func belowHead(_ t: Int, _ tops: [Int]) -> [Int] {
+        guard listed(t), !e.indices.contains(where: { up[$0] == t && listed($0) }) else { return [] }
+        var o: [Int] = [], seen: Set<Int> = [key[t]]
+        for x in tops where x > t && x < entries.count {
+            if bound[x] != nil || unclear[x] || e[x].grandfather != nil || either.contains(where: { $0.children.contains(e[x].id) }) || said(x) != nil { continue }
+            let gap = (entries[x - 1].line + 1..<max(entries[x - 1].line + 1, e[x].line)).contains { !(passed ?? []).contains($0) }
+            // every name after an empty line: that is only the way the list is written
+            let apart = e[x].line - entries[x - 1].line, even = apart == e[o.first ?? x].line - e[t].line && zip(o.dropFirst(), o).allSatisfy { e[$0].line - e[$1].line == apart }
+            if gap && !even && !o.isEmpty && kids[x].isEmpty || !seen.insert(key[x]).inserted { break }
+            o.append(x)
+        }
+        return o
     }
 
     /// Does the lineage of a node agree with the lineage of a person? `whole`: every name that is known of the node agrees.
@@ -173,11 +254,32 @@ struct Solver {
     private mutating func mergeMentions() {
         below = Array(repeating: [], count: e.count)
         for i in e.indices where up[i] >= 0 { below[up[i]].append(i) }
+        writtenTwice()
         let order = e.indices.filter { (e[$0].isReference || !isTable && restated.contains(e[$0].id)) && bound[$0] == nil && !absorbed.contains($0) }.map { ($0, depth($0)) }.sorted { ($1.1, $0.0) < ($0.1, $1.0) }.map(\.0)
         let tops = e.indices.filter { up[$0] < 0 && bound[$0] == nil && !absorbed.contains($0) }, refs = order.filter { e[$0].isReference }
         // a list of lineages («سعد بن راشد», one below the other) may stand in any order, like a table
         guard isTable || restated.count * 2 > e.filter({ !$0.isReference }).count else { matchText(order); return }
         rows = true; if !matchPaths(tops) { matchRows(refs) }
+    }
+    /// The whole list once more further down (pasted twice, or sent again with news): it begins like the first time, and every father with the same children is the one he was before.
+    private mutating func writtenTwice() {
+        guard passed != nil, !isTable else { return }
+        var heads: [(node: Int, line: [Int], kids: [Int])] = [], n: [Int: Int] = [:]
+        for i in e.indices where listed(i) && up[i] >= 0 {
+            if let k = n[up[i]] { heads[k].kids.append(key[i]); continue }
+            var line: [Int] = [], x = up[i]; while x >= 0 { line.append(key[x]); x = up[x] }
+            n[up[i]] = heads.count; heads.append((up[i], line, [key[i]]))
+        }
+        func repeats(_ j: Int, _ k: Int) -> Bool { heads[j].line == heads[k].line && Set(heads[k].kids).isSubset(of: heads[j].kids) }
+        // every father of the first time comes again, in the same order: a single one may be a namesake whose sons have the same names
+        guard let b = heads.indices.dropFirst().first(where: { repeats($0, 0) }), heads[..<b].reduce(0, { $0 + $1.kids.count }) > (b == 1 ? 1 : 2), b > 1 || !heads[0].kids.contains(heads[0].line[0]) else { return }
+        var pairs: [(Int, Int)] = []
+        for j in b..<heads.count where pairs.count < b && repeats(j, pairs.count) { pairs.append((j, pairs.count)) }
+        guard pairs.count == b else { return }
+        for (j, k) in pairs {
+            let a = heads[j].node, b = heads[k].node; if find(a) != find(b), !isBelow(a, b), !isBelow(b, a) { absorb(find(a), into: find(b)) }
+            for c in below[a] { if let d = below[b].first(where: { key[$0] == key[c] }), find(c) != find(d) { absorb(find(c), into: find(d)) } }
+        }
     }
     /// If every lineage leads up to the same oldest man, and every father in them is listed with exactly that lineage
     /// himself, then lineages are never cut short, and an equal lineage is the same person.
@@ -321,6 +423,10 @@ struct Solver {
             if let c = context, p.all.contains(c), !long { tie(r, c); return }
             var nodes = before
             if nodes.isEmpty, p.others.isEmpty { nodes = !passing.isEmpty ? passing : forward ? after : [] }
+            // the list spoke of him before, and all the children the tree knows of that one are named again
+            if let c = nodes.only, !p.others.isEmpty, let q = willBe(c), case let mine = Set(below[r].map { key[$0] }), case let old = family.childIDs(of: q).map({ personKey[$0]! }), old.count > 1, mine.isSuperset(of: old), p.others.allSatisfy({ x in !family.childIDs(of: x).contains { mine.contains(personKey[$0]!) } }) { merge(r, into: c); return }
+            // his children tell which one he is; the names below them can be found from there
+            if nodes.isEmpty, p.others.count > 1, let q = p.others.first(where: { x in sameChildren(below[r], x, others: p.others.filter { $0 != x }) }) { tie(r, q); return }
             switch nodes.count + p.others.count {
             case 0: if open.count == 1, p.all.isEmpty { merge(r, into: open[0]) } else { later.append(r) }
             case 1: if let c = nodes.first { merge(r, into: c) } else { tie(r, p.others[0]) }
@@ -371,40 +477,106 @@ struct Solver {
     // MARK: 2. the tops
     private mutating func placeTops() {
         var tops = e.indices.filter { rep[$0] == $0 && !absorbed.contains($0) && father($0) < 0 && (listed($0) || !kids[$0].isEmpty) }
+        func take(_ g: [Int]) { tops.removeAll { g.contains($0) } }
+        for t in tops where said(t) == .leaveOut || t != headAsked?.node && answers["p\(e[t].id)"] == .leaveOut { leave(t); take([t]) }
+        // the first line
+        if let t = head.map(find) {
+            let g = belowHead(t, tops); for x in g { up[x] = t }; kids[t] += g; take(g)
+            if g.isEmpty, tops.contains(t), kids[t].isEmpty { known.append(e[t].name) }
+        } else if let (t, p) = headAsked, tops.contains(t) {
+            let g = belowHead(t, tops)
+            if !g.isEmpty {
+                take([t] + g); let q = question(t, .whichPerson, "p\(e[t].id)", p.map { .person($0) }, about: g, extra: [.init(id: "different", title: Text3(ar: "لا، هو أخوهم", tr: "Hayır, kardeşleri", en: "No, he is their brother"), answer: .different)])
+                if answers[q.id] == .leaveOut { ([t] + g).forEach { leave($0) } } else { ask(q, [t] + g) }
+            }
+        }
         // names in a row without any father share one question
         var bare: [[Int]] = []
         for t in tops where listed(t) && bound[t] == nil && kids[t].isEmpty {
-            if let l = bare.last?.last, e[t].line - e[l].line <= 1, tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
+            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
         }
         if isTable { bare = bare.flatMap { $0.count >= 3 ? [$0] : $0.map { [$0] } } }
+        func gather(_ g: [Int]) { take(g); bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) }
         // brothers of one marked list share the question about their father, also those with children
         if context == nil {
             var lists: [Int: [Int]] = [:]
-            for t in tops where bound[t] == nil && !unclear[t] && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
-            for l in lists.keys.sorted() { let g = lists[l]!; if g.count > 1 { tops.removeAll { g.contains($0) }; bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) } }
+            for t in tops where bound[t] == nil && !unclear[t] && e[t].grandfather == nil && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
+            for l in lists.keys.sorted() { let g = lists[l]!; if g.count > 1 { gather(g) } }
         }
-        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), size(t) > 1 || tops.count == 1 || e[t].id == oldest {
-            start(t, .root); tops.removeAll { $0 == t }; bare = bare.filter { $0 != [t] }
+        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), size(t) > 1 || tops.count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
+            start(t, .root); take([t]); bare = bare.filter { $0 != [t] }; begun = t
         }
-        for q in either {
-            let g = tops.filter { q.children.contains(e[$0].id) }; if g.isEmpty { continue }
-            tops.removeAll { g.contains($0) }; bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g)
-        }
+        for q in either { let g = tops.filter { q.children.contains(e[$0].id) }; if !g.isEmpty { gather(g) } }
         for t in tops where bound[t] != nil { align(t, bound[t]!) }
-        for t in tops where bound[t] == nil && !(listed(t) && kids[t].isEmpty) { top(t) }
-        for g in bare {
-            let id = "f\(e[g[0]].id)"
-            if let c = context { g.forEach { child($0, of: c) }; continue }
-            if let a = answers[id] {
-                if case .childOf(let p) = a, family.contains(p) { g.forEach { child($0, of: p) }; continue }
-                if case .person(let p) = a, family.contains(p), g.count == 1 { align(g[0], p); continue }
-                if case .childOfNew(let n) = a, Letters.hasLetter(n) { newFather(n, g); continue }
-                if case .leaveOut = a { for t in g { leave(t) }; continue }
-            }
-            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: e[g[0]].name, names: g.map { e[$0].name }, lines: lines(g), sharedName: "", count: g.count, choices: eitherChoice(g[0]) ?? founderChoice + (g.count == 1 ? oldestChoice : []), allowsSearch: true, isTable: isTable, entries: g.map { e[$0].id }), g)
-        }
+        // fathers of whom nobody knows whose sons they are share a question as well
+        var lost: [Int] = []
+        for t in tops where bound[t] == nil && !(listed(t) && kids[t].isEmpty) { if !isTable, context == nil, isLost(t) { lost.append(t) } else { top(t) } }
+        if lost.count > 1, !lost.contains(where: { said($0) == .separate }) { withoutFather(lost, "h") } else { lost.forEach { top($0) } }
+        for g in bare { withoutFather(g, "f") }
         olderForefathers()
         finishSame()
+    }
+    /// Who began the empty tree.
+    private var begun: Int?
+    /// «أبناء سالم: …» and «أبناء فهد: …» in an empty tree, and nothing says that one of them is the older one: they may be brothers.
+    private func areBrothers(_ tops: [Int]) -> Bool {
+        let g = tops.filter { !kids[$0].isEmpty && !unclear[$0] }
+        func height(_ i: Int) -> Int { 1 + (kids[i].map(height).max() ?? 0) }
+        return !isTable && oldest == nil && g.count > 1 && !g.contains(where: listed) && Set(g.map(height)).count == 1
+    }
+    /// A father of whom neither the tree nor the list knows anything.
+    private func isLost(_ t: Int) -> Bool { !unclear[t] && candidates[t] == nil && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty && founderBelow(t) == nil }
+
+    /// Names without a father: one question for all of them, or for each if the user wants that.
+    private mutating func withoutFather(_ g: [Int], _ c: String) {
+        if let p = context, !g.contains(where: { e[$0].grandfather.map { $0 >= 0 } ?? false }) {
+            // «أحفاده: …» on the page of a person
+            if !g.contains(where: { e[$0].grandfather != nil }) { g.forEach { child($0, of: p) }; return }
+        }
+        var open: [Int] = [], apart: [Int] = []
+        for t in g {
+            switch said(t) {
+            case .childOf(let p)? where family.contains(p): child(t, of: p)
+            case .person(let p)? where family.contains(p): align(t, p)
+            case .separate?: apart.append(t)
+            default: open.append(t)
+            }
+        }
+        for (n, a) in ([open] + apart.map { [$0] }).enumerated() where !a.isEmpty {
+            let t = a[0], id = (n == 0 ? c : "n") + "\(e[t].id)", many = a.count > 1
+            var choices: [ImportQuestion.Choice], elder = "", closed = false
+            if let x = eitherChoice(t) { choices = x; closed = true }
+            else if let x = e[t].grandfather { (elder, choices) = grandchildren(x) }
+            else if !many, let r = family.rootID, isName(e[t].name, of: r) {          // perhaps he is the oldest ancestor himself, but surely not his son
+                let n = founderChoice[0].title; choices = [.init(id: "himself", title: Text3(ar: "هو نفسه \(n.ar)", tr: "\(Turkish.genitive(n.tr)) kendisi", en: "\(n.en) himself"), answer: .person(r))] + above(t).filter { $0.answer != .childOf(r) }
+            }
+            else { choices = c == "f" ? above(t) : []; choices += founderChoice.filter { f in !choices.contains { $0.answer == f.answer } }; if c == "h" || !many { choices += oldestChoice(many ? t : nil) } }
+            if many, !closed { choices.append(separateChoice) }
+            let names = a.map { e[$0].name }
+            ask(ImportQuestion(id: id, kind: .fatherMissing, subject: ImportQuestion.subject(names, family.language), names: names, lines: lines(a), sharedName: "", count: a.count, choices: choices, allowsSearch: true, isTable: isTable, entries: a.map { e[$0].id }, elder: elder, isClosed: closed), a)
+        }
+    }
+    /// «أحفاد خالد: فهد، سعد»: his name, and his sons to choose from.
+    private func grandchildren(_ id: Int) -> (String, [ImportQuestion.Choice]) {
+        let i = id < 0 ? nil : at[id].map(find), l = family.language
+        guard let p = i.map({ i in bound[i].map { [$0] } ?? (candidates[i] ?? byName[key[i]].map { $0.map { .person($0) } } ?? []).compactMap { if case .person(let p) = $0 { return p } else { return nil } } }) ?? (context ?? family.rootID).map({ [$0] }) else { return ("", []) }
+        let new = i.map { kids[$0].filter { bound[$0] == nil } } ?? [], old = p.flatMap { family.childIDs(of: $0) }.filter { q in p.count > 1 || !new.contains { key[$0] == personKey[q] } }
+        let sons = old.filter { family[$0]!.sex == .male }, boys = new.filter { e[$0].sex != .female }
+        let some = sons.isEmpty && boys.isEmpty ? (old, new) : (sons, boys)
+        return (i.map { lineage($0, 2, l) } ?? p.first.map { Lineage.text($0, in: family, l, names: 2) } ?? "", some.0.prefix(30).map { q in .init(id: "c\(q)", title: text3 { Lineage.text(q, in: family, $0, names: 2) }, answer: .childOf(q)) } + some.1.prefix(30).map { n in entryChoice(n) })
+    }
+    private func entryChoice(_ n: Int) -> ImportQuestion.Choice { .init(id: "e\(e[n].id)", title: text3 { lineage(n, 2, $0) }, answer: .childOfEntry(e[n].id)) }
+    /// «أبناء سالم: محمد» and «علي» on the next line: most likely one more son of سالم.
+    private func above(_ t: Int) -> [ImportQuestion.Choice] {
+        guard let i = nearest(t) else { return [] }
+        if let p = bound[i] { return p == family.rootID ? founderChoice : [.init(id: "c\(p)", title: text3 { Lineage.text(p, in: family, $0, names: 2) }, answer: .childOf(p))] }
+        return [entryChoice(i)]
+    }
+    /// The father whose children the list was just speaking of.
+    private func nearest(_ t: Int) -> Int? {
+        if let n = e[t].near { return at[n].map(find) }
+        guard passed != nil, !rows, !isTable, t > 0, t < entries.count, !entries[t - 1].isReference, let f = entries[t - 1].father, let i = at[f].map(find), key[i] != key[t] else { return nil }
+        return i
     }
     /// Who begins an empty tree: the one the user chose; in a list of lineages the only man without a father; else the one with most names below him.
     private func oldestTop(_ tops: [Int]) -> Int? {
@@ -412,21 +584,19 @@ struct Solver {
         if rows, let t = tops.filter({ listed($0) }).only, !unclear[t] { return t }
         return tops.filter { !unclear[$0] }.max { (size($0), -$0) < (size($1), -$1) }
     }
-    private var oldestChoice: [ImportQuestion.Choice] { family.rootID == nil ? [.init(id: "oldest", title: Text3(ar: "هو أكبر الأجداد", tr: "Ağacın en büyüğü o", en: "He is the oldest ancestor"), answer: .oldest)] : [] }
-    /// The user typed the father of these names. In an empty tree he becomes its oldest ancestor.
-    private mutating func newFather(_ name: String, _ g: [Int]) {
-        let n = e.count
-        e.append(ImportEntry(id: 1_000_000 + e[g[0]].id, name: Letters.clean(name), isReference: true, line: e[g[0]].line))
-        key.append(keys.id(name)); rep.append(n); up.append(-1); bound.append(nil); unclear.append(false); kids.append(g); since.append(n)
-        for t in g { up[t] = n }
-        if family.rootID == nil, additions.isEmpty { start(n, .root) } else { top(n) }
+    /// There is only one of them: once he was chosen, nobody else can be it. `first`: said about the first of several.
+    private func oldestChoice(_ first: Int? = nil) -> [ImportQuestion.Choice] {
+        guard family.rootID == nil, oldest == nil else { return [] }
+        let n = first.map { e[$0].name }
+        return [.init(id: "oldest", title: n.map { Text3(ar: "\($0) هو أكبر الأجداد", tr: "Ağacın en büyüğü \($0)", en: "\($0) is the oldest ancestor") } ?? Text3(ar: "هو أكبر الأجداد", tr: "Ağacın en büyüğü o", en: "He is the oldest ancestor"), answer: .oldest)]
     }
+    private var separateChoice: ImportQuestion.Choice { .init(id: "separate", title: Text3(ar: "ليسوا إخوة، اسأل عن كل اسم", tr: "Kardeş değiller, tek tek sor", en: "Not brothers, ask one by one"), answer: .separate) }
     private func eitherChoice(_ t: Int) -> [ImportQuestion.Choice]? {
         guard let q = either.first(where: { $0.children.contains(e[t].id) }) else { return nil }
         return q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in .init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)) } }
     }
     /// The most likely father of names without one, unless the user looks for another.
-    private var founderChoice: [ImportQuestion.Choice] { family.rootID.map { r in let n = family.founder.isEmpty ? family[r]!.name : family.founder; return [.init(id: "root", title: Text3(ar: n, tr: n, en: n), answer: .childOf(r))] } ?? [] }
+    private var founderChoice: [ImportQuestion.Choice] { family.rootID.map { r in let n = family.founder.isEmpty ? family[r]!.name : family.founder; return [.init(id: "root", title: Text3(ar: n, tr: n, en: n), answer: .childOf(r))] } ?? begun.map { [entryChoice($0)] } ?? [] }
     private func size(_ t: Int) -> Int { var n = 0, s = [t]; while let x = s.popLast() { n += 1; s += kids[x] }; return n }
 
     /// A top with children, or a father who is only named.
@@ -441,29 +611,31 @@ struct Solver {
             default: break
             }
         }
+        if let p = said(t), case .childOf(let q) = p, family.contains(q) { child(t, of: q); return }
         if let c = context, listed(t), key[t] != personKey[c] { child(t, of: c); return }
         var persons = candidates[t].map { $0.compactMap { if case .person(let p) = $0 { return p } else { return nil } } } ?? byName[key[t]] ?? []
         let nodes = (candidates[t] ?? []).compactMap { c -> Int? in if case .node(let i) = c { return find(i) } else { return nil } }
-        for i in nodes { if let p = bound[i], !persons.contains(p) { persons.append(p) } }
-        let free = Array(Set(nodes.filter { bound[$0] == nil && $0 != t })).sorted()
+        for i in nodes { if let p = willBe(i), !persons.contains(p) { persons.append(p) } }
+        let free = Array(Set(nodes.filter { willBe($0) == nil && $0 != t })).sorted()
         if persons.count + free.count == 1, !persons.isEmpty { align(t, persons[0]); return }
         if persons.isEmpty && free.isEmpty {
             if let (x, r) = founderBelow(t) {
                 if !founderExtra.isEmpty, agreesWithPlate(x) { above = father(x); rootLinks = [:]; olderAsked = (t, x, r); alignFounder(x, r); return }
                 ask(question(t, .fatherMissing, id, [], extra: [.init(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)]), [t]); return
             }
-            ask(question(t, .fatherMissing, id, [], extra: founderChoice + oldestChoice), [t]); return
+            if let c = context { child(t, of: c); return }
+            ask(question(t, .fatherMissing, id, [], extra: founderChoice + oldestChoice()), [t]); return
         }
         // children both sides know decide
         let score = persons.map { (overlap(t, $0, 6), $0) }.sorted { $0.0 > $1.0 }
-if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows && sameChildren(t, best.1, others: score.dropFirst().map(\.1)) { align(t, best.1); return }
+        if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows && sameChildren(kids[t], best.1, others: score.dropFirst().map(\.1)) { align(t, best.1); return }
         ask(question(t, .whichPerson, id, score.map { .person($0.1) } + free.map { .node($0) }), [t])
     }
     /// Is the list of children the one this person has in the tree, or the same list with some more names, and nobody
     /// else of his name comes near? One or two common names prove nothing. New names are only added if the children of
     /// the others are known as well: brothers and cousins often give their sons the same names.
-    private func sameChildren(_ t: Int, _ p: Person.ID, others: [Person.ID]) -> Bool {
-        let mine = Set(kids[t].map { key[$0] })
+    private func sameChildren(_ kids: [Int], _ p: Person.ID, others: [Person.ID]) -> Bool {
+        let mine = Set(kids.map { key[$0] })
         func theirs(_ p: Person.ID) -> Set<Int> { Set(family.childIDs(of: p).map { personKey[$0]! }) }
         let a = theirs(p), both = a.intersection(mine).count
         if a == mine, both > 1 { return !others.contains { theirs($0) == mine } }
@@ -498,7 +670,7 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         default:
             let full = Lineage.join(names, sexes: Array(repeating: .male, count: names.count), family.language)
             questions.append(ImportQuestion(id: id, kind: .fatherMissing, subject: full, names: names, lines: lines([a]), sharedName: names[0], count: names.count, choices: [
-                .init(id: "above", title: Text3(ar: "أضفه فوق \(family.founder)", tr: "\(Turkish.genitive(family.founder)) üstüne ekle", en: "Add above \(family.founder)"), answer: .aboveFounder), .init(id: "no", title: Text3(ar: "لا تضفه", tr: "Ekleme", en: "Do not add"), answer: .leaveOut)], allowsSearch: false, isTable: isTable))
+                .init(id: "above", title: Text3(ar: "أضفه فوق \(family.founder)", tr: "\(Turkish.genitive(family.founder)) üstüne ekle", en: "Add above \(family.founder)"), answer: .aboveFounder), .init(id: "no", title: Text3(ar: "لا تضفه", tr: "Ekleme", en: "Do not add"), answer: .leaveOut)], allowsSearch: false, isTable: isTable, isClosed: true))
         }
     }
 
@@ -513,7 +685,6 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
             bound[n] = q; if listed(n) { there[e[n].id] = q }
             noteUpdate(n, q)
             let have = Dictionary(grouping: family.childIDs(of: q)) { personKey[$0]! }
-            var fresh: [Int: Int] = [:]
             for c in kids[n] {
                 if let b = bound[c] { work.append((c, b)); continue }
                 let m = have[key[c]] ?? [], solid = e[c].isReference || !kids[c].isEmpty
@@ -521,14 +692,15 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
                     if let r = mayBeFounder(c, q) {
                         let id = "p\(e[c].id)"
                         if answers[id] == .person(r) { work.append((c, r)); continue }
+                        if answers[id] == .leaveOut { leave(c); continue }
                         if answers[id] != .different { ask(question(c, .whichPerson, id, [.person(r)], extra: [.init(id: "different", title: Text3(ar: "شخص آخر", tr: "Başka biri", en: "Someone else"), answer: .different)]), [c]); continue }
                     }
-                    newChild(c, .under(q), &fresh, q); continue
+                    newChild(c, .under(q), q); continue
                 }
                 if let a = answers["s\(e[c].id)"] {
                     if a == .same { work.append((c, m[0])); continue }
                     if case .person(let x) = a, m.contains(x) { work.append((c, x)); continue }
-                    if a == .different { start(c, .under(q)); fresh[key[c]] = c; continue }
+                    if a == .different { start(c, .under(q)); continue }
                     if a == .leaveOut { leave(c); continue }
                 }
                 if solid, m.count == 1 { work.append((c, m[0])); continue }
@@ -537,6 +709,7 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
                     if s[0].0 > 0, s[1].0 == 0 { work.append((c, s[0].1)); continue }
                     let id = "p\(e[c].id)"
                     if case .person(let x)? = answers[id], m.contains(x) { work.append((c, x)); continue }
+                    if answers[id] == .leaveOut { leave(c); continue }
                     ask(question(c, .whichPerson, id, s.map { .person($0.1) }), [c]); continue
                 }
                 same.append((c, m[0], nil, .under(q), q))
@@ -553,34 +726,49 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         let u = ImportProposal.Update(id: q, passedAway: late, birth: p.birth == nil ? x.birth : nil, death: p.death == nil ? x.death : nil, mother: p.mother == nil ? x.mother : nil)
         if (u.passedAway || u.birth != nil || u.death != nil || u.mother != nil), !updates.contains(where: { $0.id == q }) { updates.append(u) }
     }
+    /// The names above him said nothing about his father: the user did, or the page he comes from.
     private mutating func child(_ c: Int, of p: Person.ID) {
-        let m = family.childIDs(of: p).filter { personKey[$0] == key[c] }
-        if let q = m.first, answers["s\(e[c].id)"] != .different {
-            if e[c].isReference || !kids[c].isEmpty || answers["s\(e[c].id)"] == .same { align(c, q) } else { same.append((c, q, nil, .under(p), p)) }
-        } else { start(c, .under(p)) }
+        let m = family.childIDs(of: p).filter { personKey[$0] == key[c] }, id = "s\(e[c].id)", a = answers[id]
+        if a == .different { start(c, .under(p)); return }
+        if a == .leaveOut { leave(c); return }
+        if let q = m.first {
+            if e[c].isReference || !kids[c].isEmpty || a == .same { align(c, q) } else { same.append((c, q, nil, .under(p), p)) }
+        } else if key[c] == personKey[p], listed(c) {
+            // nobody is his own father without a question
+            if a == .same { align(c, p) } else { ask(sameQuestion(c), [c]) }
+        } else if let first = placed[.under(p)]?[key[c]], first != c, e[c].isReference || !kids[c].isEmpty || !kids[first].isEmpty { join(c, first) }          // he was listed there already
+        else { newChild(c, .under(p), p) }
     }
     /// A child who is not in the tree. The same name twice below one new father needs an answer.
-    private mutating func newChild(_ c: Int, _ place: ImportProposal.Place, _ fresh: inout [Int: Int], _ fatherID: Person.ID?) {
-        if let first = fresh[key[c]], answers["s\(e[c].id)"] != .different {
-            if answers["s\(e[c].id)"] == .same || e[c].isReference { let more = kids[c]; absorb(c, into: first); for k in more { var f: [Int: Int] = Dictionary(kids[first].map { (key[$0], $0) }, uniquingKeysWith: { a, _ in a }); newChild(k, .underNew(e[first].id), &f, nil); kids[first].append(k) }; return }
-            same.append((c, nil, first, place, fatherID)); return
-        }
-        fresh[key[c]] = fresh[key[c]] ?? c; start(c, place)
+    private mutating func newChild(_ c: Int, _ place: ImportProposal.Place, _ fatherID: Person.ID?) {
+        if isTwin(c, at: place, fatherID) { return }
+        start(c, place)
+    }
+    /// The name stands below this father already, from another line. True: he was joined with that one, or it is a question now.
+    private mutating func isTwin(_ c: Int, at place: ImportProposal.Place, _ fatherID: Person.ID?) -> Bool {
+        guard let first = placed[place]?[key[c]], first != c, answers["s\(e[c].id)"] != .different else { return false }
+        // named again under a second heading of his father: «Ali: Veli» and later «Ali: Veli, Can»
+        if answers["s\(e[c].id)"] == .same || e[c].isReference || up[c] >= 0 && up[first] >= 0 && up[c] != up[first] { join(c, first) } else { same.append((c, nil, first, place, fatherID)) }
+        return true
+    }
+    /// One man, mentioned twice: his children come together.
+    private mutating func join(_ c: Int, _ first: Int) {
+        let more = kids[c]; absorb(c, into: first); kids[first] += more; updateAddition(first)
+        if done.contains(first) { for k in more { if let b = bound[k] { align(k, b) } else { newChild(k, .underNew(e[first].id), nil) } } }
     }
     /// A new person with everybody below.
     private mutating func start(_ t: Int, _ place: ImportProposal.Place) {
         var work = [(t, place)], i = 0
+        if placed[place]?[key[t]] == nil { placed[place, default: [:]][key[t]] = t }
         while i < work.count {
-            let (n, pl) = work[i]; i += 1
-            add(n, pl)
-            var fresh: [Int: Int] = [:]
-            for c in kids[n] {
-                if let b = bound[c] { align(c, b); continue }
-                if let first = fresh[key[c]], answers["s\(e[c].id)"] != .different {
-                    if answers["s\(e[c].id)"] == .same || e[c].isReference { kids[first] += kids[c]; absorb(c, into: first); updateAddition(first) } else { same.append((c, nil, first, .underNew(e[n].id), nil)) }
-                    continue
-                }
-                fresh[key[c]] = fresh[key[c]] ?? c; work.append((c, .underNew(e[n].id)))
+            let (n, pl) = work[i], here = ImportProposal.Place.underNew(e[n].id); i += 1
+            add(n, pl); done.insert(n); var c = 0
+            while c < kids[n].count {          // a brother of the same name may bring children along
+                let k = kids[n][c]; c += 1
+                if let b = bound[k] { align(k, b); continue }
+                if isTwin(k, at: here, nil) { continue }
+                if placed[here]?[key[k]] == nil { placed[here, default: [:]][key[k]] = k }
+                work.append((k, here))
             }
         }
     }
@@ -599,15 +787,18 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
     private mutating func ask(_ q: ImportQuestion, _ nodes: [Int]) {
         questions.append(q)
         for t in nodes {
-            // fathers above are kept as names only, so that the question can be asked again
-            var a = father(t); while a >= 0 { keep(a, reference: true); a = father(a) }
+            // fathers above are kept as names only, so that the question can be asked again; so are the grandfather, and the father who was offered first
+            if e[t].grandfather == nil, e[t].near == nil { e[t].near = nearest(t).map { e[$0].id } }
+            keepLine(father(t)); spoken += [e[t].grandfather, e[t].near].compactMap { $0.flatMap { at[$0] } }
             for x in everybody(t) { keep(x, reference: false) }
         }
     }
-    private var kept: Set<Int> = []
+    private var kept: Set<Int> = [], spoken: [Int] = []
+    private mutating func keepLine(_ f: Int) { var a = f; while a >= 0 { keep(a, reference: true); a = father(a) } }
     private mutating func keep(_ i: Int, reference: Bool) {
         guard kept.insert(i).inserted else { return }
-        var x = e[i]; let f = father(i); x.father = f >= 0 ? e[f].id : nil; if reference { x.isReference = true }; x.person = bound[i]; waiting.append(x)
+        var x = e[i]; let f = father(i); x.father = f >= 0 ? e[f].id : nil; if reference { x.isReference = true }; x.person = bound[i]
+        x.grandfather = x.grandfather.map { id in at[id].map { e[find($0)].id } ?? -1 }; x.near = x.near.flatMap { id in at[id].map { e[find($0)].id } }; waiting.append(x)
     }
     private func lineage(_ i: Int, _ names: Int, _ l: Language) -> String {
         if let p = bound[i] { return Lineage.text(p, in: family, l, names: names) }
@@ -623,8 +814,12 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         return a.isEmpty ? lineage(i, names, l) : Lineage.join(a, sexes: s, l)
     }
     private func text3(_ f: (Language) -> String) -> Text3 { Text3(ar: f(.ar), tr: f(.tr), en: f(.en)) }
-    private func question(_ t: Int, _ kind: ImportQuestion.Kind, _ id: String, _ c: [Candidate], extra: [ImportQuestion.Choice] = []) -> ImportQuestion {
-        let who = e[t].isReference ? kids[t].filter(listed) : [t]; let about = who.isEmpty ? [t] : who
+    private func question(_ t: Int, _ kind: ImportQuestion.Kind, _ id: String, _ c: [Candidate], about: [Int] = [], extra: [ImportQuestion.Choice] = []) -> ImportQuestion {
+        let who = !about.isEmpty ? about : e[t].isReference ? kids[t].filter(listed) : [t]; let about = who.isEmpty ? [t] : who
+        // somebody of the list who looks exactly like a person of the tree is no second answer, unless his fathers are known to be others
+        let looks = c.compactMap { x -> String? in if case .person(let p) = x { return Lineage.text(p, in: family, .ar, names: 3) } else { return nil } }
+        func isTied(_ n: Int) -> Bool { var a = find(n); while a >= 0 { if bound[a] != nil { return true }; a = father(a) }; return false }
+        let c = c.filter { x in if case .node(let n) = x { return isTied(n) || !looks.contains(written(n, 3, .ar)) }; return true }
         let persons = c.compactMap { x -> Person.ID? in if case .person(let p) = x { return p } else { return nil } }
         let names = Dictionary(uniqueKeysWithValues: Language.allCases.map { ($0, Lineage.distinct(Array(persons.prefix(30)), in: family, $0)) })
         // titles that look the same get more names, until everybody can be told from the others
@@ -647,26 +842,30 @@ if free.isEmpty, let best = score.first, score.count == 1 && best.0 > 0 || !rows
         }, isTable: isTable)
         // names from separate places may have different fathers; names one below the other under one heading are brothers
         let at = lines(about), apart = at.count > 1 && (rows || at[0] == e[t].line || at[at.count - 1] - at[0] >= at.count)
-        let extra = extra + (kind == .whichPerson && apart && choices.count > 1 ? [.init(id: "separate", title: Text3(ar: "ليسوا إخوة، اسأل عن كل اسم", tr: "Kardeş değiller, tek tek sor", en: "Not brothers, ask one by one"), answer: .separate)] : [])
+        let extra = extra + (kind == .whichPerson && apart && choices.count > 1 ? [separateChoice] : [])
         return ImportQuestion(id: id, kind: kind, subject: lineage(about[0], 2, family.language), names: about.map { e[$0].name }, lines: lines(about), sharedName: e[t].name, count: c.count, choices: choices + extra, allowsSearch: true, isTable: isTable, entries: about.map { e[$0].id })
     }
 
     /// Names that already stand below the same father, or stand twice in the list. Two brothers hardly ever have the same name, so a name
     /// that is there is the same person; it is shown, but nobody is asked. Only when the list has it once more there is a question.
     private mutating func finishSame() {
-        let open = same; same = []; var met: Set<Person.ID> = []
+        let open = same; same = []; var met: [Person.ID: Int] = [:]          // person and the heading he was found under
         for s in open {
             let id = "s\(e[s.node].id)"
             if let p = s.person {
-                if answers[id] == .same || answers[id] == nil && met.insert(p).inserted && !there.contains(where: { $0.value == p && answers["s\($0.key)"] != .same }) { align(s.node, p); known.append(e[s.node].name); continue }
+                let other = met[p] ?? there.first { $0.value == p && answers["s\($0.key)"] != .same }.map { at[$0.key].map { up[$0] } ?? -1 }, mine = up[s.node]
+                if answers[id] == .same || answers[id] == nil && (other.map { $0 != mine && $0 >= 0 && mine >= 0 } ?? true) { align(s.node, p); if other == nil { known.append(e[s.node].name) }; met[p] = mine; continue }
                 if answers[id] == .different { start(s.node, s.under); continue }
                 if answers[id] == .leaveOut { leave(s.node); continue }
             } else if answers[id] == .leaveOut { leave(s.node); continue }
-            let lin = lineage(s.node, 2, family.language)
-            ask(ImportQuestion(id: id, kind: .samePerson, subject: lin, names: [e[s.node].name], lines: lines([s.node]), sharedName: e[s.node].name, count: 1, choices: [
-                .init(id: "same", title: Text3(ar: "هو نفسه", tr: "Aynı kişi", en: "The same person"), answer: .same), .init(id: "other", title: Text3(ar: "شخص آخر", tr: "Başka biri", en: "Someone else"), answer: .different)], allowsSearch: false, isTable: isTable), [s.node])
+            ask(sameQuestion(s.node), [s.node])
         }
+        for i in spoken { keepLine(find(i)) }          // last, because they may wait for an answer of their own
         makeGroups()
+    }
+    private func sameQuestion(_ c: Int) -> ImportQuestion {
+        ImportQuestion(id: "s\(e[c].id)", kind: .samePerson, subject: lineage(c, 2, family.language), names: [e[c].name], lines: lines([c]), sharedName: e[c].name, count: 1, choices: [
+            .init(id: "same", title: Text3(ar: "هو نفسه", tr: "Aynı kişi", en: "The same person"), answer: .same), .init(id: "other", title: Text3(ar: "شخص آخر", tr: "Başka biri", en: "Someone else"), answer: .different)], allowsSearch: false, isTable: isTable, entries: [e[c].id])
     }
 
     /// One line per father for the summary, in the order of the list.

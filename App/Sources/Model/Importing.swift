@@ -38,9 +38,20 @@ import Observation
 
     var questions: [ImportQuestion] { proposal.questions }
     func question(_ id: String) -> ImportQuestion? { proposal.questions.first { $0.id == id } }
-    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; proposal.answer(q, a) }
-    func withdraw(_ q: ImportQuestion.ID) { proposal.withdraw(q) }
-    var canAdd: Bool { !proposal.additions.isEmpty || !proposal.updates.isEmpty }
+    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; given.removeAll { $0 == q }; given.append(q); again = nil; proposal.answer(q, a) }
+    func withdraw(_ q: ImportQuestion.ID) { given.removeAll { $0 == q }; proposal.withdraw(q) }
+    var canAdd: Bool { proposal.canApply }
+
+    /// The answers in the order they were given, for "change the answer".
+    private var given: [ImportQuestion.ID] = []
+    var canTakeBack: Bool { given.contains { proposal.answers[$0] != nil } }
+    func takeBack() { if let q = given.last(where: { proposal.answers[$0] != nil }) { withdraw(q); again = q } }
+    /// Questions that were put off, the earliest first. The page of pasted text shows one question after the other, and a hard one must not block the easy ones.
+    private var later: [ImportQuestion.ID] = []
+    /// The question whose answer was just taken back: it stands on the page again.
+    private var again: ImportQuestion.ID?
+    var current: ImportQuestion? { again.flatMap { question($0) } ?? questions.first { !later.contains($0.id) } ?? later.lazy.compactMap { self.question($0) }.first }
+    func putOff(_ q: ImportQuestion.ID) { again = nil; later.removeAll { $0 == q }; later.append(q) }
 
     /// Puts everything that is clear into the tree; the rest waits in the family for an answer.
     func apply(in app: AppModel) -> Bool {

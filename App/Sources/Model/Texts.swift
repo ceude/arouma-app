@@ -117,6 +117,7 @@ enum T {
     static let takenAsSons = t("حسبناهم أبناء، فراجعهم: ", "Erkek saydık, bir bakın: ", "Read as sons, please check: ")
     static let knownAlready = t("موجودون في الشجرة من قبل: ", "Ağaçta zaten olanlar: ", "Already in the tree: ")
     static let changeAnswer = t("غيّر الجواب", "Cevabı değiştir", "Change the answer")
+    static let thrownOut = t("حذفنا: ", "Çıkarılanlar: ", "Left out: ")
     static let openQuestions = t("أسماء تنتظر جوابك", "Cevabınızı bekleyen isimler", "Names waiting for your answer")
     static let fatherName = t("اسم الأب", "Babasının ismi", "The father’s name")
 
@@ -410,6 +411,7 @@ enum T {
     /// «3 أسئلة» to «10 أسئلة»: the verb before them is feminine.
     private static func few(_ n: Int) -> Bool { (3...10).contains(n % 100) }
     static func moreQuestions(_ n: Int, _ l: Language) -> String { t("\(few(n) ? "وبقيت" : "وبقي") \(Grammar.count(n, .question, .ar)) بعده.", "Bundan sonra \(n) soru daha var.", n == 1 ? "One more question after this." : "\(n) more questions after this.")[l] }
+    static func showAll(_ n: Int, _ l: Language) -> String { t("اعرض الكل (\(n))", "Hepsini göster (\(n))", "Show all (\(n))")[l] }
     static func nextKids(_ who: String, _ l: Language) -> String { t("التالي: \(who)", "Sıradaki: \(who)", "Next: \(who)")[l] }
     /// On the page of a father without children: the way on to the next one, and the answer is remembered.
     static func noKids(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس له أبناء", "Çocuğu yok", "He has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ", ") }
