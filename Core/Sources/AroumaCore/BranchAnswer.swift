@@ -23,7 +23,9 @@ struct BranchAnswer {
     private static func set(_ s: String) -> Set<String> { Set(s.split(separator: " ").map { Letters.fold(String($0)) }) }
     private static let remark = set("ناقص ناقصة ناقصين ناقصكم وناقص وناقصة وناقصكم جديد جديدة مضاف مضافة إضافة أضف أضيفوا اضيفوا ضيفوا ضيف نسيته نسيناه نسيتوه نسيت ونسيت نسينا ونسينا نسيتوا ونسيتوا نسيتو ونسيتو نسيتم ونسيتم سقط أيضا وأيضا كذلك وكذلك كمان وكمان بعد وبعد برضه برضو هنا eksik yeni unutulmuş unuttum unuttuk unutmuşsunuz eklendi ekleyin ekle ekledim ayrıca burada missing new forgot forgotten added add also here")
     private static let middle = set("أيضا كمان بعد برضه برضو ayrıca also")
-    private static let polite = set("شكرا مشكور مشكورين جزاكم جزاك الله خير خيرا السلام عليكم وعليكم ورحمة وبركاته تم تمام ما شاء مبارك هلا مرحبا أهلا وسهلا حياكم بارك فيكم فيك تحياتي يعطيكم يعطيك العافية لكم لك صباح مساء النور الخير أخوكم أختكم عمكم خالكم كل عام وأنتم بخير مع السلامة والسلام teşekkür teşekkürler ederim ederiz selam selamlar merhaba tamam tamamdır sağol sağolun aleyküm selamün eline elinize sağlık thanks thank you done ok okay hello hi dear regards")
+    private static let polite = set("شكرا مشكور مشكورين جزاكم جزاك الله خير خيرا السلام عليكم وعليكم ورحمة وبركاته تم تمام ما شاء مبارك هلا مرحبا أهلا وسهلا حياكم بارك فيكم فيك تحياتي يعطيكم يعطيك العافية لكم لك صباح مساء النور الخير أخوكم أختكم عمكم خالكم كل عام وأنتم بخير مع السلامة والسلام سلام التعديل تعديل المراجعة راجعته راجعناه عدلته عدلناه هذا الفرع بعد يا حياك أهلين teşekkür teşekkürler ederim ederiz selam selamlar merhaba tamam tamamdır sağol sağolun aleyküm selamün eline elinize sağlık thanks thank you done ok okay hello hi dear regards")
+    /// «السلام عليكم أبو راشد», «أخوكم فيصل»: who is greeted or signs is no new name.
+    private static let greeting = set("السلام سلام وعليكم هلا مرحبا أهلا أهلين حياكم حياك شكرا مشكور مشكورين صباح مساء أخوكم أختكم عمكم خالكم selam selamlar merhaba teşekkürler teşekkür sağol sağolun hello hi thanks dear regards")
     /// Words of a sentence; no name goes on behind them.
     private static let talk = set("مو مش موب ليس وليس هذا هذه هذي اللي الذي التي لكن بس لأن عشان كان كانت سكن يسكن ساكن سافر راح جاء عند في إلى عن حسب أظن يمكن ربما لازم أرجو الرجاء ممكن تأكد تأكدوا صحيح خطأ غلط أنا إحنا نحن أنتم تزوج متزوج متزوجة مع قبل أن إذا كله كلها bu şu ama değil için gibi bence lütfen yanlış doğru hatalı yok evli this that but wrong please is was are with married lives")
     private static let right = set("الصحيح الصح الأصح صحيحه صحيحها تصحيح doğrusu düzeltme correct correction"), not = set("مو مش موب ليس وليس مب not"), filler = set("هو هي اسمه اسمها واسمه واسمها كان انه adı ismi name his her should be")
@@ -121,6 +123,8 @@ struct BranchAnswer {
     private mutating func sentence(_ l: Line) -> Bool {
         let w = BranchAnswer.words(l.raw)
         if w.allSatisfy({ BranchAnswer.polite.contains($0) || Int($0) != nil }) { return true }
+        let left = w.filter { !BranchAnswer.polite.contains($0) }
+        if BranchAnswer.greeting.contains(w[0]), left.count < 4, !left.contains(where: { BranchAnswer.talk.contains($0) || BranchAnswer.remark.contains($0) || Words.kids[$0] != nil || Words.sonJoin.contains($0) || Words.daughterJoin.contains($0) }), !l.text.contains(where: { ":،,-".contains($0) }) { return true }
         if let c = correction(l.text) { if let o = c.old, let id = only(o) { renamed[id] = c.new } else { unread.append(l.raw) }; return true }
         let t = reader.tokenizer.tokens(l.text), names = t.filter(\.isWord)
         if t.contains(where: { if case .dead = $0.kind { return true }; if case .died = $0.kind { return true }; return false }), !names.isEmpty, !names.contains(where: { Words.kids[$0.key] != nil }), !t.contains(where: { if case .comma = $0.kind { return true }; return $0.isColon }) {
