@@ -237,7 +237,7 @@ final class MessyTextTests: XCTestCase {
     }
     func testFatherFromTheSameImport() throws {
         let t = "ناصر\n- راشد\n- خالد\nأبناء سعد: فهد", p = ImportProposal(text: t, into: empty()), q = try XCTUnwrap(p.questions.first)
-        XCTAssertEqual(q.sharedName, "سعد"); XCTAssertEqual(q.choices.map(\.answer), [.oldest])
+        XCTAssertEqual(q.sharedName, "سعد"); XCTAssertEqual(q.choices.map(\.answer), [.childOfEntry(0), .oldest])
         let hit = try XCTUnwrap(p.search("خالد", for: q, .ar).first); XCTAssertEqual(hit.title.ar, "خالد بن ناصر")
         XCTAssertEqual(shape(read(t, answer: [(q.id, hit.answer)]).family), "ناصر(راشد,خالد(سعد(فهد)))")
     }

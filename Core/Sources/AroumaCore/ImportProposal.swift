@@ -34,10 +34,19 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
     let isTable: Bool
     /// Ids of the import entries behind `names`.
     var entries: [Int] = []
+    /// The grandfather of these names, if the list names him: «أحفاد خالد».
+    var elder = ""
+    /// One of the choices is right for sure.
+    var isClosed = false
     /// Should the screen offer a field for the father's name? The answer is `.childOfNew`.
-    public var allowsNewFather: Bool { kind == .fatherMissing && sharedName.isEmpty && !choices.contains { if case .entry = $0.answer { return true }; return false } }
+    public var allowsNewFather: Bool { kind == .fatherMissing && !isClosed }
+    /// Every question can be answered with "this is no name" (`.leaveOut`), unless a choice says so already.
+    public var allowsLeaveOut: Bool { !choices.contains { $0.answer == .leaveOut } }
+    public var leaveOutLabel: Text3 { kind != .howToRead && names.count > 1 ? Text3(ar: "ليست أسماء، احذفها", tr: "Bunlar isim değil, çıkar", en: "These are not names, leave them out") : Text3(ar: "ليس اسمًا، احذفه", tr: "Bu bir isim değil, çıkar", en: "This is not a name, leave it out") }
+    /// «سالم وفهد وناصر», "Hüseyin, Ali, Hasan +3"
+    static func subject(_ n: [String], _ l: Language) -> String { n.count > 4 ? n.prefix(3).joined(separator: l == .ar ? "، " : ", ") + " +\(n.count - 3)" : Grammar.list(n, l) }
     /// Label of that field.
-    public var newFatherLabel: Text3 { names.count > 1 ? Text3(ar: "اكتب اسم أبيهم", tr: "Babalarının ismini yazın", en: "Write their father’s name") : Text3(ar: "اكتب اسم أبيه", tr: "Babasının ismini yazın", en: "Write the father’s name") }
+    public var newFatherLabel: Text3 { names.count > 1 && sharedName.isEmpty ? Text3(ar: "اكتب اسم أبيهم", tr: "Babalarının ismini yazın", en: "Write their father’s name") : Text3(ar: "اكتب اسم أبيه", tr: "Babasının ismini yazın", en: "Write the father’s name") }
 
     /// «عندكم ستة باسم راشد. أيهم أبوه؟»
     public func text(_ l: Language) -> String {
@@ -52,6 +61,7 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
             case .en: return "There are \(n) people named \(sharedName). Which one is the father?"
             }
         case .fatherMissing:
+            if !elder.isEmpty { return Text3(ar: many ? "أحفاد \(elder). من أبوهم؟" : "من أحفاد \(elder). من أبوه؟", tr: "\(Turkish.genitive(elder)) \(many ? "torunları. Babaları" : "torunu. Babası") kim?", en: many ? "Grandchildren of \(elder). Who is their father?" : "A grandchild of \(elder). Who is the father?")[l] }
             if sharedName.isEmpty {
                 return many ? Text3(ar: "لم يُكتب اسم أبيهم. أبناء من هم؟", tr: "Babalarının ismi yazılmamış. Kimin çocukları?", en: "Their father is not written. Whose children are they?")[l]
                             : Text3(ar: "لم يُكتب اسم أبيه.", tr: "Babasının ismi yazılmamış.", en: "The father’s name is not written.")[l]
@@ -162,6 +172,10 @@ public struct ImportProposal: Sendable {
     public private(set) var alreadyThere: [Int: Person.ID] = [:]
     /// Names of the list that were left out because they stand below the same father already.
     public private(set) var known: [String] = []
+    /// How many names the user threw out because they are none.
+    public var thrownOut: Int { reading.entries.filter { leftOut.contains($0.id) && !$0.isReference }.count + (answers["read"] == .leaveOut ? reading.unread.count : 0) }
+    /// Is there anything to do: new names, news about known ones, or names that waited and are thrown out now?
+    public var canApply: Bool { if !additions.isEmpty || !updates.isEmpty { return true }; if case .entries = source { return thrownOut > 0 || !alreadyThere.isEmpty }; return false }
     /// Entries that wait for an answer; they are kept with the family.
     private(set) var waiting: [ImportEntry] = []
     private(set) var leftOut: Set<Int> = []
@@ -282,7 +296,7 @@ public struct ImportProposal: Sendable {
                 // names that waited with the family and were looked through now: only those that are still open go back
                 if case .entries = plan.source { let read = Set(plan.reading.entries.map(\.id)); f.pending.removeAll { read.contains($0.id) } }
                 let shift = (f.pending.map(\.id).max() ?? -1) + 1
-                f.pending += left.map { var x = $0; x.id += shift; x.father = x.father.map { $0 + shift }; return x }
+                f.pending += left.map { var x = $0; x.id += shift; x.father = x.father.map { $0 + shift }; x.grandfather = x.grandfather.map { $0 < 0 ? $0 : $0 + shift }; x.near = x.near.map { $0 + shift }; return x }
             }
             return ids
         }
@@ -298,13 +312,13 @@ public struct ImportProposal: Sendable {
             let about = q.hasPrefix("p") ? Int(q.dropFirst()).map { [$0] } ?? [] : members[q] ?? []
             if case .childOfEntry(let f) = a { for m in about where m != f { fathers[m] = f } } else if a == .oldest { oldest = about.first }
         }
-        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated)
+        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated, passed: { if case .entries = source { return nil }; return Set(reading.skipped.map(\.line)) }())
         s.fathers = fathers; s.oldest = oldest; s.members = members
         s.run()
         additions = s.additions; updates = s.updates; groups = s.groups; alreadyThere = s.there; known = s.known; waiting = s.waiting; leftOut = s.leftOut; rootLinks = s.rootLinks
         questions = s.questions
         // lines nobody can read for sure wait as well, together with the names of their fathers
-        for u in reading.unread {
+        for u in reading.unread where answers["read"] != .leaveOut {
             var f = u.father; while let k = f, let e = reading.entries.first(where: { $0.id == k }) { if !waiting.contains(where: { $0.id == k }) { var r = e; r.isReference = true; waiting.append(r) }; f = e.father }
             waiting.append(u)
         }

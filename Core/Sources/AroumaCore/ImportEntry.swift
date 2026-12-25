@@ -14,6 +14,10 @@ public struct ImportEntry: Codable, Hashable, Sendable, Identifiable {
     public var mother: String?
     /// Id of the father's entry.
     public var father: Int?
+    /// «أحفاد خالد: فهد»: id of the entry خالد as long as nobody has said whose son فهد is. -1: whoever the list is about.
+    public var grandfather: Int?
+    /// Id of the father whose children were listed just before a name without a father: the first guess.
+    public var near: Int?
     /// Line of the text or row of the table, 1 = first. 0: unknown.
     public var line: Int
     /// The person of the tree this entry certainly means.
@@ -23,18 +27,19 @@ public struct ImportEntry: Codable, Hashable, Sendable, Identifiable {
         self.id = id; self.name = name; self.isReference = isReference; self.sex = sex; self.passedAway = passedAway; self.birth = birth; self.death = death
         self.note = note; self.mother = mother; self.father = father; self.line = line; self.person = person
     }
-    enum CodingKeys: String, CodingKey { case id, name, isReference = "ref", sex, passedAway = "late", birth, death, note, mother, father, line, person }
+    enum CodingKeys: String, CodingKey { case id, name, isReference = "ref", sex, passedAway = "late", birth, death, note, mother, father, line, person, grandfather, near }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(Int.self, forKey: .id), name: try c.decode(String.self, forKey: .name), isReference: try c.decodeIfPresent(Bool.self, forKey: .isReference) ?? false, sex: try? c.decodeIfPresent(Sex.self, forKey: .sex),
                   passedAway: try c.decodeIfPresent(Bool.self, forKey: .passedAway) ?? false, birth: try? c.decodeIfPresent(LifeDate.self, forKey: .birth), death: try? c.decodeIfPresent(LifeDate.self, forKey: .death), note: try c.decodeIfPresent(String.self, forKey: .note) ?? "",
                   mother: try c.decodeIfPresent(String.self, forKey: .mother), father: try c.decodeIfPresent(Int.self, forKey: .father), line: try c.decodeIfPresent(Int.self, forKey: .line) ?? 0, person: try c.decodeIfPresent(Int.self, forKey: .person))
+        grandfather = try c.decodeIfPresent(Int.self, forKey: .grandfather); near = try c.decodeIfPresent(Int.self, forKey: .near)
     }
     public func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(name, forKey: .name); if isReference { try c.encode(true, forKey: .isReference) }; try c.encodeIfPresent(sex, forKey: .sex); if passedAway { try c.encode(true, forKey: .passedAway) }
         try c.encodeIfPresent(birth, forKey: .birth); try c.encodeIfPresent(death, forKey: .death); if !note.isEmpty { try c.encode(note, forKey: .note) }; try c.encodeIfPresent(mother, forKey: .mother); try c.encodeIfPresent(father, forKey: .father)
-        try c.encode(line, forKey: .line); try c.encodeIfPresent(person, forKey: .person)
+        try c.encode(line, forKey: .line); try c.encodeIfPresent(person, forKey: .person); try c.encodeIfPresent(grandfather, forKey: .grandfather); try c.encodeIfPresent(near, forKey: .near)
     }
 }
 
