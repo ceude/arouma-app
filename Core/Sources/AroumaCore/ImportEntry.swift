@@ -88,5 +88,8 @@ public struct ImportReading: Sendable {
     var restated: Set<Int> = []
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
     var either: [Either] = []
-    struct Either: Sendable { var children: [Int], fathers: [Int] }
+    struct Either: Sendable { var children: [Int], fathers: [Int]
+        /// Between the last child of a list and its father; other lines of the text can decide it.
+        var isLabel = true
+    }
 }

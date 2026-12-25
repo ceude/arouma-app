@@ -4,7 +4,8 @@ import Foundation
 /// The number belongs to the generation, it does not count the names.
 extension TextReader {
     mutating func generationLine(_ s: String) -> Bool {
-        guard s.count < 400 || s.prefix(40).contains(where: \.isNumber) else { return false }
+        // most lines have no such word near their start
+        guard Letters.words(String(s.prefix(48))).contains(where: { Words.generation.contains($0) || TurkishWords.generation.contains($0) }) else { return false }
         let t = tokenizer.tokens(s); var i = 0
         func isSign(_ k: Int) -> Bool { k < t.count && (t[k].isSeparator || t[k].isColon) }
         func number(_ k: Int) -> Int? {
@@ -34,6 +35,11 @@ extension TextReader {
     }
     /// "3. kuşak: Kemal (Hüseyin), Yusuf (Ali)": in brackets stands the father, if he is one of the generation before.
     func fatherInBrackets(_ t: [Token]) -> [Token] {
+        let t = t.map { x -> Token in
+            // "Emre (babası Kemal)"
+            guard case .group(let y) = x.kind, y.count > 1, y.count < 4, y.allSatisfy(\.isWord), y[0].key == "babasi" else { return x }
+            var o = x; o.kind = .group(y.dropFirst() + [Token(kind: .word, text: "oğlu", key: Words.turkishSon, blank: true)]); return o
+        }
         guard let g = generation, let before = ofGeneration[g - 1] else { return t }
         let names = Set(before.map { Letters.key(reading.entries[$0].name) })
         return t.enumerated().map { i, x in

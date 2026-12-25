@@ -103,6 +103,8 @@ extension TextReader {
     /// "Ahmet + Fatma: Ali, Veli" → "Ahmet: Ali, Veli"; "Mustafa: Hüseyin + Fatma, Ali + Zehra" → "Mustafa: Hüseyin, Ali".
     private mutating func withoutCouples(_ t0: [Token]) -> [Token] {
         var t = t0
+        // "Hüseyin ve Emine'den olan çocuklar"
+        if let i = t.indices.dropLast().first(where: { t[$0].isWord && t[$0].text.contains("'") && ["olan", "dogan", "olma"].contains(t[$0 + 1].key) }), let q = t[i].text.split(separator: "'").first, couple(of: t[..<i] + [Token(kind: .word, text: String(q), key: Letters.fold(String(q)), blank: true)]) != nil { t[i].text = String(q); t[i].key = Letters.fold(t[i].text); t.remove(at: i + 1) }
         let pair = t.firstIndex { $0.isWord && TurkishWords.couple.contains($0.key) }, e = pair ?? t.firstIndex { $0.isColon || $0.isArrow || isKid($0) || Words.kids[$0.key]?.form == .possessive } ?? t.count
         if let c = couple(of: Array(t[..<e]), pair: pair != nil), e < t.count || nested || c.sign && plusCouples, !(e < t.count && t[e].isWord && Words.kids[t[e].key]?.form == .construct) {
             var man = c.man; if e < t.count, !t[e].isColon, !t[e].isArrow, let k = man.lastIndex(where: \.isWord) { man[k].genitive = true }
@@ -137,8 +139,13 @@ extension TextReader {
     }
     /// "Hüseyin: 3 çocuk" opens a list of three names, "Hüseyin (3 çocuk)" says nothing.
     private mutating func counted(_ t0: [Token], _ m: Mark, _ s: String) -> [Token] {
-        let t = t0.filter { if case .group(let g) = $0.kind, let c = count(g, 0), c.end == g.count { return false }; return true }
-        guard let i = t.indices.first(where: { count(t, $0) != nil }), let c = count(t, i) else { return t }
+        // "(evli, 3 çocuk)"
+        let t = t0.compactMap { x -> Token? in
+            guard case .group(var g) = x.kind, let i = g.indices.first(where: { count(g, $0) != nil }), let c = count(g, i) else { return x }
+            g.removeSubrange(i..<c.end); while let l = g.last, l.isSeparator { g.removeLast() }
+            var y = x; y.kind = .group(g); return g.isEmpty ? nil : y
+        }
+        guard let i = t.indices.first(where: { count(t, $0) != nil }), let c = count(t, i), !t.contains(where: { $0.isWord && TurkishWords.named.contains($0.key) }) else { return t }
         var before = Array(t[..<i]); while let l = before.last, l.isColon || l.isSeparator { before.removeLast() }
         let rest = Array(t[c.end...].drop { $0.isColon || $0.isSeparator || $0.isArrow })
         if !says(rest) {
@@ -186,6 +193,12 @@ extension TextReader {
                 return [Array(t[...g]) + [kids(nil), Token(kind: .colon)] + l.joined(separator: [Token(kind: .comma, text: ",")])]
             }
         }
+        // "Yusuf, kızı Elif, oğlu Can"
+        let part = t.split { $0.isSeparator || $0.isWord && Words.conj.contains($0.key) }.map(Array.init)
+        if part.count > 1, !t.contains(where: \.isArrow), !part[0].contains(where: { $0.genitive || isKid($0) || $0.isWord && TurkishWords.opens($0.key) }), case let c = chunks(part[0]), c.count == 1, case .person = c[0], part.dropFirst().allSatisfy({ x in let y = Array(x.drop(while: isRank)); return y.count > 1 && y.count < 5 && ["oglu", "kizi"].contains(y[0].key) && y[1].isWord && !y.dropFirst().contains(where: { isKid($0) || $0.genitive }) }) {
+            let named = Array(part.dropFirst().map { Array($0.drop(while: isRank)) }.joined(separator: [Token(kind: .comma, text: ",")]))
+            return [part[0] + [kids(nil), Token(kind: .colon)] + named]
+        }
         // "Orhan da Hüseyin'in oğlu", "Yusuf Ali'nin oğlu", "Kemal ve Orhan Hüseyin'in oğulları"
         guard var last = t.last?.key, t.last!.isWord else { return [t] }
         for e in ["dur", "dir"] where last.hasSuffix(e) { last = String(last.dropLast(3)) }
@@ -218,8 +231,8 @@ extension TextReader {
         men = men.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         guard men.count > 1 else { if let e = men.first, e != top { push(m, e) }; return o }
         let names = Array(o.dropFirst().drop { $0.isColon || $0.isSeparator }), sex = Words.kids[o[0].key]?.sex
-        if says(names) { reading.either.append(.init(children: list(names, father: nil, sex: sex, line: s), fathers: men)) }
-        else { push(m, -1, open: true, label: true, sex: sex); reading.either.append(.init(children: [], fathers: men)); stack[stack.count - 1].either = reading.either.count - 1 }
+        if says(names) { reading.either.append(.init(children: list(names, father: nil, sex: sex, line: s), fathers: men, isLabel: false)) }
+        else { push(m, -1, open: true, label: true, sex: sex); reading.either.append(.init(children: [], fathers: men, isLabel: false)); stack[stack.count - 1].either = reading.either.count - 1 }
         return nil
     }
 }

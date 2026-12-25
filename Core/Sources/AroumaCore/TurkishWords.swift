@@ -67,7 +67,7 @@ enum TurkishWords {
         return d
     }
     /// The writer himself, or the one the lines are about.
-    private static let me = set("ben bendeniz kendim"), himself = set("kendisi kendi")
+    private static let me = set("ben bendeniz kendim me myself"), himself = set("kendisi kendi")
     /// Words between the relation and the name: "babamın adı Kemal".
     static let called = set("adı ismi isimleri adları adım ismim name")
     static let rank = set("en büyük küçük ortanca ilk son birinci ikinci üçüncü dördüncü beşinci altıncı tek biricik öz diğer öbür")
@@ -125,8 +125,14 @@ enum TurkishWords {
         if j < c.count, c[j] == "." { j += 1 }
         return l
     }
-    /// "1970'te öldü", unless the word opens the next date: "1901 vefat 1970".
-    static func diedBehind(_ t: [Token], _ i: Int) -> Bool { i < t.count && t[i].isWord && t[i].key == "vefat" && !(i + 1 < t.count && (t[i + 1].isNumber || t[i + 1].isColon)) }
+    /// "1901 doğumlu", "1970 yılında öldü", unless the word opens the next date: "1901 vefat 1970". `end`: behind the words.
+    static func saidBehind(_ t: [Token], _ i0: Int) -> (died: Bool, end: Int)? {
+        var i = i0; if i < t.count, ["yilinda", "senesinde", "tarihinde"].contains(t[i].key) { i += 1 }
+        guard i < t.count, t[i].isWord else { return nil }
+        if ["dogumlu", "dogum", "dogdu", "dogmus"].contains(t[i].key) { return (false, i + 1) }
+        guard ["vefat", "oldu"].contains(t[i].key), t[i].key == "vefat" || i > i0, !(i + 1 < t.count && (t[i + 1].isNumber || t[i + 1].isColon)) else { return nil }
+        return (true, i + 1 < t.count && ["etti", "etmis", "etmistir"].contains(t[i + 1].key) ? i + 2 : i + 1)
+    }
     /// "doğum tarihi" without a date says nothing: "(1901 - öl. ?)", "doğ: ?".
     static func withoutLooseDates(_ t0: [Token]) -> [Token] {
         var t = t0

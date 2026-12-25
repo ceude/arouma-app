@@ -52,7 +52,7 @@ extension TextReader {
     /// Reads such a line whole, or takes the relations out of a heading: "Babam Hüseyin'in çocukları: ben Emre, kardeşim Murat". nil: the line is done.
     mutating func kinLine(_ t: [Token], _ m: Mark, _ s: String) -> [Token]? {
         guard t.contains(where: { $0.isWord && TurkishWords.opens($0.key) }), !(family.language == .en && t.contains { $0.key == "ben" }) else { endOfHis(t); return t }
-        guard let (who, items) = kinItems(t) else { return withoutMe(t, s) }
+        guard let (who, items) = kinItems(t) else { return withoutKin(t, s) }
         func isKid(_ x: Token) -> Bool { x.isWord && (Words.turkishKid.contains(x.key) || Words.kids[x.key] != nil) }
         if who.contains(where: isKid) || items.contains(where: { $0.names.contains(where: isKid) }) || items.dropFirst().contains(where: { !$0.relation.several && $0.relation.path == "C" }) { return withoutKin(t, s) }
         let onlyKids = items.allSatisfy { $0.relation.path == "C" && $0.relation.speaker != .mine }
@@ -129,7 +129,7 @@ extension TextReader {
         for (q, l) in kin[k]!.at where q != r.path && Relation.parent(q) == up { if single || Kin.isLine(q), let e = l.first(where: { Letters.key(reading.entries[$0].name) == p.key }) { kin[k]!.at[r.path, default: []].append(e); note(p, e); if single { kin[k]!.head = e }; return e } }
         let i = enter(m), f = father(i)
         let e = single && !r.path.isEmpty && f.id == nil && p.up.isEmpty ? store(p, father: nil, reference: true) : add(p, below: f.id, sex: f.sex, mother: f.mother)
-        kin[k]!.at[r.path, default: []].append(e); if single { kin[k]!.head = e }; if reading.entries[e].isReference { kin[k]!.placed.insert(e) }
+        kin[k]!.at[r.path, default: []].append(e); if single { kin[k]!.head = e }; if reading.entries[e].isReference { kin[k]!.placed.insert(e) }; ownKin.insert(e)
         return e
     }
     private mutating func wife(_ name: String, of path: String, _ k: Relation.Speaker, told: Bool) {
@@ -165,7 +165,7 @@ extension TextReader {
                 // «Torunlar»: children of one of his children
                 if p == "CC", f.isEmpty, let h = b.at[""]?.only ?? b.head { f = reading.entries.filter { $0.father == h }.map(\.id) }
                 let lost = l.filter { e in reading.entries[e].father == nil && !f.contains { isBelow($0, e) } }
-                if !f.isEmpty, !lost.isEmpty { reading.either.append(.init(children: lost, fathers: f)) } else { open[up, default: []] += lost }
+                if !f.isEmpty, !lost.isEmpty { reading.either.append(.init(children: lost, fathers: f, isLabel: false)) } else { open[up, default: []] += lost }
             }
             for l in open.values where l.count > 1 { brothers(l.sorted()) }
             for (p, l) in b.at where Kin.isLine(p) && !p.isEmpty { for e in l where b.placed.contains(e) {

@@ -58,7 +58,7 @@ final class TurkishTextTests: XCTestCase {
             check("Mustafa \(t): Hüseyin, Ali", "Mustafa†(Hüseyin,Ali)"); XCTAssertEqual(years("Mustafa \(t): Hüseyin"), "1901-1970", t)
         }
         check("Mustafa (rhm.)\n- Hüseyin öl.\n- Ali merh.", "Mustafa†(Hüseyin†,Ali†)"); XCTAssertEqual(years("Mustafa öl.03/01/1999"), "-1999"); XCTAssertEqual(years("Mustafa (1901 - öl. ?)"), "1901-†")
-        XCTAssertEqual(years("Mustafa 1901 doğumlu"), "1901-"); XCTAssertEqual(years("Mustafa 1901-"), "1901-"); XCTAssertEqual(years("Mustafa v. 1970"), "-1970")
+        XCTAssertEqual(years("Mustafa 1901 doğumlu"), "1901-"); XCTAssertEqual(years("Mustafa 1901-"), "1901-"); XCTAssertEqual(years("Mustafa v. 1970"), "-1970"); XCTAssertEqual(years("Dedem Mustafa 1901 doğumlu, 1970 yılında vefat etti"), "1901-1970")
         check("Doğan: Ali, Veli", "Doğan(Ali,Veli)")
     }
 
@@ -92,6 +92,7 @@ extension TurkishTextTests {
         check("Dede: Hüseyin\nBaba: Kemal\nÇocuklar: Emre, Murat", "Hüseyin(Kemal(Emre,Murat))"); check("Babası: Kemal\nÇocukları: Emre, Murat", "Kemal(Emre,Murat)"); check("Father: Kemal\nMother: Nurten\nChildren: Emre, Murat", "Kemal(Emre,Murat)")
         XCTAssertEqual(Set(read("Baba: Kemal\nAnne: Nurten\nÇocuklar: Emre, Murat").family.allPeople.compactMap(\.mother)), ["Nurten"])
         let f = read("Adı: Emre\nSoyadı: Karaduman\nBaba Adı: Kemal\nAna Adı: Nurten").family; XCTAssertEqual(shape(f), "Kemal(Emre)"); XCTAssertEqual(f.title, "Karaduman")
+        check("Emre (babası Kemal)", "Kemal(Emre)"); check("Ben Emre, babam Kemal\nKemal'in çocukları: Emre, Murat\nDedem Hüseyin\nHüseyin'in çocukları: Kemal, Orhan", "Hüseyin(Kemal(Emre,Murat),Orhan)")
         check("Emre\nKardeşi: Murat", "", questions: 1); check("Dede: Hüseyin\nÇocuklar: Kemal, Orhan\nTorunlar: Emre", "Hüseyin(Kemal,Orhan)", questions: 1)
     }
     func testRelativesOfTheMother() {
@@ -109,6 +110,7 @@ extension TurkishTextTests {
         check("Dedem Mehmet, babaannem Fatma. Çocukları: Ahmet, Hasan", "Mehmet(Ahmet,Hasan)"); check("ناصر ومنيرة: راشد، خالد", "ناصر(راشد,خالد)", skipped: [.wife]); check("Omar and Maryam: Ali, Hasan", "Omar(Ali,Hasan)", skipped: [.wife])
         check("Mustafa: Hüseyin + Fatma, Ali + Zehra", "Mustafa(Hüseyin,Ali)", skipped: [.wife, .wife]); check("Mustafa: Hüseyin eşi Fatma, Ali eşi Zehra", "Mustafa(Hüseyin,Ali)", skipped: [.wife, .wife])
         check("Mustafa + Emine\n  Hüseyin + Fatma\n    Kemal\n    Orhan\n  Ali", "Mustafa(Hüseyin(Kemal,Orhan),Ali)", skipped: [.wife, .wife])
+        check("Hüseyin ve Emine'den olan çocuklar: Kemal, Orhan", "Hüseyin(Kemal,Orhan)", skipped: [.wife])
         check("Mustafa'nın ilk eşinden çocukları: Hüseyin, Ali\nİkinci eşinden çocukları: Zeliha, Recep", "Mustafa(Hüseyin,Ali,Zeliha♀,Recep)"); check("Mustafa: Zeliha\nZeliha kocası Osman: Can", "Mustafa(Zeliha♀(Can))", skipped: [.wife])
     }
     /// Brothers and sisters are no couples.
@@ -124,6 +126,7 @@ extension TurkishTextTests {
         check("Mustafa\n- Hüseyin: 2 çocuk\n  - Kemal\n  - Orhan\n- Ali: çocuk yok\n- Veli", "Mustafa(Hüseyin(Kemal,Orhan),Ali,Veli)"); check("Mustafa\n- Hüseyin: 2 çocuk\n- Ali: 3 çocuk\n- Veli", "Mustafa(Hüseyin,Ali,Veli)")
         // the fourth name is no child of Hüseyin
         check("Hüseyin: 2 çocuk\nKemal\nOrhan\nVeli", "Hüseyin(Kemal,Orhan)", questions: 1)
+        XCTAssertEqual(read("Hüseyin: Orhan (evli, 2 çocuk), Gülten").family.allPeople.first { $0.name == "Orhan" }?.note, "evli")
         check("Mustafa: Oğuz, Oğuzhan, Kızıltan", "Mustafa(Oğuz,Oğuzhan,Kızıltan)"); check("Mustafa'nın 3 çocuğu oldu: Hüseyin, Ali, Veli", "Mustafa(Hüseyin,Ali,Veli)"); check("3 çocuk", "", skipped: [.noName])
     }
     func testHisChildren() {
@@ -137,6 +140,7 @@ extension TurkishTextTests {
         check("Hüseyin'in büyük oğlu Kemal, küçük oğlu Orhan, tek kızı Zeliha", "Hüseyin(Kemal,Orhan,Zeliha♀)"); check("Mustafa'nın ilk oğlu Hüseyin, ikinci oğlu Ali", "Mustafa(Hüseyin,Ali)")
         check("Hüseyin'in çocukları: Kemal\nOrhan da Hüseyin'in oğlu", "Hüseyin(Kemal,Orhan)"); check("Mustafa'nın çocukları: Ali, Hüseyin\nYusuf Ali'nin oğlu", "Mustafa(Ali(Yusuf),Hüseyin)"); check("Elif Kemal'in kızı", "Kemal(Elif♀)"); check("Kemal ve Orhan Hüseyin'in oğulları", "Hüseyin(Kemal,Orhan)")
         check("Mustafa: Hüseyin, Ali, bir de küçükken ölen Recep", "Mustafa(Hüseyin,Ali,Recep†)"); check("Mustafa: Hüseyin, bir de Recep", "Mustafa(Hüseyin,Recep)")
+        check("Yusuf, kızı Elif, oğlu Can", "Yusuf(Elif♀,Can)")
         check("Kemal, Hüseyin'in oğlu", "Hüseyin(Kemal)"); check("Mehmet Ali'nin oğlu:\nCan", "Mehmet Ali(Can)"); check("Hüseyin'in oğlu Kemal", "Hüseyin(Kemal)")
     }
     func testNamesWithoutCommas() {

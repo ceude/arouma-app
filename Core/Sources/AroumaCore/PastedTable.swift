@@ -7,13 +7,16 @@ enum PastedTable {
         guard lines.count > 1, lines.count < 20_000 else { return nil }
         for sign in ["\t", "|", ";", ",", "   "] {
             guard lines.prefix(12).contains(where: { $0.text.contains(sign) }) else { continue }
-            var rows = lines.compactMap { l -> (line: Int, cells: [String])? in
+            func cells(_ l: (line: Int, text: String)) -> (line: Int, cells: [String])? {
                 if sign == "|", l.text.allSatisfy({ "|-: +=\t".contains($0) }) { return nil }          // the rule below the titles
                 var c = l.text.components(separatedBy: sign).map(Table.clean)
                 if sign == "|" { if c.first == "" { c.removeFirst() }; if c.last == "" { c.removeLast() } }
                 if sign == "   " { c.removeAll(where: \.isEmpty) }
                 return (l.line, c)
             }
+            let titled = lines.prefix(6).compactMap(cells).contains(where: isTitle)
+            guard titled || sign == "\t" else { continue }
+            var rows = lines.compactMap(cells)
             if let t = rows.prefix(6).firstIndex(where: isTitle) {
                 let width = rows[t].cells.count, below = rows[(t + 1)...]
                 guard !below.isEmpty, below.filter({ $0.cells.count > 1 && $0.cells.count <= width + 1 || sign == "\t" && $0.cells.count == 1 }).count * 10 >= below.count * 8 else { continue }

@@ -71,7 +71,7 @@ struct TextReader {
             }
             if WhatsApp.isPlaceholder(s) { continue }
             below = lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
-            nested = s.contains(where: { "&+-–—/".contains($0) || $0.isLetter }) && below.map { let a = Mark(s), b = Mark($0); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
+            current = s
             read(line: TextReader.withoutCommaBeforeFather(s))
             gap = s.allSatisfy(\.isWhitespace)
         }
@@ -171,6 +171,8 @@ struct TextReader {
             }
             i -= 1
         }
+        // so many children were announced, and they have been named
+        while i >= 0, stack[i].plainKids >= stack[i].limit, m.indent <= stack[i].indent { i -= 1 }
         stack.removeSubrange((i + 1)...)
         if i >= 0, stack[i].kids == nil { stack[i].kids = (m.indent, m.style) }
         return i
@@ -221,7 +223,11 @@ struct TextReader {
             let e = fit.count == 1 ? store(m, father: fit[0], reference: false) : m.up.first.map { f in store(m, father: reference(f, m.up.dropFirst()), reference: false) } ?? store(m, father: nil, reference: false)
             ofGeneration[g, default: []].append(e); return e
         }
-        guard let f = m.up.first else { return store(m, father: parent, reference: false) }
+        guard let f = m.up.first else {
+            // "Ben Emre, babam Kemal" and then "Kemal'in çocukları: Emre, Murat"
+            if let p = parent, let q = named["\(p)|\(m.key)"], ownKin.contains(q) { note(m, q); return q }
+            return store(m, father: parent, reference: false)
+        }
         if let p = parent {
             // «أبناء ناصر:» and then «سعد بن ناصر»: the father is the one of the heading
             let e = reading.entries[p]
@@ -401,11 +407,12 @@ struct TextReader {
     /// The line before was empty.
     private var gap = false
     /// The line below is one step deeper (only looked up for «&»).
-    var nested = false
+    var nested: Bool { below.map { let a = Mark(current), b = Mark($0); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false }
+    private var current = ""
     /// The next line that is not empty.
     var below: String?
     /// See KinLines.swift.
-    var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
+    var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], ownKin: Set<Int> = [], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
     /// See TurkishLines.swift: names of the line before, number of children a line has announced.
     var recent: [Int] = [], announced: Int?, blankLists = false
     var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
@@ -838,10 +845,10 @@ struct TextReader {
     // MARK: 6. sons and daughters
     mutating func finish() {
         // A list in which several children have such a line of their own means the child each time.
-        for q in reading.either where !q.children.isEmpty { labelled[q.fathers[1], default: []].insert(q.fathers[0]) }
+        for q in reading.either where !q.children.isEmpty && q.isLabel { labelled[q.fathers[1], default: []].insert(q.fathers[0]) }
         let often = Set(labelled.filter { $1.count > 1 }.keys)
-        for q in reading.either where often.contains(q.fathers[1]) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
-        reading.either.removeAll { $0.children.isEmpty || often.contains($0.fathers[1]) }
+        for q in reading.either where q.isLabel && often.contains(q.fathers[1]) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
+        reading.either.removeAll { $0.children.isEmpty || $0.isLabel && often.contains($0.fathers[1]) }
         for i in reading.entries.indices { reading.entries[i].name = Letters.cased(reading.entries[i].name, family.language); reading.entries[i].mother = reading.entries[i].mother.map { Letters.cased($0, family.language) } }
         for i in reading.unread.indices { reading.unread[i].name = Letters.cased(reading.unread[i].name, family.language) }
         for i in reading.entries.indices where reading.entries[i].sex == nil && !reading.entries[i].isReference {

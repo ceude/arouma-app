@@ -9,7 +9,7 @@ struct RegisterText {
     struct Row { var line = 0, path = "", relation = "", sex: Sex?, name = "", surname = "", father = "", mother = "", birth: LifeDate?, death: LifeDate?, dead = false }
 
     static func read(_ text: String, family: Family) -> ImportReading? {
-        guard text.count < 200_000, let rows = rows(text), !rows.isEmpty else { return nil }
+        guard text.utf8.count < 400_000, ["Kendisi", "Babası", "Annesi", "Kardeşi", "Oğlu", "Kızı"].contains(where: text.contains), let rows = rows(text), !rows.isEmpty else { return nil }
         return reading(rows, family)
     }
 
@@ -96,7 +96,7 @@ struct RegisterText {
             guard w.count > 1 else { continue }
             let first = max(1, w.prefix { known($0) }.count)
             // the word behind the first names, unless it could be one itself (Yılmaz, Arslan)
-            let s = first < min(w.count, 3) && !known(w[first]) ? first : w.indices.dropFirst().prefix(3).filter { often[w[$0], default: 0] > 2 }.max { (often[w[$0]]!, -$0) < (often[w[$1]]!, -$1) } ?? min(first, w.count == 2 ? 1 : w.count > 4 ? 2 : 1)
+            let s = first < min(w.count, 3) && !known(w[first]) ? first : w.indices.dropFirst().prefix(3).filter { often[w[$0], default: 0] > 2 }.max { (often[w[$0]]!, -$0) < (often[w[$1]]!, -$1) } ?? (w.count > 4 && KnownNames.isDouble(Letters.key(w[0]), Letters.key(w[1])) ? 2 : 1)
             rows[i].name = w[..<s].joined(separator: " "); rows[i].surname = w[s]
             var p = Array(w[(s + 1)...]); if placed, p.count > 2 { p.removeLast() }
             guard !p.isEmpty else { continue }
@@ -131,7 +131,7 @@ struct RegisterText {
             // the father of the oldest man is only named in his row
             if top, !x.father.isEmpty { father = r.store(TextReader.Mention(name: x.father, sex: .male), father: nil, reference: true); r.reading.headings.insert(father!) }
             let id = r.store(TextReader.Mention(name: x.name, sex: x.sex, dead: x.dead, birth: x.birth, death: x.death, mother: x.mother.isEmpty ? nil : x.mother), father: father, reference: top && father == nil && ours.count > 1)
-            if father == nil, up.count > 1 { r.reading.either.append(.init(children: [id], fathers: up.map(\.id))) }
+            if father == nil, up.count > 1 { r.reading.either.append(.init(children: [id], fathers: up.map(\.id), isLabel: false)) }
             at[x.path, default: []].append((x, id))
         }
         // the name of the family is the one of the line of the fathers

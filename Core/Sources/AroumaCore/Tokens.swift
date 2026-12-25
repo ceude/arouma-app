@@ -122,8 +122,7 @@ struct Tokenizer {
             if lead.contains(where: { Words.diedWords.contains($0) || Words.diedWords.contains(String($0.dropFirst())) && $0.first == "و" }) { kind = .died(d) }
             else if lead.contains(where: Words.bornWords.contains) { kind = .born(d) }
             else if lead.contains("d") { kind = language == .en ? .died(d) : .born(d) }
-            else if end < t.count, t[end].isWord, ["dogumlu", "dogum", "dogdu"].contains(t[end].key) { kind = .born(d); o.append(Token(kind: kind)); i = end + 1; continue }
-            else if TurkishWords.diedBehind(t, end) { o.append(Token(kind: .died(d))); i = end + 1; continue }          // "1970'te öldü"
+            else if let b = TurkishWords.saidBehind(t, end) { o.append(Token(kind: b.died ? .died(d) : .born(d))); i = b.end; continue }          // "1901 doğumlu", "1970'te öldü"
             // 1340-1420: born and died
             if case .date = kind, end + 1 < t.count, t[end].isDash || ["الى", "الي", "to"].contains(t[end].key), let e2 = dateEnd(t, end + 1), let d2 = LifeDate.parse(text(Array(t[(end + 1)..<e2]))) {
                 var first = d; if first.calendar != d2.calendar, first.year < 1700, d2.calendar == .hijri { first.calendar = .hijri }
