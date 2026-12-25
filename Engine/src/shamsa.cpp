@@ -183,7 +183,7 @@ public:
     Shamsa(Family&& f, const Wishes& w) : fam(std::move(f)), wish(w), kin(fam, w.latin()) {}
     void solve(const Progress& p) override { plan = make_plan(kin, p); ready = true; load_layout(layout_json());   // what is drawn now is exactly what a saved placement gives later
          // Nobody may ever stand under a wrong father: the drawn sheet is read once, and in doubt the family is placed again in the simplest way.
-        auto broken = [&] { int n = 0; for (auto& [name, c] : faults()) if (name != "small") n += c; return n; };
+        auto broken = [&] { int n = 0; for (auto& [name, c] : faults()) if (name != "small" && name != "gate") n += c; return n; };
         if (int n = broken()) { json keep = layout_json(); try { plan = make_plan(kin, p ? Progress([&](double v) { return p(.98 + .01 * v); }) : p, true); load_layout(layout_json()); if (broken() >= n) load_layout(keep); } catch (const Cancelled&) { ready = false; throw; } catch (const std::runtime_error&) { load_layout(keep); } }
         if (p && !p(1)) throw Cancelled();
     }
@@ -207,7 +207,7 @@ public:
     /// Read from the drawn shapes themselves and not from the family table: every connected piece of connector line may touch
     /// one father's cell and that man's own children, all of them, and nobody else.
     std::map<std::string, int> faults() const override {
-        need(); record(); std::map<std::string, int> o{{"misread", 0}, {"overlap", 0}, {"outside", 0}, {"on_line", 0}, {"touching", 0}, {"small", 0}, {"lost", 0}}; std::vector<const Person*> who; std::vector<Region> C; std::vector<Box> B; std::map<const Person*, S> ix; for (auto& u : fam.all) { auto it = log.cell.find(u.get()); if (it == log.cell.end()) { o["lost"]++; continue; } ix[u.get()] = who.size(); who.push_back(u.get()); C.push_back(Region::from(it->second)); B.push_back(C.back().bounds()); }
+        need(); record(); std::map<std::string, int> o{{"misread", 0}, {"overlap", 0}, {"outside", 0}, {"on_line", 0}, {"touching", 0}, {"small", 0}, {"gate", 0}, {"lost", 0}}; std::vector<const Person*> who; std::vector<Region> C; std::vector<Box> B; std::map<const Person*, S> ix; for (auto& u : fam.all) { auto it = log.cell.find(u.get()); if (it == log.cell.end()) { o["lost"]++; continue; } ix[u.get()] = who.size(); who.push_back(u.get()); C.push_back(Region::from(it->second)); B.push_back(C.back().bounds()); }
         BoxIndex I(B); std::vector<Region> L; for (auto& [p, q] : log.link) L.push_back(Region::from(q)); Region lines = Region::unite(L); std::map<const Person*, std::set<const Person*>> found; std::vector<Region> pieces = lines.buffer(.02).parts(); std::vector<Box> LB;
         for (auto& g : pieces) { LB.push_back(g.bounds()); std::vector<const Person*> T; for (int i : I.query(LB.back())) if (C[S(i)].intersects(g)) T.push_back(who[S(i)]); const Person* f = nullptr; int heads = 0; for (auto* p : T) if (std::all_of(T.begin(), T.end(), [&](auto* q) { return q == p || q->parent == p; })) f = p, heads++; if (heads != 1 || T.size() < 2) { o["misread"]++; continue; } for (auto* q : T) if (q != f) found[f].insert(q); }
         for (auto& u : fam.all) { std::set<const Person*> want(u->kids.begin(), u->kids.end()); if (want != found[u.get()]) o["misread"]++; }
@@ -215,7 +215,7 @@ public:
         std::vector<Region> N, U; std::vector<Box> NB;   // U: hull of each name. Only a name whose hull is in doubt is looked at stroke by stroke
         std::vector<const Person*> NP; std::set<const Person*> named; BoxIndex LI(LB); for (auto& [p, q] : log.text) if (p) { NP.push_back(p); named.insert(p); N.push_back(Region::from(q)); NB.push_back(N.back().bounds()); U.push_back(Region::from(N.back().hull())); }
         for (S i = 0; i < N.size(); i++) { auto in = log.inner.find(NP[i]); const Region cell = in != log.inner.end() ? Region::from(in->second) : C[ix.at(NP[i])]; if ((U[i] - cell).area() > 1e-3 && (N[i] - cell).area() > 1e-3) o["outside"]++; for (int j : LI.query(NB[i])) if (U[i].intersects(pieces[S(j)]) && N[i].intersects(pieces[S(j)])) { o["on_line"]++; break; } }
-        BoxIndex NI(NB); for (S i = 0; i < N.size(); i++) for (int j : NI.query(NB[i])) if (S(j) > i && NP[i] != NP[S(j)] && U[i].intersects(U[S(j)]) && N[i].intersects(N[S(j)])) o["touching"]++; for (S i = 0; i < fam.size(); i++) { auto* p = fam.all[i].get(); if (!named.count(p)) o["lost"]++; if (p->gen > 1 && plan.at[i].em < LEGIBLE - 1e-6) o["small"]++; } return o;
+        BoxIndex NI(NB); for (S i = 0; i < N.size(); i++) for (int j : NI.query(NB[i])) if (S(j) > i && NP[i] != NP[S(j)] && U[i].intersects(U[S(j)]) && N[i].intersects(N[S(j)])) o["touching"]++; for (S i = 0; i < fam.size(); i++) { auto* p = fam.all[i].get(); if (!named.count(p)) o["lost"]++; if (p->gen > 1 && plan.at[i].em < LEGIBLE - 1e-6) o["small"]++; } o["gate"] = gates(kin, plan); return o;
     }
 private:
     Family fam; Wishes wish; Kin kin; Plan plan; bool ready = false; mutable std::array<sk_sp<SkPicture>, 4> pics; mutable Shapes log; mutable std::mutex mx;

@@ -48,14 +48,15 @@ bool solve(const Kin& k, Plan& P, const Try& t, bool only_test, const std::funct
     for (int i = 0; i < NS; i++) { auto a = me(sons[S(i)]), b = me(sons[S((i + 1) % NS)]); double w = i == NS - 1 ? 360 : 0; Q.before(a, b + w, t.free ? deg((2 * P.s_R + (NS <= 5 ? 9 : 4)) / P.r_s) : step - 1e-6); Q.near(b - a + (w - step), 3.0); }   // the sons stand at an even step; only a very lopsided family may push them apart
     for (int g = 3; g < G; g++) {   // inner rings: room for each name, close to the middle of a man's own children
         auto& L = k.lv[S(g)]; int n = int(L.size()); if (!n) continue; const Ring& r = R(g); int big = Q.var(g == 3 ? 12 : 60);
+        auto apart = [&](int i) { auto *p = L[S(i)], *q = L[S((i + 1) % n)]; double d = (need(k, r, p, t) + need(k, r, q, t)) / 2; if (g == 3 && p->parent != q->parent) d += deg((P.mode == "rings" ? 2 + 3 * t.yard : 5) / r.rows[0].r0); if (g > 3 && p->parent != q->parent) d += deg(2 * t.yard / r.rows[0].r0); if (g > 3 && house(p) != house(q)) d += P.mode == "rings" ? deg(2 / r.rows[0].r0) : 1.3; if (r.two() && i == n - 1 && n % 2) d += r.pitch; return d; };
+        Vec near_; double wide_ = 360; int far = 0; for (int i = 0; i < n; i++) { bool kin = L[S(i)]->parent == L[S((i + 1) % n)]->parent && i + 1 < n; near_.push_back(std::min(360. / n, apart(i) * (r.tag && !r.two() ? 1.5 : 1.22))); if (kin) wide_ -= near_.back(); else far++; } wide_ /= std::max(1, far);   // brothers stand side by side; free room goes between the children of different fathers
         for (int i = 0; i < n; i++) {
-            auto *p = L[S(i)], *q = L[S((i + 1) % n)]; double w = i == n - 1 ? 360 : 0, d = (need(k, r, p, t) + need(k, r, q, t)) / 2; if (g == 3 && p->parent != q->parent) d += deg((P.mode == "rings" ? 2 : 5) / r.rows[0].r0); if (g > 3 && house(p) != house(q)) d += P.mode == "rings" ? deg(2 / r.rows[0].r0) : 1.3; if (r.two() && i == n - 1 && n % 2) d += r.pitch;
-            Q.before(me(p), me(q) + w, d); Q.near(me(q) - me(p) + (w - 360. / n), g == 3 ? .12 : .10); if (!p->kids.empty()) Q.near(me(p) - first(p) * .5 - lst(p) * .5, g == 3 ? 1.6 : 1.0, big);
+            auto *p = L[S(i)], *q = L[S((i + 1) % n)]; double w = i == n - 1 ? 360 : 0, d = apart(i); if (n > 1) { Q.before(me(p), me(q) + w, d); bool kin = p->parent == q->parent && i + 1 < n; Q.near(me(q) - me(p) + (w - (kin ? near_[S(i)] : wide_)), kin ? .5 : .06); } if (!p->kids.empty()) Q.near(me(p) - first(p) * .5 - lst(p) * .5, g == 3 ? 1.6 : 1.0, big);
         }
     }
     int big = Q.var(6); for (auto* s : sons) if (!s->kids.empty()) Q.near(me(s) - first(s) * .5 - lst(s) * .5, .6, big);
     if (t.lanes) for (int g = 2; g < G; g++) {   // arcs of neighbouring fathers never touch: lo and hi hold a father and all his children
-        double gap = deg((P.mode == "rings" ? 3.4 : g == G - 1 ? (P.dense ? 3.0 : 6.0) : g == 2 ? 7.0 : 4.5) / R(g + 1).link); std::vector<std::pair<int, int>> E; for (auto* f : k.lv[S(g)]) if (!f->kids.empty()) { int lo = Q.var(), hi = Q.var(); E.push_back({lo, hi}); Q.before(Program::of(lo), me(f), 0); Q.before(Program::of(lo), first(f), 0); Q.before(me(f), Program::of(hi), 0); Q.before(lst(f), Program::of(hi), 0); }
+        double gap = deg((P.mode == "rings" ? 3.4 : g == G - 1 ? (P.dense ? 3.0 : 6.0) : g == 2 ? 7.0 : 4.5) / R(g + 1).link); { auto& c = R(g + 1); auto& o = c.rows[0]; gap = std::max(gap, t.yard * (g + 1 < G && c.tag && !c.two() ? deg(std::max(t.minw, 1.15 * c.em * t.k4 + 2.5) * .5 / o.r1) : c.tag ? (g + 1 == G ? U : c.pitch) * (c.two() ? 1. : .5) : deg(o.r1 / o.r0))); } std::vector<std::pair<int, int>> E; for (auto* f : k.lv[S(g)]) if (!f->kids.empty()) { int lo = Q.var(), hi = Q.var(); E.push_back({lo, hi}); Q.before(Program::of(lo), me(f), 0); Q.before(Program::of(lo), first(f), 0); Q.before(me(f), Program::of(hi), 0); Q.before(lst(f), Program::of(hi), 0); }
         if (E.size() > 1) for (S i = 0; i < E.size(); i++) { S j = (i + 1) % E.size(); Q.before(Program::of(E[i].second), Program::of(E[j].first) + (j ? 0. : 360.), gap); }
     }
     if (!Q.feasible()) return false; if (only_test) return true;
@@ -119,5 +120,7 @@ std::vector<int> stack_arcs(const Kin& k, Plan& P) {
 /// One word of more than 20 letters is small in every plan: it does not decide whether the sheet can be made.
 static bool endless(const std::string& t) { int n = 0; for (char32_t c : code_points(t)) if (c == U' ') n = 0; else if (++n > 20) return true; return false; }
 double smallest_letter(const Kin& k, const Plan& P) { double m = 1e9; for (S i = 0; i < P.at.size(); i++) if (k.f.all[i]->gen > 1 && !endless(k.f.all[i]->name)) m = std::min(m, P.at[i].em); return m; }
-
+int gates(const Kin& k, const Plan& P) {
+    int n = 0; for (S g = 3; g < k.lv.size(); g++) { auto& r = P.rings[g - 3]; for (auto* f : k.lv[g - 1]) if (!f->kids.empty()) { bool in = false; for (auto* p : k.lv[g]) { auto& s = P.at[S(k.at(p))]; double d = gap(s.ang, P.at[S(k.at(f))].ang), h = r.tag ? s.hw : deg(r.rows[S(s.row) % r.rows.size()].r1 / r.rows[0].r0); if (p->parent != f && d < h * .75) in = true; } n += in; } } return n;
+}
 }  // namespace ar::shamsa

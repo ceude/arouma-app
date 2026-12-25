@@ -38,8 +38,9 @@ private:
     std::vector<Path> flat, round;
 };
 /// How one attempt spreads the family: pitch between brothers in the outer ring, gap between two fathers' groups, gap between houses (degrees);
-/// free: sons may leave their even step; lanes: arcs of neighbouring fathers never lie over each other; k4: letters of the fourth ring; minw: narrowest tag (mm).
-struct Try { double U = 0, gmin = 0, Dv = 0; bool free = false, lanes = true; double k4 = 1, minw = 10.4; };
+/// free: sons may leave their even step; lanes: arcs of neighbouring fathers never lie over each other; k4: letters of the fourth ring; minw: narrowest tag (mm);
+/// yard: free room between the brackets of two fathers in half cells, so that nobody stands under the gate of the house next door.
+struct Try { double U = 0, gmin = 0, Dv = 0; bool free = false, lanes = true; double k4 = 1, minw = 10.4, yard = 1.2; };
 double need(const Kin& k, const Ring& g, const Person* p, const Try& t);       // degrees one man needs in his ring
 bool solve(const Kin& k, Plan& p, const Try& t, bool only_test, const std::function<void()>& tick);   // false: there is no room this way
 void widths(const Kin& k, Plan& p, const Try& t);                              // sheet angles, rows, half widths
@@ -49,8 +50,9 @@ void seat_names(const Kin& k, Plan& p);                                        /
 void seat_round(const Kin& k, int i, double room, double top, Spot& s);         // name inside a circle of radius `room`; a very long one is written narrower before it gets small
 double son_room(const Plan& p, double& top);                                    // free radius in a son's medallion and the largest letters there
 double smallest_letter(const Kin& k, const Plan& p);
+int gates(const Kin& k, const Plan& p);                                         // people who stand under the gate of a man who is not their father
 constexpr double NARROW = .88;
-constexpr double LEGIBLE = 4.6, SMALLEST = 3.2;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made
+constexpr double LEGIBLE = 4.6, SMALLEST = 3.2, GOOD = 9.5;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made; above the third there is no need to look for a better plan
 
 // ---- shapes in cell coordinates
 Pts tag_points(const Row& r, double hw, double d = 0);                          // hexagon along +x
