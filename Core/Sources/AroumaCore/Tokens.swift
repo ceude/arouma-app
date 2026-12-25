@@ -160,13 +160,15 @@ struct Tokenizer {
             if case .group(let g) = x.kind { x.kind = .group(phrases(g)); o.append(x); i += 1; continue }
             guard x.isWord else { o.append(x); i += 1; continue }
             let plain = x.key.first == "و" && x.key.count > 4 ? String(x.key.dropFirst()) : nil
+            if let r = ArabicRemarks.about(a, i) { o.append(Token(kind: r.kind, text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))); i += r.count; continue }
             if let n = match(Words.remarks) { let d = Words.remarkDead.contains { p in p.count == n && zip(p, a[i...]).allSatisfy { $1.key == $0 } }; o.append(Token(kind: .remark(dead: d), text: a[i..<(i + n)].map(\.text).joined(separator: " "))); i += n; continue }
-            if let n = match(Words.wishes) { i += n; continue }
+            if let n = match(Words.wishes) ?? ArabicRemarks.twins(a, i, &o) { i += n; continue }
             if let n = match(Words.deadAll) { o.append(Token(kind: .dead(.all, before: false))); i += n; continue }
             if let n = match(Words.deadTwo) { o.append(Token(kind: .dead(.two, before: false))); i += n; continue }
             if let n = match(Words.deadBefore) { o.append(Token(kind: .dead(.one, before: true))); i += n; continue }
             if let p = plain, Words.deadBefore.contains([p]) { o.append(Token(kind: .comma)); o.append(Token(kind: .dead(.one, before: true))); i += 1; continue }
             if let n = match(Words.deadOne) { o.append(Token(kind: .dead(.one, before: false))); i += n; continue }
+            if let n = ArabicRemarks.wish(a, i) { i += n; continue }
             o.append(x); i += 1
         }
         return o

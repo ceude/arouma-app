@@ -182,6 +182,8 @@ public struct ImportProposal: Sendable {
     public var understood: Int { additions.count + alreadyThere.count }
     public var total: Int { understood + waiting.filter { !$0.isReference }.count }
     public var skipped: [SkippedLine] { reading.skipped }
+    /// The surname in the list, as long as the family has no name yet. `apply` takes it.
+    public var suggestedFamilyName: String? { family.title.isEmpty ? reading.familyName : nil }
     /// Daughters recognised by their name only: worth a look.
     public var assumedDaughters: [String] { reading.entries.filter { reading.assumedDaughters.contains($0.id) }.map(\.name) }
     /// Names such as نور that fit sons and daughters; taken as sons until corrected.
@@ -277,6 +279,7 @@ public struct ImportProposal: Sendable {
                 if u.passedAway || u.death != nil { p.passedAway = true }
                 p.birth = p.birth ?? u.birth; p.death = p.death ?? u.death; p.mother = p.mother ?? u.mother; e.write(p)
             }
+            if let n = plan.suggestedFamilyName, e.family.title.isEmpty { e.with { $0.title = n } }
             let left = plan.waiting
             e.with { f in
                 // names that waited with the family and were looked through now: only those that are still open go back

@@ -79,8 +79,13 @@ public struct ImportReading: Sendable {
     var headings: Set<Int> = []
     /// People listed with their own lineage («حميد بن خلفان»): perhaps a second mention of somebody listed before.
     var restated: Set<Int> = []
+    /// «آل خليفه» behind the lineages, or «شجرة عائلة الفارس» above them.
+    public internal(set) var familyName: String?
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
     var either: [Either] = []
     /// `open`: nothing else in the list can tell, so it is always asked.
-    struct Either: Sendable { var children: [Int], fathers: [Int], open = false }
+    struct Either: Sendable { var children: [Int], fathers: [Int], open = false
+        /// «البنات: …» below a list of sons: the father's, if no more sons follow.
+        var girls = false
+    }
 }

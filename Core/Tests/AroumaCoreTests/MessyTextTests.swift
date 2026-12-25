@@ -157,7 +157,7 @@ final class MessyTextTests: XCTestCase {
         Osman'ın tek oğlu Yaşar
         Rıza çocukken ölmüş
         Halit -> Can -> Efe
-        """, "Hamdi†(Nasuh(Raşit(Ali Kemal,Fatih,Nur),Halit(Can(Efe)),Sadık,Zehra♀),Osman(Yaşar),Rıza)", skipped: 1)
+        """, "Hamdi†(Nasuh(Raşit(Ali Kemal,Fatih,Nur),Halit(Can(Efe)),Sadık,Zehra♀),Osman(Yaşar),Rıza†)", skipped: 1)
     }
     func testTurkishSpokenList() {
         check("""
@@ -189,7 +189,7 @@ final class MessyTextTests: XCTestCase {
         check("أبناء ناصر: راشد، خالد\nأولاد خالد لا يوجد", "ناصر(راشد,خالد)")
         check("Nasuh'un çocukları: Raşit, Kemal\nKemal'in çocuğu yok", "Nasuh(Raşit,Kemal)")
         check("أبناء ناصر: راشد، خالد\nوأما خالد فلم يعقب", "ناصر(راشد,خالد)")
-        check("أبناء ناصر: راشد، سلطان\n\nراشد :\nسعد . علي\n\nسلطان توفي ولم يعقب", "ناصر(راشد(سعد,علي),سلطان)")
+        check("أبناء ناصر: راشد، سلطان\n\nراشد :\nسعد . علي\n\nسلطان توفي ولم يعقب", "ناصر(راشد(سعد,علي),سلطان†)")
     }
     func testNoChildrenOfANewSon() { check("أبناء ناصر:\nراشد\nخالد ما عنده عيال\nسعد", "ناصر(راشد,خالد,سعد)") }
     func testKunyaIsANote() {

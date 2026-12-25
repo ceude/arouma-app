@@ -58,8 +58,31 @@ struct ListMarks {
             settle(p, above: a)
         }
     }
+    static let first: [String] = ["اولا", "ثانيا", "ثالثا", "رابعا", "خامسا", "سادسا", "سابعا", "ثامنا", "تاسعا", "عاشرا"], nth: [[String]] = [["الاول", "الاولي"], ["الثاني", "الثانيه"], ["الثالث", "الثالثه"], ["الرابع", "الرابعه"], ["الخامس", "الخامسه"], ["السادس", "السادسه"], ["السابع", "السابعه"], ["الثامن", "الثامنه"], ["التاسع", "التاسعه"], ["العاشر", "العاشره"]]
+    /// «أولا: سالم», «الثاني - فهد», «البنت الأولى: غلا» count like 1. 2. 3.
+    static func ordinal(_ s: String) -> (number: Int, rest: String)? {
+        guard s.hasPrefix("ا") || s.hasPrefix("أ") || s.hasPrefix("ث") || s.hasPrefix("ر") || s.hasPrefix("خ") || s.hasPrefix("س") || s.hasPrefix("ت") || s.hasPrefix("ع") else { return nil }
+        let parts = s.split(maxSplits: 2, omittingEmptySubsequences: true) { !($0.isLetter || $0.unicodeScalars.allSatisfy { Letters.isArabicVowelMark($0.value) }) }.map { Letters.fold(String($0)) }
+        guard let f = parts.first else { return nil }
+        func behind(_ words: Int) -> Substring { var r = s[...]; for _ in 0..<words { r = r.drop { !$0.isLetter }.drop { $0.isLetter || $0.unicodeScalars.allSatisfy { Letters.isArabicVowelMark($0.value) } } }; return r }
+        func names(_ r: Substring) -> String? { let n = String(r.drop { " :-–—.،)/".contains($0) }); return n.contains(where: \.isLetter) ? n : nil }
+        if let i = first.firstIndex(of: f), let n = names(behind(1)) { return (i + 1, n) }
+        let who = ["الابن", "الولد", "البنت"].contains(f); guard let w = who ? parts.dropFirst().first : f, let i = nth.firstIndex(where: { $0.contains(w) }) else { return nil }
+        let r = behind(who ? 2 : 1); guard let sign = r.first(where: { $0 != " " }), ":-–—".contains(sign), let n = names(r) else { return nil }
+        return (i + 1, who ? String(s.prefix { $0.isLetter }) + " " + n : n)
+    }
+    enum Next { case name, label, other }
+    /// Is the next line a single name, or does it begin with «الأولاد», «عياله»?
+    static func next(_ lines: [Substring], _ heads: [WhatsApp.Head], after i: Int) -> Next {
+        guard let n = lines[(i + 1)...].prefix(3).firstIndex(where: { !$0.allSatisfy(\.isWhitespace) }), n < heads.count else { return .other }
+        let s: String; switch heads[n] { case .none: s = String(lines[n].prefix(80)); case .message(_, let r): s = String(r.prefix(80)); case .system: return .other }
+        let w = Letters.words(Mark(s).rest); guard let f = w.first else { return .other }
+        if let k = Words.kids[f] ?? (f.first == "و" ? Words.kids[String(f.dropFirst())] : nil) { return k.form == .construct && w.count > 1 ? .other : .label }
+        return s.contains(where: { ":,،".contains($0) }) || w.count > 3 || w.contains { Words.kids[$0] != nil || Words.prose.contains($0) || Words.sonJoin.contains($0) } ? .other : .name
+    }
     /// The mark of a line as it is meant. `alone`: is this mark the first thing of the list, with nobody above?
     func meant(_ m: Mark, _ s: String, _ line: Int, alone: (Mark.Style) -> Bool) -> (mark: Mark, ask: Bool) {
+        if m.style == .none || m.style == .number, let o = ListMarks.ordinal(m.rest) { var k = m; k.style = .number; k.path = [o.number]; k.rest = o.rest; return (k, false) }
         guard let c = changes[line] else { return (m, false) }
         var m = m; if c.whole { m.style = .none; m.path = []; m.rest = String(s.drop(while: { !$0.isLetter })); return (m, false) }
         m.style = c.style ?? m.style
