@@ -6,10 +6,13 @@ cd "$(dirname "$0")/.."; ROOT=$PWD
 ./scripts/fetch-deps.sh
 JOBS=$(sysctl -n hw.ncpu)
 one() {   # sdk
-  local d=$ROOT/build/engine-$1
-  cmake -S Engine -B "$d" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$1" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 > "$d.log" 2>&1 || { tail -40 "$d.log"; exit 1; }
+  local d=$ROOT/build/engine-$1 k=$ROOT/build/libs-$1 pre=()
+  # the open source libraries never change: they are built once and kept
+  [ -f "$k/libclipper2.a" ] && pre=(-DPREBUILT="$k")
+  cmake -S Engine -B "$d" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$1" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 ${pre[@]+"${pre[@]}"} > "$d.log" 2>&1 || { tail -40 "$d.log"; exit 1; }
   cmake --build "$d" --target art -j "$JOBS" >> "$d.log" 2>&1 || { grep -E "error|Error" "$d.log" | head -40; exit 1; }
-  xcrun --sdk "$1" libtool -static -o "$d/libArtEngine.a" "$d/libart.a" "$d/libskia.a" "$d/libhb.a" "$d/libclipper2.a" 2>&1 | grep -v "has no symbols" || true
+  [ ${#pre[@]} -gt 0 ] || { mkdir -p "$k"; cp "$d"/lib{skia,hb,clipper2}.a "$k/"; }
+  xcrun --sdk "$1" libtool -static -o "$d/libArtEngine.a" "$d/libart.a" "$k"/lib{skia,hb,clipper2}.a 2>&1 | grep -v "has no symbols" || true
   test -f "$d/libArtEngine.a"
 }
 mkdir -p build/headers

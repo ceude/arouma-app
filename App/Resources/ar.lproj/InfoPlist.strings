@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "أرومة";
+"NSMicrophoneUsageDescription" = "انطق أسماء عائلتك فيكتبها التطبيق. صوتك يبقى في الجوال.";
+"NSSpeechRecognitionUsageDescription" = "يحوّل الجوال كلامك إلى أسماء دون أن يرسله إلى أي جهة.";
+"NSCameraUsageDescription" = "صوّر جدارك لترى اللوحة عليه. الصورة تبقى في الجوال.";
+"Arouma family" = "عائلة أرومة";
+"List of names" = "قائمة أسماء";

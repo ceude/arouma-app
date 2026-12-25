@@ -1,0 +1,192 @@
+{
+  "identifier": "B8FB9471",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "2BA3350A",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة المذهّبة",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Tezhipli tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Illuminated",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.mahtut",
+      "referenceName": "Illuminated",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "38051271",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة باب نجد",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Necid Kapısı tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Najd Gate",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.najd",
+      "referenceName": "Najd Gate",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "B063BF0D",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة السدو",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Sadu tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Sadu",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.sadu",
+      "referenceName": "Sadu",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "23121422",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة الزمرّد",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Zümrüt tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Emerald",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.layl",
+      "referenceName": "Emerald",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "886C421A",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة الشمسة",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Şemse tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Shamsa",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.shamsa",
+      "referenceName": "Shamsa",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "74.99",
+      "familyShareable": false,
+      "internalID": "AD48236A",
+      "localizations": [
+        {
+          "description": "ملف للطباعة، دفعة واحدة، مهما كثرت الأسماء.",
+          "displayName": "لوحة الباسقة",
+          "locale": "ar"
+        },
+        {
+          "description": "Baskı dosyası. Tek ödeme, isim sınırı yok.",
+          "displayName": "Hurma tablosu",
+          "locale": "tr"
+        },
+        {
+          "description": "Print file. One payment, any number of names.",
+          "displayName": "Palm",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.nakhla",
+      "referenceName": "Palm",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "149.99",
+      "familyShareable": false,
+      "internalID": "A181A603",
+      "localizations": [
+        {
+          "description": "كل اللوحات باسم عائلتك، دفعة واحدة.",
+          "displayName": "اللوحات الست كلها",
+          "locale": "ar"
+        },
+        {
+          "description": "Bütün tablolar ailenizin adıyla, tek ödeme.",
+          "displayName": "Altı tablonun hepsi",
+          "locale": "tr"
+        },
+        {
+          "description": "Every artwork with your family’s name, one payment.",
+          "displayName": "All six artworks",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "arouma.art.all",
+      "referenceName": "All six artworks",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ar_SA",
+    "_storefront": "SAU",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

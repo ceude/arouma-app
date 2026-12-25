@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Arouma";
+"NSMicrophoneUsageDescription" = "Ailenizdeki isimleri söyleyin, uygulama yazsın. Sesiniz telefonda kalır.";
+"NSSpeechRecognitionUsageDescription" = "Söyledikleriniz telefonun içinde isme çevrilir, hiçbir yere gönderilmez.";
+"NSCameraUsageDescription" = "Tabloyu duvarınızda görmek için duvarın fotoğrafını çekin. Fotoğraf telefonda kalır.";
+"Arouma family" = "Arouma ailesi";
+"List of names" = "İsim listesi";

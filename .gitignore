@@ -10,3 +10,4 @@ Engine/third_party/clipper2
 Secrets/
 Design/
 Engine/.build-dir
+out/

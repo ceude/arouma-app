@@ -1,0 +1,72 @@
+# Builds the app on a Mac of GitHub, takes pictures of every page and lays a ready Xcode folder into "Releases".
+# Starts by hand (Actions > iPhone > Run workflow) or when .github/run changes, never on every push.
+name: iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      runner: { description: 'Mac to use', default: 'macos-15', type: string }
+      screens: { description: 'Pictures of every page', default: true, type: boolean }
+  push:
+    branches: [main]
+    paths: ['.github/run']
+concurrency: { group: iphone, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 120
+    env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$x"; xcodebuild -version; xcrun simctl list runtimes | grep iOS
+          command -v xcodegen > /dev/null || brew install xcodegen
+      - name: Libraries built before
+        id: libs
+        uses: actions/cache/restore@v4
+        with: { path: build/libs-*, key: "libs-${{ runner.arch }}-${{ hashFiles('scripts/fetch-deps.sh', 'Engine/cmake/**') }}" }
+      - name: Art engine
+        run: ./scripts/build-engine.sh
+      - name: Keep the libraries
+        if: steps.libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: build/libs-*, key: "libs-${{ runner.arch }}-${{ hashFiles('scripts/fetch-deps.sh', 'Engine/cmake/**') }}" }
+      - name: Project
+        run: xcodegen generate
+      - name: App for the simulator
+        id: app
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Arouma.xcodeproj -scheme Arouma -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build/app.log 2>&1 || { grep -E "error:|error |ld: |Undefined" build/app.log | sort -u | head -80; tail -20 build/app.log; exit 1; }
+          grep -E "warning:" build/app.log | grep -v "/Engine/third_party" | sort -u | head -40 || true
+      - name: App for the phone, unsigned
+        run: |
+          xcodebuild build -project Arouma.xcodeproj -scheme Arouma -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build/phone.log 2>&1 || { grep -E "error:|error |ld: |Undefined" build/phone.log | sort -u | head -60; exit 1; }
+          du -sh build/dd/Build/Products/Release-iphoneos/Arouma.app
+      - name: Ready folder for Xcode
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p out/Arouma/build out/Arouma/Engine && cp -R App Core Arouma.xcodeproj project.yml README.md LICENSE out/Arouma/ && cp -R Engine/fonts Engine/include out/Arouma/Engine/ && cp -R build/ArtEngine.xcframework out/Arouma/build/
+          (cd out && zip -qry Arouma-Xcode.zip Arouma && du -sh Arouma-Xcode.zip)
+          gh release view xcode > /dev/null 2>&1 || gh release create xcode --title "Arouma for Xcode" --notes "Unpack, open Arouma.xcodeproj, choose your team, press Run."
+          gh release upload xcode out/Arouma-Xcode.zip --clobber
+      - name: Pictures of every page
+        if: ${{ github.event_name == 'push' || inputs.screens }}
+        timeout-minutes: 50
+        run: ./scripts/screens.sh build/dd/Build/Products/Debug-iphonesimulator/Arouma.app out/screens
+      - name: A walk through the app
+        id: walk
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail; id=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([v['udid'] for l in json.load(sys.stdin)['devices'].values() for v in l][0])")
+          mkdir -p out/screens; xcodebuild test-without-building -project Arouma.xcodeproj -scheme Arouma -destination "id=$id" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|Executed|\*\* TEST" | tee out/screens/walk.txt
+      - name: Lay the pictures into the branch "ci-results"
+        if: always()
+        run: |
+          [ -d out/screens ] || exit 0
+          cd out/screens; cp ../../build/app.log app-log.txt 2>/dev/null || true
+          for f in *.png; do sips -Z 1400 "$f" > /dev/null; done
+          git init -q -b ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results

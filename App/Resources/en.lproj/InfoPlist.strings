@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Arouma";
+"NSMicrophoneUsageDescription" = "Say the names of your family and the app writes them down. Your voice stays on the phone.";
+"NSSpeechRecognitionUsageDescription" = "What you say is turned into names on the phone itself and is sent nowhere.";
+"NSCameraUsageDescription" = "Take a photo of your wall to see the artwork on it. The photo stays on the phone.";
+"Arouma family" = "Arouma family";
+"List of names" = "List of names";
