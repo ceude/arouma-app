@@ -4,6 +4,12 @@ import XCTest
 
 /// What went wrong for people who saw the app for the first time.
 @MainActor final class FirstTimeTests: XCTestCase {
+    /// A sentence in the field for one name: the grandsons go below their father, open questions go to the page of lists, and a wife is no child.
+    @MainActor func testSentenceInTheField() {
+        let (a, root) = began(), m = Adding(a, father: root); m.text = "خالد وعياله سالم وسعد"; XCTAssertTrue(m.add()); XCTAssertEqual(a.family?.children(of: root).map(\.name), ["خالد"]); XCTAssertEqual(a.family?.count, 4); XCTAssertEqual(a.notice?.canUndo, true); XCTAssertEqual(m.text, "")
+        m.text = "زوجته نورة"; XCTAssertFalse(m.add()); XCTAssertEqual(a.family?.count, 4); XCTAssertNotNil(a.alert); XCTAssertEqual(m.text, "زوجته نورة"); a.alert = nil
+        let k = a.family!.children(of: root)[0].id, s = a.family!.children(of: k)[0].id, n = Adding(a, father: s); n.text = "ما عنده عيال"; XCTAssertTrue(n.add()); XCTAssertEqual(a.family?[s]?.childless, true); XCTAssertEqual(a.family?.count, 4)
+    }
     private func began(_ l: Language = .ar) -> (AppModel, Person.ID) { let a = newApp(l); a.begin(title: l == .ar ? "آل وارف" : "Çınar", founder: l == .ar ? "حمد بن راشد" : "Hamdi Çınar", script: l == .ar ? nil : .latn); return (a, a.family!.rootID!) }
 
     /// A list with open questions only is kept, counted, said, and can be answered later.

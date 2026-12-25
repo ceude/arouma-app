@@ -103,10 +103,27 @@ import Observation
 
     /// `leaving`: the page is closed with a name in the field. It is kept, and a line says so.
     @discardableResult func add(leaving: Bool = false) -> Bool {
-        guard canAdd, app.family?.contains(father) == true else { return false }
+        guard canAdd, let f = app.family, f.contains(father) else { return false }
+        if let s = TypedNames.sentence(text, below: father, in: f) { return take(s, f, leaving) }
         let n = names; guard !n.isEmpty else { return false }
         let ok = add(n, chosenSex, announce: leaving); if ok { text = ""; late = false; chosenSex = nil }
         return ok
+    }
+    /// More than names was typed: «خالد وعياله سالم وسعد», "çocuğu yok", «زوجته نورة».
+    private func take(_ s: TypedSentence, _ f: Family, _ leaving: Bool) -> Bool {
+        let l = app.language
+        switch s {
+        case .childless: text = ""; if f.childIDs(of: father).isEmpty, father != f.rootID { setNoChildren() }; return true
+        case .unknown: text = ""; app.say(T.leaveEmpty[l]); return true
+        case .wife: if leaving { app.say(T.wivesNotHere[l]) } else { app.alert = .message(T.wivesNotHere[l]) }; return false
+        case .people(let p):
+            // what has to be asked is asked on the page of pasted lists; the text goes along
+            if !p.questions.isEmpty, !leaving { app.pasted = (f.id, father, text); text = ""; app.go(.paste(father)); return false }
+            let m = Importing(textInto: f, childrenOf: father), old = Set(f.childIDs(of: father)); m.set(text); guard m.apply(in: app) else { return false }
+            let own = (app.family?.childIDs(of: father) ?? []).filter { !old.contains($0) }, sex = chosenSex, late = late
+            if own.count == 1, sex != nil || late, let n = app.notice?.text { app.edit { e in try e.change(own[0]) { if let sex { $0.sex = sex }; if late { $0.passedAway = true } } }; app.say(n, undo: true) }
+            text = ""; self.late = false; chosenSex = nil; return true
+        }
     }
     /// Names that were spoken. `sex`: said on the sheet; a name that only women or only men carry goes before it.
     @discardableResult func add(_ spoken: [String], _ sex: Sex = .male) -> Bool { guard let g = app.family else { return false }; lastSex = sex; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }, nil, announce: false) }

@@ -1,6 +1,7 @@
 /// Turkish names and their spelling in Arabic letters. "/" separates equally common spellings; the family always confirms.
 enum TurkishNames {
     static let male = """
+    Sıdkı صدقي|Kadem قدم|Medet مدد|Caferi جعفري|Şener شنر|\
     Muhammet محمد|Alperen آلپ أرن|Poyraz پويراز|Doruk دوروق|Göktuğ گوكتوغ|Atlas أطلس|Aras آراس|Rüzgar روزگار|Ayaz آياز|Tuna طونا|Toprak طوپراق|Kuzey قوزاي|Güney گوناي|Batuhan باتوخان|Orkun أورقون|Tolga طولغا|Teoman تئومان|Fehmi فهمي|Durmuş دورموش|Işık إيشيق|Ömür عمر
     Abbas عباس|Abdullah عبدالله|Abdurrahman عبدالرحمن|Abdurrahim عبدالرحيم|Abdülaziz عبدالعزيز|Abdülbaki عبدالباقي|Abdülhamit عبدالحميد|Abdülkadir عبدالقادر|Abdülkerim عبدالكريم|Abdüllatif عبداللطيف
     Abdülmecit عبدالمجيد|Abdülvahap عبدالوهاب|Abdülhalim عبدالحليم|Abdülgani عبدالغني|Abdülhalik عبدالخالق|Abdülmuttalip عبدالمطلب|Abdülhak عبدالحق|Abdülcelil عبدالجليل|Abdülcabbar عبدالجبار|Abdülfettah عبدالفتاح
@@ -68,7 +69,7 @@ enum TurkishNames {
     Ahsen أحسن|Aleyna علينا|Alya عليا|Asya آسيا|Atike عاتكة|Ayça آيچه|Ayfer آيفر|Aygül آيگل|Ayşa عائشة|Berra براء|Birgül برگل|Cansu جانصو|Cavidan جاويدان|Cemre جمرة|Dürdane دردانه|Efsun أفسون|Elvan ألوان|Emetullah أمة الله|Enfal أنفال|Erva أروى|Fahrünnisa فخر النساء|Fatmanur فاطمة نور|Feride فريدة|Ferhunde فرخنده
     Feryal فريال|Firuze فيروزه|Gülçin گلچين|Gülistan گلستان|Güldane گلدانه|Gülşah گل شاه|Hacire هاجر|Hatçe خديجة|Hatice خديجة|Hayrunnisa خير النساء|Hayrunisa خير النساء|Hicret هجرت|Huri حوري|Hürrem خرم|Hürriyet حريت|Keriman كريمان|Kıymet قيمت|Keziban كزبان|Mahbube محبوبة|Mehpare مهپاره|Mehlika مهلقا|Menekşe منكشه
     Mevlüde مولودة|Meyrem مريم|Müesser مؤثر|Mübeccel مبجل|Mücella مجلى|Müyesser ميسر|Mürvet مروت|Nefise نفيسة|Nezaket نزاكت|Neziha نزيهة|Nurefşan نور أفشان|Pakize پاكيزه|Pervin پروين|Rahmet رحمت|Ravza روضة|Rana رعنا|Rabiye ربيعة|Rüveyda رويدا|Ruhsar رخسار|Safinaz صافي ناز|Sakine سكينة|Sebahat صباحت|Sebiha صبيحة
-    Semahat سماحت|Semiye سمية|Senem صنم|Seniha سنيحة|Serpil سرپيل|Sıla صلة|Sidre سدرة|Sitare ستاره|Şahinde شاهينده|Şehriban شهربان|Şehrazat شهرزاد|Şirin شيرين|Şöhret شهرت|Şükufe شكوفه|Tenzile تنزيلة|Ümmügül أم گل|Yadigar يادگار|Yeşim يشيم|Zişan ذيشان|Zöhre زهرة|Nebiye نبية|Nurbanu نور بانو|Hanife حنيفة|Hacer هاجر|Elife أليفة|Gaye غاية|Perizat پريزاد|Semine ثمينة|Nafia نافعة|Vuslat وصلت|Mevhibe موهبة|Hüsne حسنى|Rahşan رخشان|Sümeyra سميراء|Şahnaz شهناز|Abide عابدة|Akile عاقلة|Cavide جاويدة|Emsal أمثال|Hacere هاجر|Şahide شاهدة|Vedia وديعة
+    Semahat سماحت|Semiye سمية|Senem صنم|Seniha سنيحة|Serpil سرپيل|Sıla صلة|Sidre سدرة|Sitare ستاره|Şahinde شاهينده|Şehriban شهربان|Şehrazat شهرزاد|Şirin شيرين|Şöhret شهرت|Şükufe شكوفه|Tenzile تنزيلة|Ümmügül أم گل|Yadigar يادگار|Yeşim يشيم|Zişan ذيشان|Zöhre زهرة|Nebiye نبية|Nurbanu نور بانو|Hanife حنيفة|Hacer هاجر|Elife أليفة|Gaye غاية|Perizat پريزاد|Semine ثمينة|Nafia نافعة|Vuslat وصلت|Mevhibe موهبة|Hüsne حسنى|Rahşan رخشان|Sümeyra سميراء|Şahnaz شهناز|Abide عابدة|Akile عاقلة|Cavide جاويدة|Emsal أمثال|Hacere هاجر|Şahide شاهدة|Vedia وديعة|Hüsnüye حسنية|Zülfiye زلفية|Miyase مياسة|Miyasa مياسة|Yeter يتر|Figen فگن|Gülseren گلسرن|Kiraz كراز|Pembe پمبه|Şaduman شادمان|Umay أوماي|Gökçe گوكچه|Beren برن|Günay گوناي
     """
     /// Arabic names as they are written in English.
     static let english = """

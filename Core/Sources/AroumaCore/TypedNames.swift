@@ -28,7 +28,7 @@ public enum TypedNames {
     /// «سعد راشد ناصر» without a sign between them: the single names, if they can be brothers.
     public static func apart(_ text: String, below father: Person.ID, in f: Family) -> [String]? {
         let r = TextReader(family: f, spaced: .oneName)
-        guard let p = pieces(text, r).only, case .spaced(let u) = r.chunk(p), !isFather(u[1], father, f) else { return nil }
+        guard let p = pieces(text, r).only, case .spaced(let u) = r.chunk(p), !isLineage(u, father, f) else { return nil }
         return u
     }
 
@@ -44,6 +44,11 @@ public enum TypedNames {
         }
     }
     private static func isFather(_ n: String, _ id: Person.ID, _ f: Family) -> Bool { f[id].map { Letters.key($0.name) == Letters.key(n) } ?? false }
+    /// «خالد محمد العتيبي»: every word behind the first is his father, one of the ancestors or the family. Turkish families do not write the father like that.
+    private static func isLineage(_ u: [String], _ id: Person.ID, _ f: Family) -> Bool {
+        guard u.count > 1, isFather(u[1], id, f), Letters.hasArabic(u[1]) else { return false }
+        let known = Set((f.ancestors(of: id).map(\.name) + [f.title, f.founder]).flatMap { Letters.words($0).map(Letters.key) }); return u.dropFirst(2).allSatisfy { Letters.words($0).map(Letters.key).allSatisfy(known.contains) }
+    }
     private static func words(_ t: [Token]) -> String { Letters.clean(t.map { if case .group = $0.kind { return "(" + $0.text + ")" }; return $0.text }.joined(separator: " ")) }
 
     private static func one(_ t: [Token], _ r: TextReader, _ father: Person.ID, _ f: Family) -> TypedName? {
@@ -59,7 +64,7 @@ public enum TypedNames {
                 let k = f.children(of: father).filter { Letters.key($0.name) == Letters.key(u.name) }
                 if let b = k.only, m.up.count < 2 || isFather(m.up[1].name, father, f) { n.below = b.id } else { n.foreign = u.name; n.name = words(t.filter { if case .word = $0.kind { return true }; return false }) }
             }
-        case .spaced(let u): n = TypedName(name: isFather(u[1], father, f) ? u[0] : whole)          // «خالد محمد العتيبي» below محمد
+        case .spaced(let u): n = TypedName(name: isLineage(u, father, f) ? u[0] : whole)          // «خالد محمد العتيبي» below محمد
         case .mother, .wife, .prose: n = TypedName(name: whole)
         case .nothing: return nil
         }
@@ -77,5 +82,37 @@ public enum TypedNames {
         case .remark(let dead): n.note = Letters.noted(n.note, x.text); if dead { n.passedAway = true }
         default: break
         } }
+    }
+}
+
+/// What is typed on that page and is more than a row of names.
+public enum TypedSentence: Sendable {
+    /// «خالد وعياله سالم وسعد», "Ahmet, oğlu Ali", «ماجد بن خالد وأخوه بندر»: as the reader of lists understands it. With questions it belongs on the page of pasted lists.
+    case people(ImportProposal)
+    /// «ما عنده عيال», "çocuğu yok"
+    case childless
+    /// «زوجته نورة», "eşi Fatma"
+    case wife
+    /// «ما أدري», "bilmiyorum"
+    case unknown
+}
+
+extension TypedNames {
+    private static func keys(_ s: String) -> Set<String> { Set(s.split(separator: " ").map { Letters.key(String($0)) }) }
+    private static func whole(_ s: String) -> Set<String> { Set(s.split(separator: "|").map { Letters.words(String($0)).map(Letters.key).joined(separator: " ") }) }
+    /// Words for relatives that show that somebody speaks and does not only write down names.
+    private static let kin = keys("عياله عيالها أولاده أولادها أبناؤه أبناءه أبنائه بناته بناتها ولده ولدها ابنه ابنها بنته ابنته أخوه أخوها أخته إخوانه إخوته أخواته زوجته زوجها حرمته مرته أخوي أخي أختي عنده عندها وله ولها له çocukları çocuğu oğulları oğlu kızı kızları kardeşi kardeşleri abisi ablası eşi hanımı karısı kocası ablam abim ağabeyim abiciğim kardeşim eniştem gelinim children sons daughters son daughter brother sister wife husband")
+    private static let none = whole("ما عنده|ما عندها|ما عنده عيال|ما عنده أولاد|ما عندها عيال|ما له عيال|ليس له أبناء|ليس له أولاد|ليس لها أبناء|لا يوجد|لا يوجد أبناء|لا أبناء|بدون أبناء|بدون عيال|لم ينجب|لم تنجب|yok|çocuğu yok|çocukları yok|çocuk yok|çocuğu olmadı|çocuksuz|no children|none")
+    private static let unknown = whole("ما أدري|ما أعرف|لا أعرف|لا أدري|مدري|ما أذكر|لا أذكر|bilmiyorum|bilmiyoruz|bilinmiyor|hatırlamıyorum|bilmem|i don't know|don't know|unknown|not known")
+    /// Nil: only names, `read` is the more careful one there.
+    public static func sentence(_ text: String, below father: Person.ID, in f: Family) -> TypedSentence? {
+        let w = Letters.words(text).map(Letters.key), all = w.joined(separator: " "); guard !w.isEmpty else { return nil }
+        if none.contains(all) { return .childless }; if unknown.contains(all) { return .unknown }
+        guard w.contains(where: { kin.contains($0) || $0.hasPrefix("و") && kin.contains(String($0.dropFirst())) }) else { return nil }
+        let p = ImportProposal(text: text, into: f, childrenOf: father)
+        if p.additions.isEmpty, p.questions.isEmpty { return p.skipped.contains { $0.reason == .wife } ? .wife : p.alreadyThere.isEmpty ? .childless : nil }
+        // «خالد بن سعد» and the like stay with `read`, which knows this page better
+        let plain = read(text, below: father, in: f), same = plain.map { Letters.key($0.name) } == p.additions.map { Letters.key($0.name) }
+        return plain.contains { $0.below != nil || $0.foreign != nil } && plain.count == 1 || same && p.additions.allSatisfy { $0.place == .under(father) } ? nil : .people(p)
     }
 }

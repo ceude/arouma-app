@@ -407,6 +407,9 @@ enum T {
     static let restoredTree = t("عادت شجرتك من النسخة المحفوظة.", "Ağacınız yedekten geri yüklendi.", "Your tree is back from the saved copy.")
     static let privacy = t("الخصوصية", "Gizlilik", "Privacy")
 
+    static let wivesNotHere = t("الزوجات لا يُكتبن في الشجرة. اسم الأم يُكتب في صفحة كل ابن، تحت «الأم».", "Eşler ağaca yazılmaz. Annenin ismini, çocuğun kendi sayfasında “Annesi” satırına yazabilirsiniz.", "Wives are not written in the tree. The mother’s name goes on the page of each child, under “Mother”.")
+    static let leaveEmpty = t("لا بأس، اتركه فارغًا. يمكنك إضافته متى عرفت.", "Sorun değil, boş bırakın. Öğrenince eklersiniz.", "That is fine, leave it empty. Add it whenever you find out.")
+
     // small sentences with numbers
     static func addCount(_ n: Int, _ l: Language) -> String { n == 0 ? save[l] : t("أضف \(Grammar.count(n, .name, .ar, role: .object))", "\(n) ismi ekle", "Add \(Grammar.count(n, .name, .en))")[l] }
     static func linesLeft(_ n: Int, _ l: Language) -> String { n == 0 ? allRead[l] : t(n == 2 ? "بقي سؤالان يحتاجان جوابك." : few(n) ? "بقيت \(Grammar.count(n, .question, .ar)) تحتاج جوابك." : "بقي \(Grammar.count(n, .question, .ar)) يحتاج جوابك.", "\(n) soru için cevabınız gerekiyor.", n == 1 ? "One question needs your answer." : "\(n) questions need your answer.")[l] }

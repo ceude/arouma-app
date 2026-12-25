@@ -26,6 +26,22 @@ final class TypedNamesTests: XCTestCase {
         XCTAssertEqual(Letters.cased("nasser BIN rashid al-mansouri", .en), "Nasser bin Rashid al-Mansouri"); XCTAssertEqual(Letters.cased("iris", .en), "Iris"); XCTAssertEqual(Letters.cased("John III", .en), "John III")
         XCTAssertEqual(Letters.cased("خالد", .ar), "خالد"); XCTAssertEqual(Letters.cased("çınar ailesi", .en), "Çınar Ailesi")
     }
+    /// Whole sentences on the page of one man: relatives stand where they belong, and nothing that is no name becomes a child.
+    func testSentences() throws {
+        func says(_ s: String, _ f: Family) throws -> String {
+            switch TypedNames.sentence(s, below: f.rootID!, in: f) {
+            case .people(let p)?: var e = FamilyEditor(f); try p.apply(to: &e); return shape(e.family) + (p.questions.isEmpty ? "" : " ?")
+            case .childless?: return "none"; case .wife?: return "wife"; case .unknown?: return "unknown"; case nil: return "-"
+            }
+        }
+        var a = FamilyEditor(Family(title: "العتيبي", founder: "محمد", language: .ar)); try a.add("خالد", to: 1)
+        for (s, o) in [("سعد وعياله سالم وماجد", "محمد(خالد,سعد(سالم,ماجد))"), ("ماجد وأخوه بندر", "-"), ("ماجد بن خالد وأخوه بندر", "محمد(خالد(ماجد,بندر))"), ("ولده سعد", "محمد(خالد,سعد)"), ("زوجته نورة", "wife"),
+                       ("ما عنده عيال", "none"), ("ما عنده", "none"), ("ما أدري", "unknown"), ("سعد وفهد", "-"), ("سعد بن خالد", "-"), ("وليد", "-")] { XCTAssertEqual(try says(s, a.family), o, s) }
+        let t = Family(title: "Kaya", founder: "Mehmet", language: .tr)
+        for (s, o) in [("Ahmet ve çocukları Ali, Veli", "Mehmet(Ahmet(Ali,Veli))"), ("Ahmet, oğlu Ali", "Mehmet(Ahmet(Ali))"), ("ablam Selma", "Mehmet(Selma♀)"), ("eşi Fatma", "wife"), ("çocuğu yok", "none"), ("bilmiyorum", "unknown"), ("Ali ve Veli", "-"), ("Mehmet oğlu Osman", "-")] { XCTAssertEqual(try says(s, t), o, s) }
+        XCTAssertEqual(read("Ahmet Mehmet Mustafa", t), ["Ahmet Mehmet Mustafa"]); XCTAssertEqual(TypedNames.apart("Ahmet Mehmet Mustafa", below: 1, in: t), ["Ahmet", "Mehmet", "Mustafa"])
+        XCTAssertEqual(read("ماجد وأخوه بندر", arab), ["ماجد", "بندر"]); XCTAssertEqual(read("خالد محمد راشد", arab), ["خالد محمد راشد"])
+    }
     func testAddedInOneStep() throws {
         var e = FamilyEditor(arab); let t = TypedNames.read("ناصر رحمه الله ١٤٢٠", below: 1, in: arab); XCTAssertEqual(t.count, 1)
         let id = try e.add(t[0], sex: .male, to: 1); XCTAssertTrue(e.family[id]!.passedAway); XCTAssertEqual(e.family[id]!.death?.year, 1420); e.undo(); XCTAssertNil(e.family[id])
