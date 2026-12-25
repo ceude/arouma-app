@@ -159,7 +159,7 @@ static std::string founder_name(const Person* root, const Wishes& w) { return w.
 Path founder_text(const Person* root, const Wishes& w, bool turkish) { const std::string t = founder_name(root, w); return has_arabic(t) ? thread_text(t, 20, 0, 0, 620) : stitches(cells(t, turkish), 1, 0, 0, size_t(std::count_if(t.begin(), t.end(), [](char c) { return (c & 0xC0) != 0x80; }))); }
 double founder_height(const Person* root, const Wishes& w) { return !w.on("late") || w.founder_note.empty() ? 17 : has_arabic(founder_name(root, w)) ? 14.6 : 13.2; }
 Planner::Planner(const Family& f, const Wishes& w) : fam(f) {
-    root = f.root(); if (!root) throw std::runtime_error("the family is empty"); N = int(f.size()); fr = frame_for(N); chain = chain_of(root); base = chain.back(); strands = 0; for (auto* s : base->kids) strands += std::max(1, nk(s)); strands = std::max(1, strands); turkish = sz.turkish = turkish_text(f, w); sz.latin = w.latin();
+    root = f.root(); if (!root) throw std::runtime_error("the family is empty"); N = int(f.size()); fr = frame_for(N); chain = chain_of(root); base = chain.back(); strands = 0; for (auto* s : base->kids) strands += std::max(1, nk(s)); strands = std::max(1, strands); turkish = sz.turkish = w.turkish || turkish_text(f, w); sz.latin = w.latin();
     const double RK = (fr.root_rows - 10) / 23.; auto b = tight(founder_text(root, w, turkish)); const double wide = b.isEmpty() ? 0 : b.width() / b.height() * founder_height(root, w);   // length of the name at full height
     fr.topL = wide < 76 ? fr.rootL : clip(int((wide + 44) * RK / PW) / 2 * 2, fr.rootL, std::min(330, NC - 2 * fr.sbw - 80));
 }

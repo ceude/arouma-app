@@ -42,6 +42,13 @@ final class ArtTests: XCTestCase {
     }
     func testPresets() { for a in Artwork.all { XCTAssertFalse(a.presets.isEmpty); let all = Set(a.ornaments.map(\.id)); XCTAssertEqual(all.count, a.ornaments.count); for p in a.presets { XCTAssertTrue(p.on.isSubset(of: all), a.id.rawValue + p.id) } } }
     func testArabicLettersForTurkishNames() throws { var e = FamilyEditor(t); e.setScript(.arab); let r = try ArtRequest(e.family, art: .mahtut, app: .tr), j = try json(r); XCTAssertTrue(names(j.family).allSatisfy(Letters.hasArabic)); XCTAssertEqual(r.unconfirmed.count, 5); XCTAssertTrue(Letters.hasArabic(j.wishes["title"] as! String)); XCTAssertEqual(j.wishes["script"] as? String, "arab") }
+    func testOtherAlphabets() throws {
+        for (n, latin) in [("Αλέξανδρος", "Alexandros"), ("Иван", "Ivan"), ("राम", "Rama"), ("Şükrü", "Şükrü"), ("ʿAlī", "ʿAlī"), ("راشد", "راشد"), ("😀", "😀")] { XCTAssertEqual(Letters.inKnownLetters(n), latin) }
+        XCTAssertFalse(Letters.inKnownLetters("李明").unicodeScalars.contains { $0.value > 0x250 })
+        var e = FamilyEditor(t); try e.rename(1, to: "Αλέξανδρος"); XCTAssertTrue(try ArtRequest(e.family, art: .najd, app: .tr).json.contains("\"Alexandros\""))
+        e.setScript(.arab); XCTAssertFalse(try ArtRequest(e.family, art: .najd, app: .tr).json.contains("Alexandros"))
+    }
+    func testTurkishCapitals() throws { XCTAssertEqual(try json(ArtRequest(t, art: .sadu, app: .tr)).wishes["turkish"] as? Bool, true); XCTAssertEqual(try json(ArtRequest(f.with(.names), art: .sadu, app: .ar)).wishes["turkish"] as? Bool, false) }
     func testNumbersInOrder() throws { let r = try ArtRequest(f.with(.names), art: .sadu, app: .ar); XCTAssertEqual(r.people, [0, 1, 5, 2, 3, 4]); XCTAssertEqual(r.person(engineID: 1), 1); XCTAssertNil(r.person(engineID: 99)) }
     func testBranchOnly() throws { let r = try ArtRequest(f.with(.names), art: .najd, app: .ar, top: 1), j = try json(r); XCTAssertEqual(r.count, 4); XCTAssertEqual(j.wishes["founder"] as? String, "راشد بن ناصر") }
     func testStrangeLetters() throws { var e = FamilyEditor(t); try e.rename(1, to: "a\"b\\c"); e.setTitle("x\u{1}y\n\"z"); XCTAssertNoThrow(try json(ArtRequest(e.family, art: .najd, app: .tr))) }

@@ -43,6 +43,7 @@ struct Wishes {
     std::string late_line;            // «الأسماء على خلفية ذهبية لمن انتقل إلى رحمة الله»
     std::string guide_line;           // how to read the sheet (palm)
     std::set<std::string> off;        // switched-off ornaments: frame, halo, twigs, roots, late, dua, count, …
+    bool turkish = false;            // capitals of a Turkish family: İ and I are two letters
     int seed = 0;                     // 0: the solver tries several and keeps the cleanest
     bool on(const std::string& k) const { return !off.count(k); }
     bool latin() const { return script == "latn"; }

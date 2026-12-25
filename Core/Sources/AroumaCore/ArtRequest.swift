@@ -75,11 +75,12 @@ public struct ArtRequest: Sendable {
         // spelling
         var unspelled: [Int] = []
         func written(_ p: Person) -> String {
-            guard f.script == .arab, !Letters.hasArabic(p.name) else { return Letters.clean(p.name) }
+            let name = Letters.inKnownLetters(p.name)
+            guard f.script == .arab, !Letters.hasArabic(name) else { return Letters.clean(name) }
             if let s = p.spelling, !s.isEmpty { return Letters.clean(s) }
-            unspelled.append(p.id); return ArabicSpelling.propose(p.name).first ?? p.name
+            unspelled.append(p.id); return ArabicSpelling.propose(name).first ?? name
         }
-        func inScript(_ s: String, _ spelled: String?) -> String { f.script == .arab && !Letters.hasArabic(s) && !s.isEmpty ? (spelled?.isEmpty == false ? spelled! : ArabicSpelling.proposeFull(s)) : Letters.clean(s) }
+        func inScript(_ t: String, _ spelled: String?) -> String { let s = Letters.inKnownLetters(t); return f.script == .arab && !Letters.hasArabic(s) && !s.isEmpty ? (spelled?.isEmpty == false ? spelled! : ArabicSpelling.proposeFull(s)) : Letters.clean(s) }
 
         // the tree, without recursion: a very deep family must not end the program
         var body = "", stack: [(Int, Int)] = []          // person's place in `order`, next child
@@ -121,15 +122,15 @@ public struct ArtRequest: Sendable {
         let lateLine = anyLate && !off.contains("late") ? a.lateLine[lines] : ""
         let guide = art == .nakhla && !off.contains("guide") ? Artwork.palmGuide[lines] : ""
         let name = wall && art == .mahtut ? "mural" : art.rawValue
-        let title = inScript(f.title, f.titleSpelling)
+        let title = inScript(f.title, f.titleSpelling), turkish = lines == .tr          // capital İ and I on the woven sheet
         var w = "{\"art\":\(JSONText.quote(name)),\"script\":\"\(f.script.rawValue)\",\"title\":\(JSONText.quote(title)),\"founder\":\(JSONText.quote(founder))"
         w += ",\"founder_note\":\(JSONText.quote(root.passedAway ? (root.sex == .male ? "رحمه الله" : "رحمها الله") : ""))"
         for (k, v) in [("dua", dua), ("verse", verse), ("verse_source", source), ("count", countLine), ("late_line", lateLine), ("guide_line", guide)] { w += ",\"\(k)\":\(JSONText.quote(v))" }
-        w += ",\"off\":[" + offWords.sorted().map(JSONText.quote).joined(separator: ",") + "],\"seed\":\(seed)}"
+        w += ",\"off\":[" + offWords.sorted().map(JSONText.quote).joined(separator: ",") + "],\"turkish\":\(turkish),\"seed\":\(seed)}"
 
         json = "{\"family\":" + body + ",\"wishes\":" + w + "}"
         people = order.map(\.id); notShown = gone; unconfirmed = unspelled
-        placementKey = JSONText.hash("\(name)|\(f.script.rawValue)|\(seed)|\(title)|\(founder)|" + offWords.sorted().joined(separator: ",") + "|" + body)
+        placementKey = JSONText.hash("\(name)|\(f.script.rawValue)|\(seed)|\(turkish)|\(title)|\(founder)|" + offWords.sorted().joined(separator: ",") + "|" + body)
     }
 
     private static func easternDigits(_ s: String) -> String { String(s.map { c in c.isASCII ? c.wholeNumberValue.map { Character(UnicodeScalar(0x660 + UInt32($0))!) } ?? c : c }) }

@@ -64,6 +64,7 @@ Str face(const Str& t, const Str& pref) {
     for (auto f : {"Amiri-Bold.ttf", "Amiri-Regular.ttf", "Fondamento-Regular.ttf"}) if (font_covers(t, f)) return f;
     return pref;
 }
+Str phrase_face(const Str& t) { return face(t, has_arabic(t) ? "Amiri-Bold.ttf" : "Fondamento-Regular.ttf"); }
 static Shaped inked(const Str& t, const Str& f) {   // ink at letter size 1, as text_path draws it; a long pen line is written word by word (a number stays with a word, alone it would run from right to left)
     if (!has_latin(t) || has_arabic(t)) return shape(t, f); if (t.size() < 34) return pen(t, f); PB q; Shaped z = shape(t, f);
     for (size_t i = 0; i < t.size();) { size_t j = std::min(t.find(' ', i), t.size()); while (j < t.size()) { size_t k = std::min(t.find(' ', j + 1), t.size()); if (has_latin(t.substr(i, j - i)) && has_latin(t.substr(j, k - j))) break; j = k; } if (j > i) q.addPath(moved(pen(t.substr(i, j - i), f).path, i ? shape(t.substr(0, i), f).advance : 0, 0)); i = j + 1; } z.path = q.detach(); z.box = tight(z.path); return z;
@@ -75,13 +76,15 @@ std::vector<Line> fit_lines(const Str& t, const Str& f, double em, double mw, in
     std::vector<Str> W; for (size_t i = 0; i < t.size();) { size_t j = std::min(t.find(' ', i), t.size()); if (j > i) W.push_back(t.substr(i, j - i)); i = j + 1; } const size_t n = W.size(); nl = std::min({nl, 3, int(n)}); if (nl < 2) return {one(t, em * mw / a.w)};
     const double gap = shape(" ", f).advance * em; Vec at{0}; for (auto& q : W) at.push_back(at.back() + shape(q, f, {}, {}, false).advance * em + gap);   // the search needs only the widths of the words
     auto width = [&](size_t i, size_t j) { return at[j] - at[i] - gap - .12 * em; }; auto comma = [&](size_t j) { auto& q = W[j - 1]; return q.back() == ',' || q.back() == '.' || (q.size() > 1 && q.compare(q.size() - 2, 2, "،") == 0); };
+    size_t half = 0; for (size_t i = 1; i + 1 < n; i++) if (W[i] == "*") { half = i + 1; break; }      // the star stands between two half verses: there the line is broken, and the star goes
     std::vector<size_t> best; double bs = 1e300; auto rate = [&](const std::vector<size_t>& cut) {   // break at a comma if there is one, long line first
+        if (half && cut.size() > 2 && std::find(cut.begin(), cut.end(), half) == cut.end()) return;
         double m = 0, cost = 0, last = 0; for (size_t k = 0; k + 1 < cut.size(); k++) m = std::max(m, width(cut[k], cut[k + 1]));
         for (size_t k = 0; k + 1 < cut.size(); k++) { double w = width(cut[k], cut[k + 1]); cost += (m - w) * .5; if (k) cost += std::max(0.0, w - last) * .5; last = w; if (k + 2 < cut.size() && !comma(cut[k + 1])) cost += m * .9; }
         cost += m * 1.5 + std::max(0.0, m * ms - mw) * 50; if (cost < bs) bs = cost, best = cut;
     };
     rate({0, n}); for (size_t i = 1; i < n; i++) { rate({0, i, n}); if (nl > 2) for (size_t j = i + 1; j < n; j++) rate({0, i, j, n}); }
-    std::vector<Line> o; double m = 0; for (size_t k = 0; k + 1 < best.size(); k++) { Str q; for (size_t i = best[k]; i < best[k + 1]; i++) q += (q.empty() ? "" : " ") + W[i]; o.push_back(one(q, em)); m = std::max(m, o.back().w); }
+    std::vector<Line> o; double m = 0; for (size_t k = 0; k + 1 < best.size(); k++) { Str q; for (size_t i = best[k]; i < best[k + 1]; i++) if (i + 1 != half || best[k + 1] != half) q += (q.empty() ? "" : " ") + W[i]; o.push_back(one(q, em)); m = std::max(m, o.back().w); }
     if (m > mw) for (auto& l : o) l = one(l.text, em * mw / m); return o;
 }
 double lines(Rec& c, const std::vector<Line>& L, const Str& f, double x, double y, const Str& col, double step) {

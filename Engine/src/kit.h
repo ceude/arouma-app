@@ -56,6 +56,7 @@ Path bold(const Path& p, double w);
 Str face(const Str& text, const Str& preferred);                     // the preferred font if it has every letter, else one that does
 /// One or two lines of text, shrunk or broken so that they stay inside a width.
 struct Line { Str text; double em, w, h; };
+Str phrase_face(const Str& text);                                 // of the prayer or poem at the foot
 std::vector<Line> fit_lines(const Str& text, const Str& font, double em, double maxw, int max_lines = 2, double min_shrink = .82);
 /// Draws the lines centred on (x, y); returns the widest ink width. step: distance of the lines in letter sizes.
 double lines(Rec& c, const std::vector<Line>& L, const Str& font, double x, double y, const Str& col, double step = 1.5);

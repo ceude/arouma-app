@@ -46,13 +46,13 @@ struct Watermark {
         TextOpt o; em = o.size = size; one = text_path(t, font, o); box = tight(one); if (box.width() > widest) { em = o.size = o.size * widest / box.width(); one = text_path(t, font, o); box = tight(one); } if (box.isEmpty()) throw std::runtime_error("empty watermark");
     }
     /// The one for a whole picture of w × h pixels.
-    static Watermark whole(const std::string& t, int w, int h) { const double m = std::min(w, h); return Watermark(t, m * .074, m * .55); }
+    static Watermark whole(const std::string& t, int w, int h) { const double m = std::min(w, h); return Watermark(t, m * (has_arabic(t) ? .092 : .076), m * .55); }
     /// cx, cy: the middle of the sheet in pixels, seen from the corner of this piece.
     void draw(uint8_t* rgba, size_t stride, int w, int h, double cx, double cy, double strength) const {
         auto s = SkSurfaces::WrapPixels(SkImageInfo::Make(w, h, kRGBA_8888_SkColorType, kPremul_SkAlphaType), rgba, stride); if (!s) throw std::bad_alloc(); auto* c = s->getCanvas(); c->translate(float(cx), float(cy)); c->rotate(-32);
         SkMatrix back; if (!c->getTotalMatrix().invert(&back)) return; const SkRect seen = back.mapRect(SkRect::MakeWH(float(w), float(h)));
         const double dx = box.width() + em * 2.2, dy = em * 3.0; const float line = float(std::max(.8, em * .034)); const int j0 = int(std::floor((seen.top() - em * 2) / dy)), j1 = int(std::ceil((seen.bottom() + em * 2) / dy)), i0 = int(std::floor(seen.left() / dx)) - 2, i1 = int(std::ceil(seen.right() / dx)) + 1;
-        SkPaint dark = stroke("#1a120a", line * 2, .30 * strength), pale = fill("#ffffff", .38 * strength);
+        SkPaint dark = stroke("#1a120a", line * 2, .36 * strength), pale = fill("#ffffff", .50 * strength);
         for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { double x = (i + (j & 1 ? .5 : 0)) * dx, y = j * dy; SkRect b = box.makeOffset(float(x - box.centerX()), float(y - box.centerY())); if (c->quickReject(b.makeOutset(line * 2, line * 2))) continue; c->save(); c->translate(float(x - box.centerX()), float(y - box.centerY())); c->drawPath(one, dark); c->drawPath(one, pale); c->restore(); }
     }
 };

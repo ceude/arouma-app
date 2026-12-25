@@ -55,7 +55,7 @@ struct TreeArt final : Artwork {
     }
     /// The prayer: one line while the letters stay large, else two; returns its width. lift: how far two lines may reach up; extra: what they take below.
     double dua(Rec& c, double x, double y, double em, double mw, const Str& col, double& extra, double lift = 5) const {
-        if (w.dua.empty()) return 0; const bool q = is_verse(w.dua); const double st = q ? 1.95 : 1.5; if (q) mw = 510, lift += 5; Str fn = face(w.dua, q ? "AmiriQuran-Regular.ttf" : "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * st; if (L.size() > 1) { extra += add - lift; y += add / 2 - lift; } else if (q) extra += 3; return lines(c, L, fn, x, y, col, st);
+        if (w.dua.empty()) return 0; const bool q = is_verse(w.dua); const double st = q ? 1.95 : 1.5; if (q) mw = 510, lift += 5; Str fn = q ? face(w.dua, "AmiriQuran-Regular.ttf") : phrase_face(w.dua); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * st; if (L.size() > 1) { extra += add - lift; y += add / 2 - lift; } else if (q) extra += 3; return lines(c, L, fn, x, y, col, st);
     }
     // ---- people
     void leaves(Rec& c, const LeafLook& late_look, const Str& late_body, const LeafLook& look, const std::function<Str(int, PyRandom&)>& body, const std::function<void(LeafLook&, int)>& more = nullptr) const {
@@ -117,7 +117,7 @@ struct TreeArt final : Artwork {
     }
     double mural_texts(Rec& c, double rise) const {   // prayer, count and legend in the free corner at the left; returns how much lower than the sample the block ends
         double e = -30 - rise; if (w.on("dua") && !w.dua.empty()) {
-            const bool q = is_verse(w.dua); Str fn = face(w.dua, q ? "AmiriQuran-Regular.ttf" : "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) L = fit_lines(w.dua, fn, 11.5, q ? 190 : 150, 3, .97);
+            const bool q = is_verse(w.dua); Str fn = q ? face(w.dua, "AmiriQuran-Regular.ttf") : phrase_face(w.dua); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) L = fit_lines(w.dua, fn, 11.5, q ? 190 : 150, 3, .97);
             const bool three = L.size() == 3; const double wide = three ? q ? 190 : 150 : 136, step = three ? q ? 17 : 15 : 18; double y = 62 - rise; for (auto& l : L) { TextOpt o; o.size = std::min(L.size() == 2 ? 13.658 : l.em, em_for_width(l.text, fn, wide)); o.cx = 140; o.cy = y; c.letter(text_path(l.text, fn, o), LINE); y += step; } e = L.size() == 1 ? -14 - rise : y - step - 80;
         }
         if (w.on("count")) small(c, w.count, 140, 97 + e, 3.0, "#5c3d20", 170, &e); else e -= 13; if (w.on("late")) e += legend(c, 140, 110 + e, "#6b471a", 2.9, "#c99a45", gold_leaf(), 112); return e + rise;

@@ -116,6 +116,8 @@ std::vector<int> stack_arcs(const Kin& k, Plan& P) {
     }
     return out;
 }
-double smallest_letter(const Kin& k, const Plan& P) { double m = 1e9; for (S i = 0; i < P.at.size(); i++) if (k.f.all[i]->gen > 1) m = std::min(m, P.at[i].em); return m; }
+/// One word of more than 20 letters is small in every plan: it does not decide whether the sheet can be made.
+static bool endless(const std::string& t) { int n = 0; for (char32_t c : code_points(t)) if (c == U' ') n = 0; else if (++n > 20) return true; return false; }
+double smallest_letter(const Kin& k, const Plan& P) { double m = 1e9; for (S i = 0; i < P.at.size(); i++) if (k.f.all[i]->gen > 1 && !endless(k.f.all[i]->name)) m = std::min(m, P.at[i].em); return m; }
 
 }  // namespace ar::shamsa

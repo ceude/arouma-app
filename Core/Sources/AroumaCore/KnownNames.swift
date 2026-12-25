@@ -56,7 +56,7 @@ public enum ArabicSpelling {
 
     /// Spellings, most likely first. A name that is already in Arabic letters comes back unchanged.
     public static func propose(_ name: String) -> [String] {
-        let n = Letters.clean(name); if n.isEmpty || Letters.hasArabic(n) { return n.isEmpty ? [] : [n] }
+        let n = Letters.clean(Letters.inKnownLetters(name)); if n.isEmpty || Letters.hasArabic(n) { return n.isEmpty ? [] : [n] }
         if let whole = KnownNames.turkishSpellings[Letters.key(n)] { return whole }
         let parts = n.split(separator: " ").map { w in KnownNames.turkishSpellings[Letters.key(String(w))] ?? byRule(String(w)) }
         var o = [""]

@@ -17,7 +17,7 @@ static void wk(Person* p, std::vector<Person*>& o) { o.push_back(p); for (auto* 
 std::vector<Person*> walk(Person* p) { std::vector<Person*> o; if (p) wk(p, o); return o; }
 std::map<Person*, int> branches_of(Person* r) { std::map<Person*, int> m; for (size_t i = 0; i < r->kids.size(); i++) for (auto* q : walk(r->kids[i])) m[q] = int(i); return m; }
 Wishes Wishes::from_json(const json& j) {
-    Wishes w; w.art = j.at("art").get<std::string>(); w.script = j.value("script", "arab"); w.title = j.value("title", ""); w.founder = j.value("founder", ""); w.founder_note = j.value("founder_note", ""); w.dua = j.value("dua", ""); w.verse = j.value("verse", ""); w.verse_source = j.value("verse_source", ""); w.count = j.value("count", ""); w.late_line = j.value("late_line", ""); w.guide_line = j.value("guide_line", ""); w.seed = j.value("seed", 0);
+    Wishes w; w.art = j.at("art").get<std::string>(); w.script = j.value("script", "arab"); w.title = j.value("title", ""); w.founder = j.value("founder", ""); w.founder_note = j.value("founder_note", ""); w.dua = j.value("dua", ""); w.verse = j.value("verse", ""); w.verse_source = j.value("verse_source", ""); w.count = j.value("count", ""); w.late_line = j.value("late_line", ""); w.guide_line = j.value("guide_line", ""); w.turkish = j.value("turkish", false); w.seed = j.value("seed", 0);
     if (j.contains("off")) for (auto& o : j.at("off")) w.off.insert(o.get<std::string>()); return w;
 }
 }  // namespace ar

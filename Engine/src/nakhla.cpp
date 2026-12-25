@@ -109,7 +109,7 @@ struct Painting {
     /// One row if it is not wider than `max` (a little smaller is allowed), else two rows of about the same width, at the end of a sentence if there is one.
     static Cols rows(const Str& t0, const Str& f, double size, double max, double shrink = .92) {
         Str t = trim(t0); if (t.empty()) return {}; if (size_t n = t.find('\n'); n != Str::npos) { Cols o{trim(t.substr(0, n))}; for (auto& s : rows(t.substr(n + 1), f, size, 1e9)) o.push_back(s); return o; }
-        double all = wide(t, f); if (all * size * shrink <= max) return {t}; double best = 1e300; size_t cut = 0; for (size_t i = 1; i + 1 < t.size(); i++) if (t[i] == ' ') { bool stop = t[i - 1] == '.' || (i > 1 && t.compare(i - 2, 2, "؛") == 0); double a = double(i) / double(t.size()), c = std::max(a, 1 - a) - (stop && a > .3 && a < .75 ? .5 : 0); if (c < best) best = c, cut = i; } if (!cut) return {t};
+        double all = wide(t, f); if (all * size * shrink <= max) return {t}; if (size_t n = t.find(" * "); n != Str::npos) return {trim(t.substr(0, n)), trim(t.substr(n + 3))}; double best = 1e300; size_t cut = 0; for (size_t i = 1; i + 1 < t.size(); i++) if (t[i] == ' ') { bool stop = t[i - 1] == '.' || (i > 1 && t.compare(i - 2, 2, "؛") == 0); double a = double(i) / double(t.size()), c = std::max(a, 1 - a) - (stop && a > .3 && a < .75 ? .5 : 0); if (c < best) best = c, cut = i; } if (!cut) return {t};
         return {trim(t.substr(0, cut)), trim(t.substr(cut))};
     }
     static double fit(const Cols& L, const Str& f, double size, double max) { double k = 1e-6; for (auto& s : L) k = std::max(k, wide(s, f)); return std::min(size, max / k); }
@@ -133,7 +133,7 @@ struct Painting {
     }
     /// Dua, count line, reading guide and the line about the gold ground, evenly set; what is empty or switched off closes up.
     void feet() {
-        struct R { Str t, font, kind; double size, y; }; std::vector<R> L; const Str FA = G.P.FA, AB = "Amiri-Bold.ttf"; Cols guide = w.on("guide") ? rows(w.guide_line, face_of(w.guide_line, false), 9.6, 470, .97) : Cols(); if (guide.size() > 2) guide.resize(2);
+        struct R { Str t, font, kind; double size, y; }; std::vector<R> L; const Str FA = G.P.FA, AB = kit::phrase_face(w.dua); Cols guide = w.on("guide") ? rows(w.guide_line, face_of(w.guide_line, false), 9.6, 470, .97) : Cols(); if (guide.size() > 2) guide.resize(2);
         Cols dua = w.on("dua") ? rows(w.dua, AB, 16.5, 520, .86) : Cols(); double y = guide.empty() ? 909 : guide.size() == 1 ? 903 : 896; const double c0 = guide.empty() ? 929.75 : guide.size() == 1 ? 930.1 : 927.5;
         if (dua.size() == 1) L.push_back({dua[0], AB, "dua", fit(dua, AB, 16.5, 560), y}); else if (dua.size() == 2) { double s = fit(dua, AB, 12.8, 540); L.push_back({dua[0], AB, "dua", s, y - 12}); L.push_back({dua[1], AB, "dua", s, y + 5}); }
         if (w.on("count") && !trim(w.count).empty()) { Str t = trim(w.count), f = face_of(t, false); L.push_back({t, f, "count", fit({t}, f, 10.6, 590), guide.empty() ? 932. : guide.size() == 1 ? 924.5 : 917.5}); }

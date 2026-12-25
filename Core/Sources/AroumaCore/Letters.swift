@@ -17,6 +17,12 @@ public enum Letters {
         switch u { case 0x0620...0x063F, 0x0641...0x064A, 0x066E, 0x066F, 0x0671...0x06D3, 0x06D5, 0x06EE, 0x06EF, 0x06FA...0x06FF, 0x0750...0x077F, 0xFB50...0xFDFF, 0xFE70...0xFEFC: return true; default: return false }
     }
     public static func hasArabic(_ s: String) -> Bool { s.unicodeScalars.contains { isArabicLetter($0.value) } }
+    /// A name in letters that no font of the artworks has (Greek, Chinese, Hindi …), written in plain Latin ones: «Αλέξανδρος» → "Alexandros". All other names stay as they are.
+    static func inKnownLetters(_ s: String) -> String {
+        func known(_ u: UInt32) -> Bool { u < 0x370 || (0x1E00...0x1EFF).contains(u) || isArabicLetter(u) || isArabicVowelMark(u) }
+        guard s.unicodeScalars.contains(where: { $0.properties.isAlphabetic && !known($0.value) }), let l = s.applyingTransform(.toLatin, reverse: false), let p = l.applyingTransform(.stripDiacritics, reverse: false), hasLetter(p) else { return s }
+        return p.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
     static func hasLetter(_ s: String) -> Bool { s.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value != 0x0640 } }
 
     /// Value of any decimal digit used in our languages: 0-9, ٠-٩, ۰-۹.
