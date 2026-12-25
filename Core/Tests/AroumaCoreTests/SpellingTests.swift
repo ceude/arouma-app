@@ -12,10 +12,10 @@ final class SpellingTests: XCTestCase {
             ("Zekeriyya", "زكريا"), ("Eyyüp", "أيوب"), ("Hıdır", "خضر"), ("Memet", "محمد"), ("Hüseyn", "حسين"), ("Ökkeş", "عكاشة"), ("Muttalip", "مطلب"), ("Seyyid", "سيد"), ("Keziban", "كزبان"), ("Ruhullah", "روح الله"), ("Zikrullah", "ذكر الله"),
             ("Fatmanur", "فاطمة نور"), ("Esmanur", "أسماء نور"), ("Tunahan", "طونا خان"), ("Selçukhan", "سلجوق خان"), ("Alihan", "علي خان"), ("Yusufcan", "يوسفجان"), ("Nursultan", "نورسلطان"), ("Nurcihan", "نورجهان"), ("Bayramali", "بيرام علي"), ("Oğuzhan", "أوغوزخان"), ("Emirhan", "أميرخان"),
             ("Hacı Osman", "حاجي عثمان"), ("Hoca Ali", "خوجه علي"), ("Dr. Selim", "د. سليم"), ("Hacı Ali Rıza", "حاجي علي رضا"), ("Emine Hanım", "أمينة خانم"), ("Ali Bey", "علي بك"), ("Deli Hasan", "دلي حسن"), ("Hacı", "حاجي"), ("Ali", "علي"), ("Berke", "بركه"), ("Ece", "أجه"),
-            ("Atakan", "آتاقان?"), ("Melis", "مليس?"), ("Vural", "وورال?"),
+            ("Kudbettin", "قطب الدين"), ("Abdulmukit", "عبدالمقيت"), ("Hacere", "هاجر"), ("Atakan", "آتاقان?"), ("Melis", "مليس?"), ("Vural", "وورال?"),
         ] { XCTAssertEqual(one(n), a, n) }
         XCTAssertEqual(ArabicSpelling.propose("Raşide"), ["راشدة", "رشيدة"]); XCTAssertEqual(ArabicSpelling.propose("Sheikh Khalid", .en), ["الشيخ خالد"]); XCTAssertEqual(ArabicSpelling.propose("خالد"), ["خالد"])
-        XCTAssertEqual(ArabicSpelling.proposeFull("Osman oğlu Hacı Hüseyin"), "حاجي حسين بن عثمان"); XCTAssertEqual(ArabicSpelling.proposeFull("Yılmaz Ailesi"), "يلماز عائلەسی"); XCTAssertEqual(ArabicSpelling.proposeFull("Hasanlar"), "حسنلر")
+        XCTAssertEqual(ArabicSpelling.proposeFull("Osman oğlu Hacı Hüseyin"), "حاجي حسين بن عثمان"); XCTAssertEqual(ArabicSpelling.proposeFull("Yılmaz Ailesi"), "يلماز عائلەسی"); XCTAssertEqual(ArabicSpelling.proposeFull("Hasanlar"), "حسنلر"); XCTAssertEqual(ArabicSpelling.proposeFull("Kurtoğulları"), "قورت أوغوللري"); XCTAssertEqual(ArabicSpelling.proposeFull("Alioğulları"), "علي أوغوللري"); XCTAssertEqual(ArabicSpelling.proposeFull("Yılmazoğlu"), "يلماز أوغلو")
     }
     private func founder(_ f: Family) throws -> String { let o = try JSONSerialization.jsonObject(with: Data(ArtRequest(f, art: .mahtut, app: .tr).json.utf8)) as! [String: Any], w = o["wishes"] as! [String: Any]; return "\(w["founder"]!)|\(w["title"]!)" }
     /// What was confirmed is what is printed.
