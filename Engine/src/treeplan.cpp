@@ -74,11 +74,16 @@ Pts dome(double cx, double cy, double rx, double rt, double rb, double p, double
 }
 static Pts ogee() { Pts q = dome(350, 455, 282, 236, 224, .84, 80, .55); for (auto& v : q) if (v.y < 455) v.y -= std::exp(-std::abs(v.x - 350) / 74) * 42 * clip((455 - v.y) / 236, 0, 1); return q; }
 static Pts umbrella() { Pts a, b; for (double x : linspace(-1, 1, 241)) { double u = std::abs(x); a.push_back({350 + 300 * x, 450 - 250 * std::pow(1 - std::pow(u, 3.1), .62) - 7 * std::cos(x * 13) * (1 - std::pow(u, 4))}); b.push_back({350 + 300 * x, 450 + 178 * std::pow(1 - std::pow(u, 3.4), .62) - 92 * std::exp(-sq(x / .30))}); } a.insert(a.end(), b.rbegin(), b.rend()); return a; }
+static Pts circle_room(double cx, double cy, double r) { Pts o; for (int i = 0; i < 120; i++) { double a = 2 * M_PI * i / 120; o.push_back({cx + r * std::cos(a), cy + r * std::sin(a)}); } return o; }
+static Pts arch_room(double d, double down) {   // the arch of layl (TreeArt::field), d mm inside, in the coordinates of its tree, which is drawn `down` mm higher
+    Pts L, l{{31 + d, 900}}; for (double t : linspace(0, 1, 50)) { double u = 1 - t; L.push_back(V2{31, 398} * (u * u * u) + V2{31, 233} * (3 * u * u * t) + V2{158.6, 147.2} * (3 * u * t * t) + V2{350, 68} * (t * t * t)); } Pts T = gradient(L); for (size_t i = 0; i < L.size(); i++) { V2 u = T[i] / T[i].len(), p = L[i] + V2{-u.y, u.x} * d; if (p.x < 350) l.push_back(p); }
+    for (size_t i = l.size(); i-- > 0;) l.push_back({700 - l[i].x, l[i].y}); for (V2& p : l) p.y += down; return l;
+}
 const TreeSpec& tree_spec(const std::string& a) {
     static const std::map<std::string, TreeSpec> M = [] {
-        std::map<std::string, TreeSpec> m; TreeSpec s; s.art = "mahtut"; s.crown = dome(350, 456, 288, 262, 238, .84, 78, .55); s.hub = {350, 718}; s.base = {350, 822}; s.trunk = {30, .585, .7, .6, 2}; s.sc = .98; m["mahtut"] = s;
-        s.art = "layl"; s.crown = ogee(); s.hub = {350, 692}; s.base = {350, 792}; s.trunk = {28, .585, .62, .6, 2}; s.sc = .955; m["layl"] = s; s.art = "najd"; s.crown = umbrella(); s.hub = {350, 712}; s.base = {350, 828}; s.trunk = {26, .60, .5, .6, 3}; s.sc = .97; m["najd"] = s;
-        s.art = "mural"; s.crown = dome(525, 322, 440, 238, 202, .80, 88, .50); s.hub = {525, 556}; s.base = {525, 630}; s.trunk = {34, .585, .8, .6, 2}; s.sc = 1.10; s.arc0 = 2; s.arc1 = 178; s.fan0 = 215; s.fan1 = 175; s.fan2 = 10; m["mural"] = s; return m; }();
+        std::map<std::string, TreeSpec> m; TreeSpec s; s.art = "mahtut"; s.crown = dome(350, 456, 288, 262, 238, .84, 78, .55); for (V2& q : s.crown) { V2 d = q - V2{350, 446}; q = V2{350, 446} + d * std::min(1.0, 275 / d.len()); } s.room = circle_room(350, 446, 280.5); s.hub = {350, 718}; s.base = {350, 822}; s.trunk = {30, .585, .7, .6, 2}; s.sc = .98; m["mahtut"] = s;
+        s.art = "layl"; s.crown = ogee(); s.room = arch_room(11, 14); s.hub = {350, 692}; s.base = {350, 792}; s.trunk = {28, .585, .62, .6, 2}; s.sc = .955; m["layl"] = s; s.art = "najd"; s.crown = umbrella(); s.room = {{46, 180}, {654, 180}, {654, 836}, {46, 836}}; s.hub = {350, 712}; s.base = {350, 828}; s.trunk = {26, .60, .5, .6, 3}; s.sc = .97; m["najd"] = s;
+        s.art = "mural"; s.crown = dome(525, 322, 440, 238, 202, .80, 88, .50); s.room = dome(525, 322, 456, 252, 240, .72, 88, 0); s.hub = {525, 556}; s.base = {525, 630}; s.trunk = {34, .585, .8, .6, 2}; s.sc = 1.10; s.arc0 = 2; s.arc1 = 178; s.fan0 = 215; s.fan1 = 175; s.fan2 = 10; m["mural"] = s; return m; }();
     auto i = M.find(a); if (i == M.end()) throw std::runtime_error("unknown tree: " + a); return i->second;
 }
 json TreePlan::to_json(const Family& f) const {
@@ -87,7 +92,7 @@ json TreePlan::to_json(const Family& f) const {
     return {{"canopy", c}, {"trunk", {{"trunk_r", trunk.r}, {"exp", trunk.exp}, {"flare", trunk.flare}, {"lead", trunk.lead}, {"sway", trunk.sway}, {"step", trunk.step}}}, {"scale", sc}, {"people", q}};
 }
 TreePlan TreePlan::from_json(Family& f, const json& j, const TreeSpec& s) {
-    TreePlan t; t.trunk = s.trunk; t.sc = s.sc; if (j.contains("scale") && j["scale"].is_number()) t.sc = j["scale"].get<double>(); if (j.contains("trunk") && j["trunk"].is_object()) { auto& k = j["trunk"]; t.trunk = {k.at("trunk_r").get<double>(), k.at("exp").get<double>(), k.at("flare").get<double>(), k.at("lead").get<double>(), k.at("sway").get<double>(), k.value("step", 1.0)}; }
+    TreePlan t; t.trunk = s.trunk; t.sc = s.sc; t.room = s.room; if (j.contains("scale") && j["scale"].is_number()) t.sc = j["scale"].get<double>(); if (j.contains("trunk") && j["trunk"].is_object()) { auto& k = j["trunk"]; t.trunk = {k.at("trunk_r").get<double>(), k.at("exp").get<double>(), k.at("flare").get<double>(), k.at("lead").get<double>(), k.at("sway").get<double>(), k.value("step", 1.0)}; }
     Pts c; for (auto& p : j.at("canopy")) c.push_back({p.at(0).get<double>(), p.at(1).get<double>()}); if (c.size() < 3) throw std::runtime_error("layout without crown"); t.can = Canopy(c);
     std::map<int, Person*> by; for (auto& u : f.all) by[u->id] = u.get(); if (j.at("people").size() != f.size()) throw std::runtime_error("layout belongs to another family");
     for (auto& q : j.at("people")) { auto i = by.find(q.at("id").get<int>()); if (i == by.end()) throw std::runtime_error("layout belongs to another family"); Person* p = i->second; std::string k = q.at("kind"); p->kind = k == "med" ? Person::Med : k == "leaf" ? Person::Leaf : Person::None; auto g = [&](const char* n) { return q.contains(n) ? q[n].get<double>() : 0.0; }; p->x = g("x"); p->y = g("y"); p->r = g("r"); p->ang = g("ang"); p->w = g("w"); p->mem = g("mem"); p->L = g("L"); p->W = g("W"); p->em = g("em"); if (p->parent && p->kind == Person::None) throw std::runtime_error("layout misses somebody"); }

@@ -1,5 +1,6 @@
 // Sizes, outlines and bookkeeping of the placement solver.
 #include "solver_model.h"
+#include "kit.h"
 namespace ar::solver {
 // ---- sine and arc tangent from additions and multiplications only
 void sincos(double a, double& s, double& c) {
@@ -34,25 +35,27 @@ static const double HN[] = {6, 6, 13.4, 8.6, 6.6, 6.0};
 Sizer::Sizer(Family& f, const Fonts& fn) : F(f) {
     for (auto& u : F.all) {
         Person* p = u.get(); if (!p->parent) continue; SkRect b = ink(p->name, fn.name); Txt t; t.w = snap(b.width()); t.h = snap(b.height()); if (!(t.w > 0)) t.w = .3; if (!(t.h > 0)) t.h = .3;
-        TextOpt o; o.size = 100; Pts c = control_points(text_path(p->name, fn.name, o)); double x0 = 1e9, x1 = -1e9; for (auto& q : c) { q = {snap(q.x / 100), snap(q.y / 100)}; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); }
+        if (!p->note.empty()) t.note = snap(ink(p->note, kit::face(p->note, fn.name)).width()); TextOpt o; o.size = 100; Pts c = control_points(text_path(p->name, fn.name, o)); double x0 = 1e9, x1 = -1e9; for (auto& q : c) { q = {snap(q.x / 100), snap(q.y / 100)}; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); }
         if (c.empty()) x0 = -.15, x1 = .15;                        // nothing to draw: a small blank leaf
         const int n = 72; std::vector<int> best(n, -1); for (size_t i = 0; i < c.size(); i++) { int k = clip(int((c[i].x - x0) / (x1 - x0 + 1e-9) * n), 0, n - 1); if (best[size_t(k)] < 0 || std::abs(c[i].y) > std::abs(c[size_t(best[size_t(k)])].y)) best[size_t(k)] = int(i); }
         for (int k : best) if (k >= 0) t.ctl.push_back(c[size_t(k)]); if (t.ctl.empty()) t.ctl.push_back({}); t.ctl.push_back({x0, 0}); t.ctl.push_back({x1, 0}); T[p] = std::move(t);
     }
 }
+// A person with a small line below the name: the box is as wide as the wider of the two and 1.45 times as high; the name stands in the upper 62 % of it, the line in the rest. The drawing follows the same rule.
+static const double NOTE = 1.45; double note_size(double em) { return std::max(.46 * em, 2.7 / .62); }   // letters of the small line: never below 2.7 mm
 void Sizer::apply(double sc) {
     Vec g(122); for (int i = 0; i <= 121; i++) g[size_t(i)] = i > 120 ? 0 : half_width(-.5 + i / 120.0, 1, 1); g[0] = g[120] = 0;
-    auto plate = [&](const Person* p, const Txt& t, double k) { double e = (p->gen < 6 ? HN[p->gen] : 6) * k * sc, em = e / .62, h = std::max(t.h * em * .5 + 3 * sc, e * .98), lim = std::min(60 * sc, 78.0); if (t.w * em / 2 + h * .62 > lim) { em = std::max(.2 * em, (lim - h * .62) * 2 / t.w); h = std::max(t.h * em * .5 + 3 * sc, e * .7); } return std::array<double, 3>{em, snap(h), snap(std::max(t.w * em / 2 + h * .62, h * 1.12))}; };
+    auto plate = [&](const Person* p, const Txt& t, double k) { double e = (p->gen < 6 ? HN[p->gen] : 6) * k * sc, em = e / .62, h = std::max(t.h * em * .5 + 3 * sc, e * .98), lim = std::min(60 * sc, 78.0); if (t.w * em / 2 + h * .62 > lim) { em = std::max(.2 * em, (lim - h * .62) * 2 / t.w); h = std::max(t.h * em * .5 + 3 * sc, e * .7); } double w = t.w * em; if (t.note > 0) h *= NOTE, w = std::max(w, t.note * note_size(em)); return std::array<double, 3>{em, snap(h), snap(std::max(w / 2 + h * .62, h * 1.12))}; };
     double need = 0; for (auto* k : F.root()->kids) { auto q = plate(k, T[k], 1); need += 1.28 * (q[1] + q[2]) + 8 * sc; } head = snap(clip(1.55 * room / (need + 1e-9), .72, 1));
     for (auto& u : F.all) {
         Person* p = u.get(); if (!p->parent) { p->kind = Person::None; continue; } const Txt& t = T[p];
         if (!p->kids.empty() || p->gen <= 2) { auto q = plate(p, t, p->gen == 2 ? head : 1); p->kind = Person::Med; p->mem = q[0]; p->r = q[1]; p->w = q[2]; p->ang = 0; p->L = p->W = p->em = 0; continue; }
         // the shortest leaf that holds every stroke and dot; long names get a longer leaf, only then smaller letters
-        double em0 = 6.4 / .62 * sc, W = 16.2 * sc, x0 = 1e9, x1 = -1e9, em = em0, L = 0; for (V2 q : t.ctl) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); }
+        const bool two = t.note > 0; double em0 = 6.4 / .62 * sc, W = 16.2 * sc * (two ? NOTE : 1), dy = two ? .12 * W : 0, x0 = 1e9, x1 = -1e9, em = em0, L = 0; for (V2 q : t.ctl) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); }
         const double lim = std::min(75 * sc, 125.0); double s = 1;
         for (int t_ = 0; t_ < 60; t_++, s = t_ < 4 ? 1 - .04 * t_ : s * .94) {   // past the limit the letters give way however long the name is
-            double e = em0 * s, L0 = std::max(33 * sc, (x1 - x0) * e * 1.10); L = L0 * 1.30; em = e; bool ok = false; if (t_ > 3 && L0 > lim) continue;
-            for (double l = L0; l < L0 * 1.30 && !ok && (t_ < 4 || l <= lim); l += 1) for (int k = -2; k <= 2 && !ok; k++) { double dx = k * .025 * l; ok = true; for (V2 q : t.ctl) { double x = q.x * e + dx; if (std::abs(x) >= l * .455) { ok = false; break; } double v = (x / l + .5) * 120; int i = int(v); double hw = (g[size_t(i)] + (g[size_t(i) + 1] - g[size_t(i)]) * (v - i)) * W; if (std::abs(q.y * e) > hw * .86) { ok = false; break; } } if (ok) L = l; }
+            double e = em0 * s, en = note_size(e), hn = t.note * en / 2, L0 = std::max(33 * sc, std::max((x1 - x0) * e, two ? 2.3 * hn : 0) * 1.10); L = L0 * 1.30; em = e; bool ok = false; if (t_ > 3 && L0 > lim) continue;
+            for (double l = L0; l < L0 * 1.30 && !ok && (t_ < 4 || l <= lim); l += 1) for (int k = -2; k <= 2 && !ok; k++) { double dx = k * .025 * l; ok = true; for (V2 q : t.ctl) { double x = q.x * e + dx; if (std::abs(x) >= l * .455) { ok = false; break; } double v = (x / l + .5) * 120; int i = int(v); double hw = (g[size_t(i)] + (g[size_t(i) + 1] - g[size_t(i)]) * (v - i)) * W; if (std::abs(q.y * e - dy) > hw * .86) { ok = false; break; } } if (ok && two) ok = dy + en * .8 < half_width(hn, l, W) * .92 && dy + en * .8 < half_width(-hn, l, W) * .92; if (ok) L = l; }
             if (L <= lim && (ok || t_ == 3)) break;
         }
         p->kind = Person::Leaf; p->L = snap(L); p->W = snap(W); p->em = snap(em); p->r = p->w = p->mem = 0;
@@ -60,12 +63,12 @@ void Sizer::apply(double sc) {
 }
 double Sizer::content(const Person* p, double pad) const { double a = p->med() ? M_PI * (p->r + pad) * (p->w + pad) * 1.15 : p->leaf() ? p->L * p->W * .86 : 0; for (auto* k : p->kids) a += content(k, pad); return a; }
 // ---- arrays
-void Model::init(Family& F, const TreeSpec& S, const Sizer& Z) {
+void Model::init(Family& F, const TreeSpec& S, const Sizer& Z, bool latin) {
     f = &F; s = &S; hub = S.hub; base = S.base; planks = S.art == "najd"; b.clear(); std::map<Person*, int> ix; Person* R = F.root(); nfam = int(R->kids.size());
     for (auto& u : F.all) { Person* p = u.get(); if (p == R) continue; ix[p] = int(b.size()); Body q; q.p = p; q.leaf = p->leaf(); q.gen = p->gen; q.kids = int(p->kids.size()); q.w = p->w; q.r = p->r; q.L = p->L; q.W = p->W; q.h = q.leaf ? leaf_hull(p->L, p->W, Z.box(p)) : plate_hull(p->w, p->r, planks); b.push_back(std::move(q)); }
-    for (size_t i = 0; i < b.size(); i++) { Person* p = b[i].p; if (p->parent == R) { b[i].par = -1; b[i].fam = int(std::find(R->kids.begin(), R->kids.end(), p) - R->kids.begin()); } else { b[i].par = ix[p->parent]; b[i].fam = b[size_t(b[i].par)].fam; } for (auto* k : p->kids) b[i].child.push_back(ix[k]); }
+    for (size_t i = 0; i < b.size(); i++) { Person* p = b[i].p; if (p->parent == R) { b[i].par = -1; b[i].fam = int(std::find(R->kids.begin(), R->kids.end(), p) - R->kids.begin()); } else { b[i].par = ix[p->parent]; b[i].fam = b[size_t(b[i].par)].fam; } for (auto* k : p->kids) b[i].child.push_back(ix[k]); if (latin) std::reverse(b[i].child.begin(), b[i].child.end()); }   // the eldest stands where a line of writing begins: at the right on an Arabic sheet, at the left on a Latin one
     Vec n(b.size(), 0.0); for (size_t i = b.size(); i-- > 0;) { if (b[i].child.empty()) n[i] = 1; int p = b[i].par; if (p >= 0) { n[size_t(p)] += n[i]; if (!b[i].leaf) b[size_t(p)].below = std::max(b[size_t(p)].below, b[i].below + 1); } } for (size_t i = 0; i < b.size(); i++) b[i].share = b[i].par < 0 ? 1 : n[i] / n[size_t(b[i].par)];   // kids always stand after their father in the list
-    pos.assign(b.size(), hub); ang.assign(b.size(), 0); load(); prepare();
+    pos.assign(b.size(), hub); ang.assign(b.size(), 0); load(); prepare(); if (latin) std::reverse(heads.begin(), heads.end());
 }
 void Model::store() const { Person* R = f->root(); R->x = hub.x; R->y = hub.y; for (size_t i = 0; i < b.size(); i++) { b[i].p->x = pos[i].x; b[i].p->y = pos[i].y; b[i].p->ang = ang[i]; } }
 void Model::load() { for (size_t i = 0; i < b.size(); i++) { pos[i] = b[i].p->pos(); ang[i] = b[i].p->ang; } }
@@ -73,6 +76,18 @@ double Model::plate(int m, V2 q) const {   // nearest point of an ellipse, by th
     const Body& B = b[size_t(m)]; double x = std::abs(q.x - pos[size_t(m)].x), y = std::abs(q.y - pos[size_t(m)].y), a = B.w, r = B.r; if ((x / a) * (x / a) + (y / r) * (y / r) <= 1) return 0; double tx = .70710678118654752, ty = tx;
     for (int k = 0; k < 3; k++) { double X = a * tx, Y = r * ty, ex = (a * a - r * r) * tx * tx * tx / a, ey = (r * r - a * a) * ty * ty * ty / r, rx = X - ex, ry = Y - ey, qx = x - ex, qy = y - ey, u = len(rx, ry), v = len(qx, qy) + 1e-12; tx = clip((qx * u / v + ex) / a, 0, 1); ty = clip((qy * u / v + ey) / r, 0, 1); double t = len(tx, ty) + 1e-12; tx /= t; ty /= t; }
     return len(x - a * tx, y - r * ty);
+}
+void Model::turn(int p, Vec& th) const {
+    const auto& ks = kids(p); const size_t n = ks.size(); const V2 o = p < 0 ? hub : pos[size_t(p)], in = p < 0 ? V2{0, 1} : (b[size_t(p)].par < 0 ? hub : pos[size_t(b[size_t(p)].par)]) - o; const double cut = atan2_(-in.y, in.x); th.resize(n);
+    for (size_t i = 0; i < n; i++) { size_t k = size_t(ks[i]); V2 d = pos[k] - o; if (b[k].leaf) { double s, c; sincos(ang[k], s, c); d -= V2{c, s} * (b[k].L * .2); } double t = atan2_(-d.y, d.x) - cut; t -= 2 * M_PI * std::floor(t / (2 * M_PI)); if (2 * i + 1 < n && t > 2 * M_PI - .9) t -= 2 * M_PI; if (2 * i + 1 > n && t < .9) t += 2 * M_PI; th[i] = t; }   // a little past the bough is still its own side
+}
+void Model::rank(Pts& F, double k, bool mixed) const {
+    static thread_local Vec th; for (int p = -1; p < int(b.size()); p++) {
+        const auto& ks = kids(p); const size_t n = ks.size(); if (n < 2) continue; turn(p, th); const V2 o = p < 0 ? hub : pos[size_t(p)];
+        auto go = [&](size_t i, double a) { size_t q = size_t(ks[i]); V2 d = pos[q] - o; double l = len(d) + 1e-6, f = std::min(k, .3 * std::abs(a) * l) * (a < 0 ? -1 : 1) * (b[q].leaf ? 1 : .6); F[q] += V2{d.y, -d.x} * (f / l); };   // a > 0: on against the clock
+        for (int kind = 0; kind < (mixed ? 1 : 2); kind++) { size_t last = n; for (size_t i = 0; i < n; i++) { const bool leaf = b[size_t(ks[i])].leaf; if (!mixed && leaf != (kind == 0)) continue; if (last < n) { double gap = (leaf && b[size_t(ks[last])].leaf ? .10 : .16) - (th[i] - th[last]); if (gap > 0) go(last, -gap), go(i, gap); } last = i; } }
+        if (th[0] < .12) go(0, .12 - th[0]); if (th[n - 1] > 2 * M_PI - .12) go(n - 1, 2 * M_PI - .12 - th[n - 1]);
+    }
 }
 // ---- the limbs as ar::limbs() draws them, but only those that end at a plate, straight from the arrays, and with sums and products only,
 // so that every machine gets the same curves; they are needed thousands of times while the family finds its places
