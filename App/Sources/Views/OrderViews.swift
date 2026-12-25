@@ -81,6 +81,7 @@ struct DaughtersPage: View {
         Page(spacing: 11) { if alone { Header() } else { StepHeader(route: .daughters) } } content: {
             Heading(T.daughtersTitle[l], 29); Para(T.daughtersText[l], 16, color: .ink)
             VStack(spacing: 10) { option(.names, "sp_all", now, l); option(.count, "sp_count", now, l); option(.hidden, "sp_sons", now, l) }
+            LeftOff()
             Card(pad: 12, ground: .calm) { Text(T.twoCopies[l]).plex(16.5, .bold).foregroundStyle(Color.ink); Para(T.twoCopiesText[l], 14.5, color: Color(hex: 0x2F3B34)) }
             Para(T.daughtersKept[l], 14.5, color: .ink, weight: .bold)
         } foot: {
@@ -95,6 +96,12 @@ struct DaughtersPage: View {
         }
         .buttonStyle(Pressed()).accessibilityElement(children: .ignore).accessibilityLabel(Text(d.title[l])).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("daughters-\(d.rawValue)")
     }
+}
+
+/// Whoever is left off the sheet is named before it is printed.
+private struct LeftOff: View {
+    @Environment(AppModel.self) private var app
+    var body: some View { let l = app.language, n = app.family.map { DaughterRule.leftOff($0, app: l) } ?? []; if !n.isEmpty { Para(T.childrenOfDaughters(n.map(\.name), l), 15, color: .ink).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.question, in: RoundedRectangle(cornerRadius: 14)) } }
 }
 
 // MARK: 13 the words
@@ -317,6 +324,7 @@ struct CheckPage: View {
                 Para(p.id == "wall" ? T.realSizeNamed(p.title(l), l) : p.width < 400 ? T.realSizeNamed(p.title(l), l) : T.realSize("\u{2066}" + p.title(l) + "\u{2069}", l), 15, color: .ink)
                 if let c = o.check { CheckLine(c.line(p, l)) }
                 CheckLine((DaughterRule.hasTwoCopies(f, app: l) ? T.allInPlaceMajlis : T.allInPlace)[l])
+                LeftOff(); Waiting(count: f.waitingNames)
                 VStack(spacing: 0) {
                     if !open.isEmpty { RowButton(T.spellFirst[l], Grammar.count(open.count, .name, l), icon: .pen, height: 60) { app.go(.script) } }
                     RowButton(T.checkNames[l], T.checkNamesText[l], icon: .list, height: 60) { app.go(.names(nil)) }.accessibilityIdentifier("check-names")

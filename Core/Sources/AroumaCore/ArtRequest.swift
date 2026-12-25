@@ -16,6 +16,13 @@ public enum DaughterRule {
         guard asks(app), copy == .majlis, f.hasDaughters else { return .names }
         return f.daughters
     }
+    /// Children of daughters, sons among them, who stand on the copy for the house only. The pages name them before anything is printed.
+    public static func leftOff(_ f: Family, app: Language) -> [Person] {
+        guard hasTwoCopies(f, app: app), f.daughters != nil, let r = f.rootID else { return [] }
+        var o: [Person] = [], next = [r], i = 0
+        while i < next.count { for q in f.children(of: next[i]) { if q.sex == .female { o += f.branch(q.id).filter { $0.id != q.id } } else { next.append(q.id) } }; i += 1 }
+        return o
+    }
 }
 
 /// Everything the engine needs for one sheet, as its JSON text.

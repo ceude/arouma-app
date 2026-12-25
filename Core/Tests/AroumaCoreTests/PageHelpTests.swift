@@ -19,4 +19,11 @@ final class PageHelpTests: XCTestCase {
         // one single change stays what it was
         try e.together { e in try e.setPassedAway(r, false) }; XCTAssertTrue(e.canUndo); e.undo(); XCTAssertEqual(e.family.root?.passedAway, true)
     }
+    func testChildrenOfDaughtersAreNamed() throws {
+        var e = FamilyEditor(Family(title: "الحربي", founder: "سالم", language: .ar)); let r = try XCTUnwrap(e.family.rootID)
+        let nora = try e.add("نورة", sex: .female, to: r), faisal = try e.add("فيصل", to: r); try e.add("تركي", to: nora); try e.add("بندر", to: nora); try e.add("ماجد", to: faisal)
+        XCTAssertTrue(DaughterRule.leftOff(e.family, app: .ar).isEmpty)
+        for d in [DaughterChoice.hidden, .count] { e.setDaughters(d); XCTAssertEqual(DaughterRule.leftOff(e.family, app: .ar).map(\.name), ["تركي", "بندر"]) }
+        e.setDaughters(.names); XCTAssertTrue(DaughterRule.leftOff(e.family, app: .ar).isEmpty); e.setDaughters(.hidden); XCTAssertTrue(DaughterRule.leftOff(e.family, app: .tr).isEmpty)
+    }
 }
