@@ -281,11 +281,13 @@ struct TextReader {
     private let surnames = ArabicRemarks.Surnames()
     /// Who sent the message, and what the next line is.
     private var sender: String?, next = ListMarks.Next.other, order: [Sex] = [], writers: [Int] = []
-    private func arabic(_ t: [Token]) -> ArabicLine {
+    /// (Only the results leave this function: a line that lives on would keep hold of all entries and have them copied.)
+    private func arabic(_ t: [Token]) -> (t: [Token], mother: String?, order: [Sex], mine: Bool) {
         let said = counts, tree = familyKeys, entries = reading.entries, f = family
-        return ArabicLine(t, first: entries.isEmpty, names: next == .name, said: { said[$0] != nil || tree.contains($0) }, known: KnownNames.isKnown, isSon: { a, b in
+        let l = ArabicLine(t, first: entries.isEmpty, names: next == .name, said: { said[$0] != nil || tree.contains($0) }, known: KnownNames.isKnown, isSon: { a, b in
             entries.contains { Letters.key($0.name) == a && $0.father.map { Letters.key(entries[$0].name) == b } ?? false } || f.allPeople.contains { Letters.key($0.name) == a && f.father(of: $0.id).map { Letters.key($0.name) == b } ?? false }
         })
+        return (l.t, l.mother, l.order, l.mine)
     }
     /// «عيالي محمد وعلي»: the children of whoever sent the message, never of the man the lines before were about.
     private mutating func writer(_ m: Mark) {

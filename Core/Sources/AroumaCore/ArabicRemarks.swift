@@ -9,10 +9,11 @@ enum ArabicRemarks {
     private static let died = set("توفي توفيت مات ماتت متوفي متوفية متوفاة توفا"), too = set("وهو وهي هو هي كان وكان وهم"), young = set("صغير صغيرا صغيرة رضيع رضيعا رضيعة طفل طفلا طفلة شاب شابا شابة شباب مبكرا جنينا"), youth = set("صغره صغرها طفولته طفولتها شبابه شبابها المهد مهده الصغر الطفولة الشباب")
     private static let age = set("وعمره وعمرها عمره عمرها وعمر بعمر عن"), span = set("سنة سنتين سنوات سنين عام عامين أعوام شهر شهرين أشهر شهور يوم يومين أيام أسبوع أسبوعين عاما سنه")
     private static let without = set("بدون بلا بغير دون لا"), not = set("ما ليس لم مو"), has = set("له لها عنده عندها لديه خلف خلفت جاب جابت جاه ياب يخلف تخلف ينجب تنجب انجب انجبت يرزق ترزق اعقب يعقب"), joined = set("ماله مالها ماعنده ماعندها ماخلف ماجاب"), none = set("ذرية عيال أولاد أبناء عقب خلفة أحد أطفال يهال بزران ورعان ولد نسل خلف")
+    private static let his = set("له لها عنده عندها"), aged = set("عمره عمرها وعمره وعمرها"), twin = set("توأم توام توأمه توأمان توأمين توم التوأم التوأمان التوأمين"), wished = set("لنا لكم له لها لهم فيه فيها فيهم بعمره عمره بعمرها عمرها بأعمارهم أعمارهم العافية الصحة الخير خير العمر حاله حالها ويا")
     /// «توفي صغير», «مات وعمره سنتين», «بلا ذرية»: how many words, and what they mean.
     static func about(_ t: [Token], _ i: Int) -> (count: Int, kind: Token.Kind)? {
         if let n = childless(t, i) { return (n, .remark(dead: false)) }
-        if set("عمره عمرها وعمره وعمرها").contains(key(t, i)) { for e in (i + 1)..<(i + 5) where span.contains(key(t, e)) { return (e + 1 - i, .remark(dead: false)) } }
+        if aged.contains(key(t, i)) { for e in (i + 1)..<(i + 5) where span.contains(key(t, e)) { return (e + 1 - i, .remark(dead: false)) } }
         guard died.contains(key(t, i)) else { return nil }
         var j = i + 1; while too.contains(key(t, j)) { j += 1 }
         if young.contains(key(t, j)) { return (j + 1 - i, .remark(dead: true)) }
@@ -27,7 +28,7 @@ enum ArabicRemarks {
         var k = key(t, i), j = i + 1; if k.first == "و", k.count > 2 { k.removeFirst() }
         if k == "من", key(t, j) == "غير" { j += 1 } else if not.contains(k), has.contains(key(t, j)) { j += 1 } else if !without.contains(k) && !joined.contains(k) { return nil }
         guard none.contains(key(t, j)), !(k == "لا" && key(t, j) == "احد") else { return nil }
-        j += 1; if set("له لها عنده عندها").contains(key(t, j)) { j += 1 }
+        j += 1; if his.contains(key(t, j)) { j += 1 }
         return j - i
     }
     /// Does this remark say that nobody stands below him?
@@ -40,12 +41,12 @@ enum ArabicRemarks {
         guard key(t, i) == "الله" || key(t, i) == "والله", !["عبد", "سيف", "ضيف", "خلف", "عطا", "عون", "جار", "حمد", "نصر", "فتح"].contains(key(t, i - 1)) else { return nil }
         let v = key(t, i + 1); guard v.first == "ي", v.count > 3, !KnownNames.isKnown(v) else { return nil }
         var j = i + 2
-        while case let k = key(t, j), set("لنا لكم له لها لهم فيه فيها فيهم بعمره عمره بعمرها عمرها بأعمارهم أعمارهم العافية الصحة الخير خير العمر حاله حالها ويا").contains(k) || k.hasPrefix("وي") && k.count > 4 && !KnownNames.isKnown(k) && !KnownNames.isKnown(String(k.dropFirst())) { j += 1 }
+        while case let k = key(t, j), wished.contains(k) || k.hasPrefix("وي") && k.count > 4 && !KnownNames.isKnown(k) && !KnownNames.isKnown(String(k.dropFirst())) { j += 1 }
         return j - i
     }
     /// «حسن وحسين توأم» is a remark, «حسن توأم حسين» parts two names, «التوأم حسن وحسين» goes before them.
     static func twins(_ t: [Token], _ i: Int, _ o: inout [Token]) -> Int? {
-        guard set("توأم توام توأمه توأمان توأمين توم التوأم التوأمان التوأمين").contains(key(t, i)) else { return nil }
+        guard twin.contains(key(t, i)) else { return nil }
         let before = o.last?.isWord ?? false, after = !key(t, i + 1).isEmpty && !Words.conj.contains(key(t, i + 1))
         o.append(before && after ? Token(kind: .comma) : Token(kind: .remark(dead: false), text: "توأم")); return 1
     }
