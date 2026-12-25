@@ -156,7 +156,7 @@ final class ImportQuestionTests: XCTestCase {
     }
     func testTheFatherJustAboveComesFirst() throws {
         let f = plate("المطوع", "راشد")
-        for (t, son) in [("عيال راشد: سالم\nعيال سالم: محمد\nعلي", "سالم بن راشد"), ("Mustafa: Hüseyin\nHüseyin: Kemal\nCan", "Mustafa oğlu Hüseyin"), ("أبناء ناصر: خالد\nأبناء خالد: سعد، فهد\nهادي", "خالد بن ناصر")] {
+        for (t, son) in [("عيال راشد: سالم\nعيال سالم: محمد، بدر\nعلي", "سالم بن راشد"), ("Mustafa: Hüseyin\nHüseyin: Kemal\nCan", "Mustafa oğlu Hüseyin"), ("أبناء ناصر: خالد\nأبناء خالد: سعد، فهد\nهادي", "خالد بن ناصر")] {
             let p = ImportProposal(text: t, into: Letters.hasArabic(t) && t.contains("راشد") ? f : empty(Letters.hasArabic(t) ? .ar : .tr)); guard let q = p.questions.only else { XCTFail("\(t) \(p.questions.map(\.names))"); continue }
             XCTAssertEqual(q.choices.first?.title[Letters.hasArabic(t) ? .ar : .tr], son)
             // the names that wait keep this guess

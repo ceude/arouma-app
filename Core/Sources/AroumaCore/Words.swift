@@ -14,12 +14,17 @@ enum Words {
         var d: [String: Kids] = [:]
         func add(_ s: String, _ k: Kids) { for w in set(s) { d[w] = k } }
         add("أبناء ابناء أبنا أولاد عيال بنو بني ذرية نسل أنجال فرع بيت", Kids(form: .construct))
+        add("يهال بزران ورعان", Kids(form: .construct))          // Kuwait and the Emirates, Najd
+        add("يهاله يهالها بزرانه بزرانها ورعانه ورعانها عيالهم أولادهم أبناؤهم أبنائهم ابناءهم ويهاله وبزرانه وورعانه وعيالهم وأولادهم وأبناؤهم وأبنائهم", Kids(form: .possessive))
+        add("بناتهم وبناتهم", Kids(form: .possessive, sex: .female))
+        add("اليهال البزران الورعان", Kids(form: .label))
+        add("بنون", Kids(form: .construct, sex: .male))
         add("بنات", Kids(form: .construct, sex: .female))
         add("أحفاد", Kids(form: .construct, grand: true))
         add("أبناؤه أبنائه ابناءه أبناؤها أبنائها أبناءها أولاده أولادها عياله عيالها أبناه ذريته ذريتها أنجاله وأبناؤه وأبنائه وابناءه وأبناؤها وأبنائها وأولاده وأولادها وعياله وعيالها وذريته له لها وله ولها عنده وعنده لديه ولديه أنجب وأنجب أنجبت أعقب وأعقب", Kids(form: .possessive))
         add("بناته بناتها وبناته وبناتها", Kids(form: .possessive, sex: .female))
         add("أحفاده أحفادها وأحفاده", Kids(form: .possessive, grand: true))
-        add("الأبناء الأولاد العيال الذرية", Kids(form: .label))
+        add("الأبناء الأولاد العيال الذرية", Kids(form: .label)); add("الأحفاد", Kids(form: .label, grand: true))
         add("الذكور البنون البنين", Kids(form: .label, sex: .male))
         add("البنات الإناث", Kids(form: .label, sex: .female))
         add("çocukları çocuğu evlatları çocukların", Kids(form: .possessive))
@@ -50,10 +55,10 @@ enum Words {
     static let turkishSon = "oglu", turkishDaughter = "kizi"
 
     /// Somebody has passed away. `before`: may stand in front of the name.
-    static let deadOne = phrases("رحمه الله تعالى وأسكنه فسيح جناته|رحمه الله وأسكنه فسيح جناته|رحمها الله وأسكنها فسيح جناته|رحمها الله وأسكنها فسيح جناتها|أسكنه الله فسيح جناته|وأسكنه فسيح جناته|رحمه الله وجعل مثواه الجنة|وجعل مثواه الجنة|الله يرحمه|الله يرحمها|رحمه الله وغفر له|رحمها الله وغفر لها|رحمه الله تعالى|رحمها الله تعالى|رحمه الله|رحمها الله|رحمة الله عليه|رحمة الله عليها|عليه رحمة الله|يرحمه الله|يرحمها الله|غفر الله له|غفر الله لها|الله يغفر له|الله يرحمه ويغفر له|الله يرحمه برحمته الواسعة|طيب الله ثراه|تغمده الله بواسع رحمته|تغمده الله برحمته|تغمدها الله برحمتها|توفاه الله|توفى الله|انتقل إلى رحمة الله|انتقلت إلى رحمة الله|في ذمة الله|متوفى|متوفي|متوفاة|متوفيه|توفي|توفيت|ميت|رحمه|مرحوم|vefat etti|vefat etmiş|vefat|ölü|allah rahmet eylesin|allah rahmet etsin|mekanı cennet olsun|nur içinde yatsın|rahmetli oldu|passed away|may god have mercy on him|may allah have mercy on him|may god have mercy on her|rest in peace|rip|deceased|died|dead")
+    static let deadOne = phrases("الله يرحمه ويسكنه فسيح جناته|الله يرحمها ويسكنها فسيح جناته|الله يرحمها ويغفر لها|الله يرحمه ويسكنه الجنة|الله يرحمه ويجعل مثواه الجنة|رحمه الله تعالى وأسكنه فسيح جناته|رحمه الله وأسكنه فسيح جناته|رحمها الله وأسكنها فسيح جناته|رحمها الله وأسكنها فسيح جناتها|أسكنه الله فسيح جناته|وأسكنه فسيح جناته|رحمه الله وجعل مثواه الجنة|وجعل مثواه الجنة|الله يرحمه|الله يرحمها|رحمه الله وغفر له|رحمها الله وغفر لها|رحمه الله تعالى|رحمها الله تعالى|رحمه الله|رحمها الله|رحمة الله عليه|رحمة الله عليها|عليه رحمة الله|يرحمه الله|يرحمها الله|غفر الله له|غفر الله لها|الله يغفر له|الله يرحمه ويغفر له|الله يرحمه برحمته الواسعة|طيب الله ثراه|تغمده الله بواسع رحمته|تغمده الله برحمته|تغمدها الله برحمتها|توفاه الله|توفى الله|انتقل إلى رحمة الله|انتقلت إلى رحمة الله|في ذمة الله|متوفى|متوفي|متوفاة|متوفيه|توفي|توفيت|ميت|رحمه|مرحوم|vefat etti|vefat etmiş|vefat|ölü|allah rahmet eylesin|allah rahmet etsin|mekanı cennet olsun|nur içinde yatsın|rahmetli oldu|passed away|may god have mercy on him|may allah have mercy on him|may god have mercy on her|rest in peace|rip|deceased|died|dead")
     static let deadBefore = phrases("المرحوم بإذن الله|المرحومة بإذن الله|المرحوم|المرحومة|المغفور له بإذن الله|المغفور له|المغفور لها|الراحل|الراحلة|الفقيد|الفقيدة|merhum|merhume|rahmetli|rahmetlik|the late|late")
     static let deadTwo = phrases("رحمهما الله|الله يرحمهما|غفر الله لهما")
-    static let deadAll = phrases("رحمهم الله جميعا|رحمهم الله|الله يرحمهم جميعا|الله يرحمهم|غفر الله لهم|يرحمهم الله|رحمة الله عليهم|hepsi rahmetli|hepsi vefat etti|all deceased|all passed away|allah rahmet eylesin hepsine")
+    static let deadAll = phrases("الله يرحمهم ويغفر لهم جميعا|الله يرحمهم ويغفر لهم|رحمهم الله وغفر لهم|رحمهم الله واسكنهم فسيح جناته|الله يرحمهم ويسكنهم فسيح جناته|الله يرحمهم ويسكنهم الجنة|الله يرحمهم برحمته|الله يغفر لهم ويرحمهم|رحمهم الله جميعا|رحمهم الله|الله يرحمهم جميعا|الله يرحمهم|غفر الله لهم|يرحمهم الله|رحمة الله عليهم|hepsi rahmetli|hepsi vefat etti|all deceased|all passed away|allah rahmet eylesin hepsine")
     /// Words of good wish for the living; they are left out.
     static let wishes = phrases("والله ولي التوفيق|والله الموفق|وبالله التوفيق|وصلى الله على نبينا محمد وعلى آله وصحبه أجمعين|وصلى الله على نبينا محمد|الحمد لله رب العالمين|والحمد لله|الحمد لله|والله أعلم|إن شاء الله|بإذن الله|حفظه الله ورعاه|حفظها الله|حفظه الله|الله يحفظه|الله يحفظها|حفظهم الله|الله يحفظهم|أطال الله عمره|الله يطول عمره|سلمه الله|أصلحه الله|ما شاء الله|تبارك الله|allah korusun|allah bağışlasın|maşallah|mashallah")
     /// Remarks that say there are no children, or tell how somebody died: kept as a note.
@@ -61,7 +66,7 @@ enum Words {
     static let remarkDead = phrases("çocukken vefat|çocukken vefat etti|çocukken vefat etmiş|küçükken vefat|bebekken vefat|genç yaşta vefat|genç yaşta vefat etti|genç yaşta vefat etmiş|توفي صغيرا|توفيت صغيرة|مات صغيرا|توفي طفلا|توفي ولم يعقب|شهيد|الشهيد|küçükken vefat etti|küçük yaşta vefat etti|bebekken vefat etti|şehit|died young|died in childhood|died as a child")
 
     static let bornWords = set("مواليد ولد ولدت ولادة ميلاد الميلاد تولد doğum doğumlu dogum dogdu born birth b")
-    static let diedWords = set("ت توفي توفيت المتوفى وفاة الوفاة وفاته متوفى توفى vefat vefatı öldü ölüm ö v died death deceased")
+    static let diedWords = set("ت مات ماتت توفي توفيت المتوفى وفاة الوفاة وفاته متوفى توفى vefat vefatı öldü ölüm ö v died death deceased")
     static let dateFill = set("عام سنة في بتاريخ سنه تاريخ yılında yili yil tarihi in on year")
     static let era = set("ه هـ هجري هجرية م ميلادي ميلادية hicri miladi h ah ad ce")
     static let about = set("نحو حوالي تقريبا قرابة حدود civarı civarında yaklaşık about around circa ca c")
@@ -91,7 +96,7 @@ enum Words {
     static let siblings = set("kardeş kardeştik kardeştiler kardeşler kardeşiz kardeşti إخوة أخوة اخوان إخوان brothers siblings")
     static let turkishKid = set("oğlu kızı çocuğu evladı oğlan kız erkek çocuk çocukları oğulları kızları"), englishKid = set("sons daughters children kids son daughter child")
     static let trailing = set("هم وهم هن وهن كالتالي التالي التالية كالآتي الآتي are is follows had has have şunlar şöyle şunlardır")
-    static let childless = phrases("çocukken ölmüş|çocukken öldü|küçükken ölmüş|küçükken öldü|bebekken ölmüş|bebekken öldü|genç yaşta öldü|genç yaşta ölmüş|çocukken vefat|çocukken vefat etti|çocukken vefat etmiş|küçükken vefat|küçükken vefat etti|bebekken vefat|bebekken vefat etti|genç yaşta vefat|genç yaşta vefat etti|genç yaşta vefat etmiş|توفي صغيرا|توفيت صغيرة|مات صغيرا|ماتت صغيرة|توفي طفلا|died young|died in childhood|died as a child|ما تزوج|ما تزوجت|لم تتزوج|لم يتزوج|أعزب|عزابي|عزباء|غير متزوج|لم ينجب|ما خلف|توفي ولم يعقب|bekar|hiç evlenmedi|evlenmedi|evlenmemiş|never married|unmarried|single|had no children|has no children|ليس عنده أبناء|ليس عنده أولاد|لا يوجد|لايوجد|لا أحد|لم يعقب|لا عقب له|بلا عقب|ليس له عقب|ليس له أبناء|ليس له أولاد|بدون أبناء|بلا أبناء|ليس له ذرية|لا يوجد له أبناء|çocuğu yok|çocukları yok|çocuksuz|yok|no children|none|without children|ما عنده عيال|ما عنده أولاد|ما عنده أبناء|ما له عيال|ماله عيال|ما عندها عيال|ما عنده أحد|فلم يعقب|ولم يعقب|لم يرزق بأبناء")
+    static let childless = phrases("عقيم|عاقر|çocukken ölmüş|çocukken öldü|küçükken ölmüş|küçükken öldü|bebekken ölmüş|bebekken öldü|genç yaşta öldü|genç yaşta ölmüş|çocukken vefat|çocukken vefat etti|çocukken vefat etmiş|küçükken vefat|küçükken vefat etti|bebekken vefat|bebekken vefat etti|genç yaşta vefat|genç yaşta vefat etti|genç yaşta vefat etmiş|توفي صغيرا|توفيت صغيرة|مات صغيرا|ماتت صغيرة|توفي طفلا|died young|died in childhood|died as a child|ما تزوج|ما تزوجت|لم تتزوج|لم يتزوج|أعزب|عزابي|عزباء|غير متزوج|لم ينجب|ما خلف|توفي ولم يعقب|bekar|hiç evlenmedi|evlenmedi|evlenmemiş|never married|unmarried|single|had no children|has no children|ليس عنده أبناء|ليس عنده أولاد|لا يوجد|لايوجد|لا أحد|لم يعقب|لا عقب له|بلا عقب|ليس له عقب|ليس له أبناء|ليس له أولاد|بدون أبناء|بلا أبناء|ليس له ذرية|لا يوجد له أبناء|çocuğu yok|çocukları yok|çocuksuz|yok|no children|none|without children|ما عنده عيال|ما عنده أولاد|ما عنده أبناء|ما له عيال|ماله عيال|ما عندها عيال|ما عنده أحد|فلم يعقب|ولم يعقب|لم يرزق بأبناء")
     static let fatherLabel = set("الأب الوالد والده أبوه baba babası father")
     static let generation = set("الجيل جيل kuşak kuşağı nesil generation gen")
     static let girlMark = set("بنت ابنة أنثى kız kızı daughter female f girl"), boyMark = set("ابن ولد ذكر erkek oğlu son male m boy")
