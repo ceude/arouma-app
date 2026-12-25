@@ -105,6 +105,11 @@ public enum Grammar {
         var i = name.unicodeScalars.makeIterator(); guard let a = i.next()?.value, a == 0x0623 || a == 0x0627, let b = i.next()?.value, i.next()?.value == 0x0648, i.next()?.value == 0x20 else { return name }
         return b == 0x0628 ? (a == 0x0623 ? "أبي " : "ابي ") + String(name.unicodeScalars.dropFirst(4)) : name
     }
+    /// The way back, before a text is read: «فهد بن أبي فهد» is the son of «أبو فهد». Only behind a word that asks for it: «أبي فهد» alone may be "my father Fahd". The length stays the same.
+    static func beforeNoun(_ text: String) -> String {
+        guard text.contains(" أبي ") || text.contains(" ابي ") else { return text }
+        return text.replacingOccurrences(of: "(^|[^\\p{L}])(بن|ابن|إبن|بنت|ابنة|أبناء|ابناء|أولاد|اولاد|عيال|بنو|بنات|ذرية|ذريه|فرع) ([أا])بي (?=\\p{L})", with: "$1$2 $3بو ", options: .regularExpression)
+    }
     /// "Warif Family" for "The Warif Family", after "the".
     public static func withoutThe(_ title: String) -> String { title.lowercased().hasPrefix("the ") ? String(title.dropFirst(4)) : title }
     /// Is this the name of a woman, as far as the list of names knows? For the endings of Arabic verbs only.

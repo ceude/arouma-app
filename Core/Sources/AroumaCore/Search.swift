@@ -21,19 +21,23 @@ public struct NameSearch: Sendable {
         all = a; byKey = k
     }
 
-    /// Ids that fit, best and nearest first.
+    /// Ids that fit, best and nearest first. Titles, words of mercy and the name of the family may stand around the name: «المرحوم خالد», "Hasan Kaya".
     public func ids(_ query: String) -> [Person.ID] {
-        let q = NameSearch.names(query); guard let first = q.first, !first.isEmpty else { return [] }
+        let query = NameSearch.withoutMercy(query), q = NameSearch.names(query); guard let first = q.first, !first.isEmpty else { return [] }
         // exactly this name; then names that begin like it; then names with one letter changed
         let exact = byKey[first] ?? []
         var found = filter(exact, q)
         if q.count == 1 {
-            var seen = Set(found)
+            if found.isEmpty, first.contains(" "), let o = plain(query) { return o }
+            var seen = Set(found); found += called(query).filter { seen.insert($0).inserted }
             let begins = byKey.keys.filter { $0 != first && ($0.hasPrefix(first) || $0.split(separator: " ").dropFirst().contains { $0.hasPrefix(first) }) }.sorted().flatMap { byKey[$0]! }
             let more = begins.filter { seen.insert($0).inserted }
             // no family list needs thousands of half fitting names
             return order(found) + order(more).prefix(300)
         }
+        if found.isEmpty { found = called(query) }
+        // "Osman oğlu Hasan Yıldırım", «خالد بن سعود العتيبي»
+        if found.isEmpty, let w = Optional(query.split(separator: " ")), w.count > 2, isHouse(Letters.words(String(w.last!))[...]) { return ids(w.dropLast().joined(separator: " ")) }
         if found.isEmpty {
             // «ناصر راشد» or a double name like «محمد علي»
             let n = first.unicodeScalars.count
@@ -41,13 +45,55 @@ public struct NameSearch: Sendable {
         }
         return order(found)
     }
-    /// Without any hit: names written almost like it.
-    public func similar(_ query: String) -> [Person.ID] {
-        guard let n = NameSearch.names(query).first, n.unicodeScalars.count > 2 else { return [] }
-        return order(byKey.keys.filter { $0 != n && Letters.distance($0, n, limit: 1) <= 1 }.sorted().flatMap { byKey[$0]! })
+    /// Several words in Latin letters without "oğlu" between them: name and surname, father and name, name and father. Nil: nobody.
+    private func plain(_ query: String) -> [Person.ID]? {
+        var w = Letters.words(query); while w.count > 1, Letters.titles.contains(w[0]) { w.removeFirst() }
+        guard w.count > 1, w.count < 7 else { return nil }
+        func at(_ x: ArraySlice<String>) -> String { Letters.key(x.joined(separator: " ")) }
+        func below(_ n: Int, _ end: Int) -> [Int] {          // n words are the father or the son, whichever fits
+            let a = at(w[..<n]), b = at(w[n..<end]); var seen = Set<Int>()
+            return (filter(byKey[b] ?? [], [b, a]).filter { all[$0].father >= 0 } + filter(byKey[a] ?? [], [a, b]).filter { all[$0].father >= 0 }).filter { seen.insert($0).inserted }
+        }
+        // first with the last words taken as the name of the family, then as names
+        let ends = (1..<w.count).filter { isHouse(w[$0...]) }
+        for end in ends.reversed() { if let x = byKey[at(w[..<end])] { return order(x) } }
+        for end in ends + [w.count] { for n in stride(from: end - 1, to: 0, by: -1) { let x = below(n, end); if !x.isEmpty { return order(x) } } }
+        return nil
     }
+    /// Are these words, the last of a query, the name of the family? "Yıldırım" of "Yıldırım Ailesi", "Yılmaz" of "Yılmazoğulları", or the last word of the plate.
+    private func isHouse(_ tail: ArraySlice<String>) -> Bool {
+        let n = FounderName(family.founder, title: family.title), house = Letters.words(Lineage.surname(family.title) ?? ""), last = n.after.last.map { Letters.words($0) } ?? []
+        return !tail.isEmpty && (Array(tail) == house || (tail.count == 1 && last == Array(tail) && !n.fathers.contains { Letters.words($0).last == last.last }) || (tail.joined().count > 2 && house.joined().hasPrefix(tail.joined())))
+    }
+    /// «أبو فهد», «خالد أبو فهد», «أم فهد»: who has a son or daughter of this name.
+    private func called(_ query: String) -> [Int] {
+        let w = Letters.words(query); guard let i = w.firstIndex(where: { ["ابو", "ابي", "ام"].contains($0) }), i + 1 < w.count else { return [] }
+        let kid = Letters.key(w[(i + 1)...].joined(separator: " ")), own = i == 0 ? nil : Letters.key(w[..<i].joined(separator: " ")), sex = w[i] == "ام" ? Sex.female : .male
+        var seen = Set<Int>()
+        return (byKey[kid] ?? []).map { all[$0].father }.filter { f in f >= 0 && family[all[f].id]?.sex == sex && (own == nil || all[f].key == own) && seen.insert(f).inserted }
+    }
+    /// Without any hit: the first words alone, then names written almost like it: "Hasan Demir" → every Hasan.
+    public func similar(_ query: String) -> [Person.ID] {
+        let q = NameSearch.withoutMercy(query); guard let n = NameSearch.names(q).first, n.unicodeScalars.count > 2 else { return [] }
+        var o: [Person.ID] = [], seen = Set<Person.ID>()
+        func near(_ k: String) { o += order(byKey.keys.filter { $0 != k && Letters.distance($0, k, limit: 1) <= 1 }.sorted().flatMap { byKey[$0]! }).filter { seen.insert($0).inserted } }
+        var w = Letters.words(q); while w.count > 1, Letters.titles.contains(w[0]) { w.removeFirst() }
+        w.removeAll { Lineage.sonWords.contains($0) || [Words.turkishSon, Words.turkishDaughter, "بنت", "ولد", "bin", "ibn", "son", "of"].contains($0) }
+        if w.count > 1, w.count < 9 { for k in stride(from: w.count - 1, to: 0, by: -1) { o += order(byKey[Letters.key(w[..<k].joined(separator: " "))] ?? []).filter { seen.insert($0).inserted } }; if o.isEmpty { for x in w.dropFirst() where x.count > 2 { o += order(byKey[Letters.key(x)] ?? []).filter { seen.insert($0).inserted } } } }
+        near(n); if o.isEmpty, w.count > 1, w[0].unicodeScalars.count > 2 { near(Letters.key(w[0])) }
+        return Array(o.prefix(300))
+    }
+    /// «المرحوم خالد», «خالد رحمه الله», "rahmetli Osman". Only those words: they stay as they are.
+    private static func withoutMercy(_ query: String) -> String {
+        let w = Letters.plain(query).split(separator: " ").map(String.init), k = w.map { Letters.words($0).joined() }; var o: [String] = [], i = 0
+        while i < w.count { if let p = mercy.first(where: { p in i + p.count <= k.count && zip(p, k[i...]).allSatisfy(==) }) { i += p.count } else { o.append(w[i]); i += 1 } }
+        return o.contains(where: Letters.hasLetter) ? o.joined(separator: " ") : query
+    }
+    private static let mercy = (Words.deadBefore + Words.deadOne).filter { $0 != ["رحمه"] }.sorted { $0.count > $1.count }
     /// The name and the names of the fathers, nearest first. Understands «ناصر بن راشد», «ناصر راشد», "Raşit oğlu Nasuh", "Nasir son of Rashid".
     static func names(_ query: String) -> [String] {
+        // "Hasan, Osman oğlu"
+        if let c = query.firstIndex(where: { ",،".contains($0) }), let l = Letters.words(String(query[c...])).last, l == Words.turkishSon || l == Words.turkishDaughter { return names(String(query[..<c])) + names(query[query.index(after: c)...].split(separator: " ").dropLast().joined(separator: " ")) }
         let raw = Letters.words(query.replacingOccurrences(of: "'", with: " ").replacingOccurrences(of: "’", with: " ")); var parts: [[String]] = [[]], turkish = false, linked = false
         for w in raw {
             if w == "oglu" || w == "kizi" { parts.append([]); turkish = true; linked = true; continue }
@@ -89,13 +135,13 @@ public struct NameSearch: Sendable {
             let late = p.passedAway ? Text3(ar: p.sex == .male ? "رحمه الله" : "رحمها الله", tr: "Rahmetli", en: "Deceased")[l] : ""
             var rel = family.me.flatMap { Kinship($0, id, in: family) }?.inList(l) ?? ""; if late.isEmpty { rel = Grammar.sentence(rel, l) }
             let g = family.generation(of: id)
-            return Hit(id: id, lineage: t[id] ?? p.name, relation: [late, rel].filter { !$0.isEmpty }.joined(separator: " · "), generation: Text3(ar: "الجيل \(g)", tr: "\(g). kuşak", en: "Generation \(g)")[l], passedAway: p.passedAway)
+            return Hit(id: id, lineage: t[id] ?? p.name, relation: [late, rel].filter { !$0.isEmpty }.joined(separator: " · "), generation: Text3(ar: Grammar.generation(g, .ar), tr: "\(g). kuşak", en: "Generation \(g)")[l], passedAway: p.passedAway)
         }
     }
-    /// «تسعة باسم ناصر», "Altı Nasuh var", "Nine people named Nasir"
-    public static func heading(_ n: Int, _ name: String, _ l: Language) -> String {
+    /// «تسعة باسم ناصر», «ثلاث باسم نورة», "Altı Nasuh var", "Nine people named Nasir". `women`: all of them are women; nil: as far as the name says so.
+    public static func heading(_ n: Int, _ name: String, _ l: Language, women: Bool? = nil) -> String {
         let name = Letters.clean(name); if n == 0 { return Text3(ar: "لا أحد باسم \(name)", tr: "\(name) bulunamadı", en: "Nobody named \(name)")[l] }
-        let w = Grammar.sentence(Grammar.numberWord(n, l), l)
+        let she = l == .ar && (women ?? Grammar.isWoman(name)), w = she && n <= 10 ? ["", "واحدة", "اثنتان", "ثلاث", "أربع", "خمس", "ست", "سبع", "ثمانٍ", "تسع", "عشر"][n] : Grammar.sentence(Grammar.numberWord(n, l), l)
         return Text3(ar: "\(w) باسم \(name)", tr: "\(w) \(name) var", en: n == 1 ? "One person named \(name)" : "\(w) people named \(name)")[l]
     }
 }

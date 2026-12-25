@@ -52,7 +52,7 @@ struct TextReader {
 
     // MARK: 1. lines
     private mutating func run(_ text: String) {
-        let lines = Letters.plain(text.precomposedStringWithCanonicalMapping).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let lines = Letters.plain(Grammar.beforeNoun(text.precomposedStringWithCanonicalMapping)).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         allOnes = !lines.prefix(TextReader.maxLines).contains { l in let m = Mark(String(l.prefix(24))); return m.path.count == 1 && m.path[0] > 1 }
         var sender: String?
         for (i, raw) in lines.enumerated() {

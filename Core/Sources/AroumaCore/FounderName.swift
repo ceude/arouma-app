@@ -68,7 +68,7 @@ public struct FounderName: Hashable, Sendable {
             b = a + Lineage.withoutSurname(Array(w[a..<b]), family).count
         }
         func tidy(_ x: [String]) -> String { x.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,،:;؛-–—/")) }
-        name = tidy(Array(w[a..<b])); before = Array(w[..<a]); after = Array(w[b...]); plate = tidy(w); fathers = up.map(tidy).filter { !$0.isEmpty }
+        name = tidy(Array(w[a..<b])); before = Array(w[..<a]); after = Array(w[b...]); plate = tidy(w); fathers = up.map { String(Grammar.beforeNoun(" بن " + tidy($0)).dropFirst(4)) }.filter { !$0.isEmpty }
         title = ar ? w[..<a].filter { let x = FounderName.key($0); return FounderName.titles.contains(x) && !FounderName.kin.contains(x) }.joined(separator: " ") : ""
         // «محمد العتيبي (١٣٢٠هـ - ١٤٠٠هـ)»
         var from: LifeDate?, to: LifeDate?
