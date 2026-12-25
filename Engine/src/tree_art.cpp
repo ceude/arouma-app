@@ -27,25 +27,26 @@ struct TreeArt final : Artwork {
         Sheet q; q.W = W; q.H = H; auto P = [&](Pass p) { return [S, p](Canvas& c) { S->play(c, p); }; }; q.color = P(Pass::Color); q.foil = P(Pass::Foil); q.flow = P(Pass::Flow); q.text = P(Pass::Text); if (najd) { q.relief = P(Pass::Relief); q.wob = .8; }
         q.paper = layl ? Paper{"#1b4133", "#11312a", .055, .060, .20, .24} : najd ? Paper{"#c9a27a", "#a8794f", .05, .085, .12, .12} : mural ? Paper{"#efe9dd", "#d9cbb2", .026, .030, .040, .10} : Paper{"#f3e8d0", "#e3cfa6", .030, .030, .055, .16}; return q;
     }
-    void draw(Rec& c) { if (mahtut) draw_mahtut(c); else if (layl) draw_layl(c); else if (najd) draw_najd(c); else draw_mural(c); }
+    void draw(Rec& c) { for (auto* p : A) if (p != f.root() && !p->leaf() && !p->med()) throw std::runtime_error("no place for " + p->name + " in this layout"); if (mahtut) draw_mahtut(c); else if (layl) draw_layl(c); else if (najd) draw_najd(c); else draw_mural(c); }
     // ---- texts
     bool any_late() const { for (auto* p : A) if (p->late && p != f.root()) return true; return false; }
+    Str founder_face() const { return face(w.founder, has_latin(w.founder) && !has_arabic(w.founder) ? "Fondamento-Italic.ttf" : F.name); }
     std::pair<double, double> founder_line() const {   // letter size and ink width of the founder's name
-        const Str fn = face(w.founder, F.name); if (w.founder.empty()) return {0, 0}; double em = (has_latin(w.founder) && !has_arabic(w.founder) ? 13.485 : 19.112) * (najd ? 76. / 78 : mural ? 95.04 / 78 : 1), k = em / em_for_width(w.founder, fn, 1), mw = najd ? 132 : mural ? 164 : 140; return k > mw ? std::pair{em * mw / k, mw} : std::pair{em, k};
+        if (w.founder.empty()) return {0, 0}; const Str fn = founder_face(); double em = (has_latin(w.founder) && !has_arabic(w.founder) ? 13.485 : 19.112) * (najd ? 76. / 78 : mural ? 95.04 / 78 : 1), k = em / em_for_width(w.founder, fn, 1), mw = najd ? 132 : mural ? 164 : 140; return k > mw ? std::pair{em * mw / k, mw} : std::pair{em, k};
     }
     void founder(Rec& c, V2 p, const Str& col, double dy = -4.4) const {
-        double k = mural ? 1.08 : 1; auto [em, tw] = founder_line(); bool note = !w.founder_note.empty(); if (em > 0) { TextOpt o; o.size = em; o.cx = p.x; o.cy = p.y + (note ? dy * k : 0); c.letter(text_path(w.founder, face(w.founder, F.name), o), col); }
+        double k = mural ? 1.08 : 1; auto [em, tw] = founder_line(); bool note = !w.founder_note.empty(); if (em > 0) { TextOpt o; o.size = em; o.cx = p.x; o.cy = p.y + (note ? dy * k : 0); c.letter(text_path(w.founder, founder_face(), o), col); }
         if (note) { Str fn = face(w.founder_note, has_arabic(w.founder_note) ? "Amiri-Bold.ttf" : F.title); double e = std::min(has_arabic(w.founder_note) ? 9.0456 * k : 6.4 * k, em_for_width(w.founder_note, fn, plate_w * 1.35)); TextOpt o; o.size = e; o.cx = p.x; o.cy = p.y + 9.6 * k; c.letter(text_path(w.founder_note, fn, o), col); }
     }
-    double small(Rec& c, const Str& tx, double x, double y, double h, const Str& col, double mw, double* extra = nullptr) const {   // small line set by letter height, so every foot line has the same voice; extra: room a second line takes
-        if (tx.empty()) return 0; bool ar = has_arabic(tx); Str fn = face(tx, ar ? "Amiri-Bold.ttf" : F.small == "Amiri-Bold.ttf" ? "Fondamento-Regular.ttf" : F.small); auto L = fit_lines(tx, fn, ar ? h / .62 : h / .70, mw); double st = 1.55, add = (double(L.size()) - 1) * L[0].em * st; if (extra) *extra += add; return lines(c, L, fn, x, y + add / 2, col, st);
+    double small(Rec& c, const Str& tx, double x, double y, double h, const Str& col, double mw, double* extra = nullptr, int max_lines = 2) const {   // small line set by letter height, so every foot line has the same voice; extra: room a second line takes
+        if (tx.empty()) return 0; bool ar = has_arabic(tx); Str fn = face(tx, ar ? "Amiri-Bold.ttf" : F.small == "Amiri-Bold.ttf" ? "Fondamento-Regular.ttf" : F.small); auto L = fit_lines(tx, fn, ar ? h / .62 : h / .70, mw, max_lines); double st = 1.55, add = (double(L.size()) - 1) * L[0].em * st; if (extra) *extra += add; return lines(c, L, fn, x, y + add / 2, col, st);
     }
-    void legend(Rec& c, double x, double y, const Str& col, double h, const Str& body, const LeafLook& k, double mw) const {
-        if (w.late_line.empty() || !any_late()) return; double e = 0, tw = small(c, w.late_line, x, y, h, col, mw, &e); LeafLook q = k; q.seed = 3; for (int sg : {-1, 1}) hleaf(c, x + sg * (tw / 2 + 13), y + e / 2, sg > 0 ? 0 : M_PI, 16, 7.2, body, q);
+    double legend(Rec& c, double x, double y, const Str& col, double h, const Str& body, const LeafLook& k, double mw, int max_lines = 2) const {
+        if (w.late_line.empty() || !any_late()) return 0; double e = 0, tw = small(c, w.late_line, x, y, h, col, mw, &e, max_lines); LeafLook q = k; q.seed = 3; for (int sg : {-1, 1}) hleaf(c, x + sg * (tw / 2 + 13), y + e / 2, sg > 0 ? 0 : M_PI, 16, 7.2, body, q); return e;
     }
-    /// The prayer: one line while the letters stay large, else two; returns its width, extra: room it takes below the first line's place.
-    double dua(Rec& c, double x, double y, double em, double mw, const Str& col, double& extra) const {
-        if (w.dua.empty()) return 0; Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * 1.5; extra += std::max(0.0, add - 5); return lines(c, L, fn, x, y + std::max(0.0, add / 2 - 5), col, 1.5);
+    /// The prayer: one line while the letters stay large, else two; returns its width. lift: how far two lines may reach up; extra: what they take below.
+    double dua(Rec& c, double x, double y, double em, double mw, const Str& col, double& extra, double lift = 5) const {
+        if (w.dua.empty()) return 0; Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, em, mw, 1); if (L[0].em < em * .80) L = fit_lines(w.dua, fn, em * .76, mw, 2, .97); double add = (double(L.size()) - 1) * L[0].em * 1.5; if (L.size() > 1) { extra += add - lift; y += add / 2 - lift; } return lines(c, L, fn, x, y, col, 1.5);
     }
     // ---- people
     void leaves(Rec& c, const LeafLook& late_look, const Str& late_body, const LeafLook& look, const std::function<Str(int, PyRandom&)>& body, const std::function<void(LeafLook&, int)>& more = nullptr) const {
@@ -87,12 +88,12 @@ struct TreeArt final : Artwork {
         if (w.on("title") && !w.title.empty()) { bool ar = has_arabic(w.title); Path q = brush_title(w.title, 350, ar ? 110.5 : 112, {55, 272, 68}, 1, 46.84); if (w.on("panel")) { panel(c, 350, 111, 172, 42, "#123629", true); c.stroke(q, "#0b1f18", 1.1, 1, InColor | InFoil); c.letter(q, "", true); } else c.letter(q, "#143a2f"); }
         c.rnd.seed(23); double y = 899, e = 0; const double mw = 440;
         if (w.on("dua") && !w.dua.empty()) { double tw = dua(c, 350, y, 15.8808, mw, "#2a1608", e); for (int sg : {-1, 1}) { Orn o(c, 9, .12, LINE); c.save(); c.translate(350 + sg * (tw / 2 + 18), y); c.scale(sg, 1); o.leaf(0, 0, 0, 15, 8); o.leaf(1, 0, .7, 11, 6, -1); o.leaf(1, 0, -.7, 11, 6); c.circle(0, 0, 1.4, "#8a2f20"); c.restore(); } }
-        if (w.on("count")) small(c, w.count, 350, y + 17 + e, 3.2, "#5c3d20", mw, &e); if (w.on("late")) legend(c, 350, y + 31 + e, "#6b471a", 3.1, G, gold_leaf(), mw);
+        if (w.on("count")) small(c, w.count, 350, y + 17 + e * .85, 3.2, "#5c3d20", mw, &e); if (w.on("late")) legend(c, 350, y + 31 + e * .6, "#6b471a", 3.1, G, gold_leaf(), mw, e > 0 ? 1 : 2);
     }
     static LeafLook gold_leaf() { LeafLook k; k.ink = "#2b1608"; k.dark = "#8f6222"; k.light = "#efd28c"; k.line = "#5a3a12"; return k; }
     void manuscript_tree(Rec& c, std::vector<Wood> rt) const {   // mahtut and mural
         static const Cols G5{"#23563f", "#4a6530", "#1f5250", "#66692f", "#35624c"}; WoodLook k; k.cols = {"#1a0f08", "#3a2413", "#5f4024", "#8a653e", "#b58c5a", "#dcbf90"}; k.gold = "#f6dc9c"; c.save(); c.translate(0, up); c.save();
-        if (!w.on("roots")) { rt.clear(); if (mahtut) c.clip(Path::Rect(SkRect::MakeLTRB(0, 0, SkScalar(W), SkScalar(s.base.y - 48)))); } wood(c, rt, k, .92); c.restore(); if (mahtut) c.rnd.seed(25);
+        if (!w.on("roots")) { rt.clear(); /* the trunk ends behind the plate */ c.clip(Path::Rect(SkRect::MakeLTRB(0, 0, SkScalar(W), SkScalar(mahtut ? s.base.y - 48 : plate.y)))); } wood(c, rt, k, .92); c.restore(); if (mahtut) c.rnd.seed(25);
         twigs(c, "#6f8a5c", "#93a06a", "#6a5836", [](const Str& q) { return mix(q, "#4a5230", .5); });
         leaves(c, gold_leaf(), "#c99a45", LeafLook{}, [&](int i, PyRandom& r) { double a = r.random() * .25, b = r.random() * .15; return mix(mix(G5[size_t(i % 5)], G5[size_t((i + 1) % 5)], a), "#0c2018", b); });
         plates(c, "#c99a45", "#2b1608", "#8c2f20", "#15392f", "#f8edcf", LINE); c.restore();
@@ -103,9 +104,14 @@ struct TreeArt final : Artwork {
         std::vector<Wood> rt; for (auto& b : buttress(s.base, 34, .8, 170, 5)) if (bounds(b.C).y1 < 664) rt.push_back(b); manuscript_tree(c, rt); c.save(); c.translate(0, up); auto Q = [&](double d) { return toranj_in(plate.x, plate.y, plate_w, plate_h, d); };
         c.setdir(0, .45); c.fill(Q(-.45), LINE); c.fill(Q(0), "#c79a45"); c.fill(Q(2.5), LINE); c.setdir(0, .7); c.fill(Q(2.9), "#7f2a1d"); c.stroke(Q(4.6), "#e9cb84", .35); founder(c, plate, "#f8edcf"); c.restore();
         if (w.on("title") && !w.title.empty()) { bool ar = has_arabic(w.title); Path q = brush_title(w.title, 908, ar ? 82 : 84, {56, 224, 69}, 1.1, 39.5715); double r = tight(q).right(); c.letter(r > 1006.5 ? moved(q, 1006.5 - r, 0) : q, "#12372a"); }
-        double e = 0; if (w.on("dua") && !w.dua.empty()) { Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) { L = fit_lines(w.dua, fn, 11.5, 150, 3, .97); } double y = 62; for (auto& l : L) { TextOpt o; o.size = std::min(std::max(l.em, L.size() == 2 ? 13.658 : l.em), em_for_width(l.text, fn, L.size() == 3 ? 150 : 136)); o.cx = 140; o.cy = y; c.letter(text_path(l.text, fn, o), LINE); y += L.size() == 3 ? 15 : 18; } e = y - (L.size() == 3 ? 15 : 18) - 80; if (L.size() == 1) e = -14; }
-        else e = -30;
-        if (w.on("count")) small(c, w.count, 140, 97 + e, 3.0, "#5c3d20", 190, &e); else e -= 13; if (w.on("late")) legend(c, 140, 110 + e, "#6b471a", 2.9, "#c99a45", gold_leaf(), 150);
+        Scene probe; Rec dry(probe); double low = mural_texts(dry, 0); mural_texts(c, std::max(0.0, std::min(18.0, low)));   // a longer block grows upwards, away from the crown
+    }
+    double mural_texts(Rec& c, double rise) const {   // prayer, count and legend in the free corner at the left; returns how much lower than the sample the block ends
+        double e = -30 - rise; if (w.on("dua") && !w.dua.empty()) {
+            Str fn = face(w.dua, "Amiri-Bold.ttf"); auto L = fit_lines(w.dua, fn, 13.658, 136, 2, .94); if (L.size() == 2 && L[0].em < 10.5) L = fit_lines(w.dua, fn, 11.5, 150, 3, .97);
+            const bool three = L.size() == 3; const double wide = three ? 150 : 136, step = three ? 15 : 18; double y = 62 - rise; for (auto& l : L) { TextOpt o; o.size = std::min(L.size() == 2 ? 13.658 : l.em, em_for_width(l.text, fn, wide)); o.cx = 140; o.cy = y; c.letter(text_path(l.text, fn, o), LINE); y += step; } e = L.size() == 1 ? -14 - rise : y - step - 80;
+        }
+        if (w.on("count")) small(c, w.count, 140, 97 + e, 3.0, "#5c3d20", 170, &e); else e -= 13; if (w.on("late")) e += legend(c, 140, 110 + e, "#6b471a", 2.9, "#c99a45", gold_leaf(), 112); return e + rise;
     }
     // ---- الزمرّد: one pointed arch that springs out of the frame, the family name at the foot
     static constexpr double X0 = 31, X1 = 669, YS = 398, YA = 68, YB = 969;
@@ -127,7 +133,7 @@ struct TreeArt final : Artwork {
         c.save(); c.translate(0, up); emerald_tree(c, IV); c.restore();
         double half = -19; if (w.on("title") && !w.title.empty()) { Path q = brush_title(w.title, 350, has_arabic(w.title) ? 871 : 872, {60, 330, 74}, 1.1, 42.8018); c.letter(q, "", true); half = std::max(.5 * tight(q).width(), 60.0); }
         if (w.on("rules")) for (int sg : {-1, 1}) { double hx = 350 + sg * (half + 25.6), ex = 350 + sg * 282; c.stroke(poly({{hx, 871}, {ex, 871}}, false), G, .5); Orn o(c, 9, .12, "#07110d"); c.save(); c.translate(hx, 871); c.scale(sg, 1); o.leaf(0, 0, 0, 17, 9); o.leaf(1, 0, .7, 12, 7, -1); o.leaf(1, 0, -.7, 12, 7); c.restore(); c.circle(ex, 871, 1.5, G); }
-        double e = 0; if (w.on("dua")) dua(c, 350, 925, 13.788, 470, "#f3dfa6", e); LeafLook k; k.line = "#d2ac5f"; k.light = "#fffaf0"; k.dark = "#c2aa78"; e *= .5; if (w.on("count")) small(c, w.count, 350, 941.5 + e, 3.1, "#dcc68f", 500, &e); if (w.on("late")) legend(c, 350, 955 + std::min(e, 5.0), "#dcc68f", 3.0, IV, k, 480);
+        double e = 0; if (w.on("dua")) dua(c, 350, 925, 13.788, 470, "#f3dfa6", e, 8); LeafLook k; k.line = "#d2ac5f"; k.light = "#fffaf0"; k.dark = "#c2aa78"; e *= .5; if (w.on("count")) small(c, w.count, 350, 941.5 + e, 3.1, "#dcc68f", 500, nullptr, 1); if (w.on("late")) legend(c, 350, 955 + std::min(e, .8), "#dcc68f", 3.0, IV, k, 480, 1);
     }
     static const Cols* new_bloom(int i) { static const Cols B[2] = {{"", "#f3e6c6", "", "#9c3a27"}, {"#f3e6c6", "", "#9c3a27", ""}}; return &B[i]; }
     void emerald_tree(Rec& c, const Str& IV) const {
@@ -141,7 +147,7 @@ struct TreeArt final : Artwork {
         const Str INK = "#2a180d", GY = "#efe5d0"; c.setdir(0, .3); if (w.on("parapet")) najd_parapet(c, W);
         const double cy = 120; if (w.on("title") && !w.title.empty()) { c.seth(1); Path q = slab_title(w.title, 350, cy, {61.12, 372, 80, 1.2}, 52.897); c.fill(q, GY); if (w.on("bands")) najd_bands(c, cy, tight(q).width() / 2 + 20); c.seth(0); }
         if (w.on("jambs")) najd_jambs(c, 64, 898); if (w.on("frieze")) najd_frieze(c, W, 898, 970); if (w.on("ground")) najd_ground(c, 828 + up); c.save(); c.translate(0, up); plaster_tree(c); c.restore();
-        double e = 0; const double mw = 470; if (w.on("dua")) dua(c, 350, 847, 16.127, mw, INK, e); e *= .5; LeafLook k; k.light = "#ffffff"; k.line = "#6b4a2a"; k.dark = "#cdb48c"; if (w.on("count")) small(c, w.count, 350, 865 + e, 3.2, "#4a2c17", mw, &e); if (w.on("late")) legend(c, 350, 880 + std::min(e, 7.0), "#4a2c17", 3.1, "#f7f0e0", k, mw);
+        double e = 0; const double mw = 470; if (w.on("dua")) dua(c, 350, 847, 16.127, mw, INK, e, 10); e *= .5; LeafLook k; k.light = "#ffffff"; k.line = "#6b4a2a"; k.dark = "#cdb48c"; if (w.on("count")) small(c, w.count, 350, 865 + e, 3.2, "#4a2c17", mw, &e); if (w.on("late")) legend(c, 350, 880 + std::min(e, 6.0), "#4a2c17", 3.1, "#f7f0e0", k, mw, 1);
     }
     void plaster_tree(Rec& c) const {
         std::vector<Wood> rt; for (auto& b : buttress(s.base, 26, .5, 60, 2, 11)) if (b.w8 == 12) { rt.push_back(b); for (auto& p : rt.back().C) p.y = std::min(p.y, s.base.y + 1.5); }

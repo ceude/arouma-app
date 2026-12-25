@@ -203,7 +203,7 @@ public struct FamilyEditor: Sendable {
                 if let f = p.father { e.number(e.family.childIDs(of: f)) }
             }
             if let m = e.family.me, e.family[m] == nil { e.family.me = nil }
-            e.family.branches.removeAll { e.family[$0.person] == nil }
+            let left = e.family; e.family.branches = left.branches.filter { left.contains($0.person) }
         }
     }
 
@@ -236,5 +236,6 @@ public struct FamilyEditor: Sendable {
     mutating func setBranches(_ b: [BranchShare]) { settings { $0.branches = b } }
     mutating func write(_ p: Person) { put(p) }
     mutating func erase(_ id: Person.ID) { drop(id) }
+    mutating func renumber(_ ids: [Person.ID]) { number(ids) }
     mutating func with(_ edit: (inout Family) -> Void) { edit(&family) }
 }

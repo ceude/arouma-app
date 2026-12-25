@@ -1,6 +1,7 @@
 /// Turkish names and their spelling in Arabic letters. "/" separates equally common spellings; the family always confirms.
 enum TurkishNames {
     static let male = """
+    Muhammet محمد|Alperen آلپ أرن|Poyraz پويراز|Doruk دوروق|Göktuğ گوكتوغ|Atlas أطلس|Aras آراس|Rüzgar روزگار|Ayaz آياز|Tuna طونا|Toprak طوپراق|Kuzey قوزاي|Güney گوناي|Batuhan باتوخان|Orkun أورقون|Tolga طولغا|Teoman تئومان|Fehmi فهمي|Durmuş دورموش|Işık إيشيق|Ömür عمر
     Abbas عباس|Abdullah عبدالله|Abdurrahman عبدالرحمن|Abdurrahim عبدالرحيم|Abdülaziz عبدالعزيز|Abdülbaki عبدالباقي|Abdülhamit عبدالحميد|Abdülkadir عبدالقادر|Abdülkerim عبدالكريم|Abdüllatif عبداللطيف
     Abdülmecit عبدالمجيد|Abdülvahap عبدالوهاب|Abdülhalim عبدالحليم|Abdülgani عبدالغني|Abdülhalik عبدالخالق|Abdülmuttalip عبدالمطلب|Abdülhak عبدالحق|Abdülcelil عبدالجليل|Abdülcabbar عبدالجبار|Abdülfettah عبدالفتاح
     Abdülmenaf عبدالمناف|Abdürrezzak عبدالرزاق|Abdurrezzak عبدالرزاق|Abdüssamet عبدالصمد|Abdüsselam عبدالسلام|Abdi عبدي|Abidin عابدين|Adem آدم|Adil عادل|Adnan عدنان|Affan عفان|Agah آگاه|Ahmet أحمد|Akif عاكف|Akın آقين
@@ -37,6 +38,7 @@ enum TurkishNames {
     Zafer ظفر|Zahit زاهد|Zekai ذكائي|Zekeriya زكريا|Zeki زكي|Zeyd زيد|Zeynel زينل|Zeynelabidin زين العابدين|Zihni ذهني|Ziya ضياء|Zübeyir زبير|Zühtü زهدي|Zülfikar ذو الفقار|Zülküf ذو الكفل
     """
     static let female = """
+    Özlem أوزلم|Aysel آيسل|Sevgi سوگي|Yeliz يليز|Kader قدر|Ceren جرن|İrem إرم|Tülay تولاي|Satı صاتي|Buse بوسه|Damla داملا|Selin سلين|Şengül شنگول|Döndü دوندو|Ümmü أم|Aysun آيسون|Burcu بورجو|Gizem گيزم|Pelin پلين|Ülkü أولكو|Asel عسل|Ecrin أجرين|Eylül أيلول|Miray ميراي|Hiranur حراء نور|Zümra زمرة|Hira حراء|Ela إيلا|Ada آدا|Duru دورو|Mira ميرا|Öykü أويكو|Işıl إيشيل|Belgin بلگين|Aylin آيلين|Aycan آيجان|Zuhal زحل|İpek إيپك|Şahsenem شاه صنم
     Adile عادلة|Afife عفيفة|Ahu آهو|Aliye عالية|Amine آمنة|Arife عارفة|Arzu آرزو|Asiye آسية|Aslı أصلي|Asuman آسمان|Asude آسودة|Atiye عطية|Ayla آيلا|Aynur آينور|Ayşe عائشة|Ayşegül عائشة گل|Ayşenur عائشة نور|Ayten آيتن
     Azize عزيزة|Azra عذراء|Bahar بهار|Banu بانو|Bedia بديعة|Bedriye بدرية|Behice بهيجة|Behiye بهية|Belkıs بلقيس|Benan بنان|Berna برنا|Berrin برين|Besime بسيمة|Betül بتول|Beyhan بيخان|Beyza بيضاء|Büşra بشرى
     Cahide جاهدة|Canan جانان|Celile جليلة|Cemile جميلة|Cennet جنت|Cevriye جورية|Ceyda جيداء|Ceylan جيلان|Çiğdem چيدم|Defne دفنة|Derya دريا|Didar ديدار|Dilara دلآرا|Dilek ديلك|Dilruba دلربا|Dilşat دلشاد|Dudu دودو|Döne دونة

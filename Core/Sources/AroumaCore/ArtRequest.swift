@@ -103,14 +103,16 @@ public struct ArtRequest: Sendable {
         var offWords = Set(a.ornaments.filter { off.contains($0.id) }.map(\.engine))
         var dua = "", verse = "", source = ""
         switch f.phrase.kind {
-        case .dua: dua = off.contains("dua") ? "" : f.phrase.text?.arabic ?? ""
-        case .hadith, .verse: verse = f.phrase.text?.arabic ?? ""; source = f.phrase.text?.source ?? ""
-        case .poem: verse = Phrase.poemLine(f.phrase.first, f.phrase.second); source = verse.isEmpty ? "" : Letters.clean(f.phrase.poet)
+        case .dua: dua = f.phrase.text?.arabic ?? ""
+        case .hadith: dua = f.phrase.text.map { "\($0.arabic) (\($0.source))" } ?? ""                    // a hadith never stands without its source
+        case .poem: dua = Phrase.poemLine(f.phrase.first, f.phrase.second); let p = Letters.clean(f.phrase.poet); if !dua.isEmpty, !p.isEmpty { dua += " (\(p))" }
+        case .verse: verse = f.phrase.text?.arabic ?? ""; source = f.phrase.text?.source ?? ""            // has a place of its own at the top
         case .none: break
         }
+        if off.contains("dua") { dua = "" }
         if art == .nakhla {
-            if !verse.isEmpty { offWords.remove("verse") }        // the family's own text takes the place of the palm's poem
-            else if !off.contains("bayt") { verse = Phrase.poemLine(PhraseTexts.palm.first, PhraseTexts.palm.second); source = PhraseTexts.palm.poet }
+            if !verse.isEmpty { offWords.remove("verse") }        // the Quran verse takes the place of the poem of the palm
+            else if !off.contains("bayt") { verse = PhraseTexts.palm.first + "\n" + PhraseTexts.palm.second; source = PhraseTexts.palm.poet }
         }
         let anyLate = order.dropFirst().contains { $0.passedAway }          // the founder's plate has its own words
         let countLine = off.contains("count") ? "" : ArtRequest.countLine(founder: founder, sex: root.sex, names: order.count, date: date, zone: zone, lines)

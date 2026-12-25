@@ -64,10 +64,10 @@ ar_sheet* ar_open(const char* request, const char* layout, ar_progress cb, void*
     } catch (const Cancelled&) { return nullptr; } catch (const std::exception& e) { return fail(e.what()); } catch (...) { return fail("unknown error"); }
 }
 void ar_close(ar_sheet* s) { try { delete s; } catch (...) {} }
-char* ar_layout_json(const ar_sheet* s) { try { std::lock_guard<std::mutex> l(s->mx); return text(s->art->layout_json().dump()); } catch (...) { return nullptr; } }
-char* ar_faults_json(const ar_sheet* s) { try { std::lock_guard<std::mutex> l(s->mx); json j = json::object(); for (auto& [k, v] : s->art->faults()) j[k] = v; return text(j.dump()); } catch (...) { return nullptr; } }
+char* ar_layout_json(const ar_sheet* s) { if (!s) return nullptr; try { std::lock_guard<std::mutex> l(s->mx); return text(s->art->layout_json().dump()); } catch (...) { return nullptr; } }
+char* ar_faults_json(const ar_sheet* s) { if (!s) return nullptr; try { std::lock_guard<std::mutex> l(s->mx); json j = json::object(); for (auto& [k, v] : s->art->faults()) j[k] = v; return text(j.dump()); } catch (...) { return nullptr; } }
 char* ar_names_json(const ar_sheet* s) {
-    try { std::lock_guard<std::mutex> l(s->mx); json a = json::array(); for (auto& b : s->art->names()) a.push_back({{"id", b.id}, {"x", b.x}, {"y", b.y}, {"w", b.w}, {"h", b.h}, {"ang", b.ang}}); return text(a.dump()); } catch (...) { return nullptr; }
+    if (!s) return nullptr; try { std::lock_guard<std::mutex> l(s->mx); json a = json::array(); for (auto& b : s->art->names()) a.push_back({{"id", b.id}, {"x", b.x}, {"y", b.y}, {"w", b.w}, {"h", b.h}, {"ang", b.ang}}); return text(a.dump()); } catch (...) { return nullptr; }
 }
 void ar_size(const ar_sheet* s, double* w, double* h) { if (w) *w = s ? s->W : 0; if (h) *h = s ? s->H : 0; }
 bool ar_render(ar_sheet* s, double k, int x, int y, int w, int h, uint8_t* rgba, size_t stride, ar_progress cb, void* user) {

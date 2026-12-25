@@ -45,6 +45,11 @@ public enum Grammar {
         }
     }
 
+    /// The first letter large, as at the start of a line (Turkish: i → İ).
+    public static func sentence(_ s: String, _ l: Language) -> String {
+        guard l != .ar, let f = s.first else { return s }
+        return (l == .tr && f == "i" ? "İ" : l == .tr && f == "ı" ? "I" : String(f).uppercased()) + s.dropFirst()
+    }
     /// Small numbers in words, larger ones in digits: «تسعة», "altı", "six".
     public static func numberWord(_ n: Int, _ l: Language) -> String {
         let w: [String]

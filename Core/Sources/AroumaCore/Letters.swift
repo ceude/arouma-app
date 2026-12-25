@@ -102,7 +102,7 @@ public enum Letters {
         return String(decoding: o, as: UTF8.self)
     }
 
-    private static let titles: Set<String> = ["الشيخ", "شيخ", "الحاج", "حاج", "الحاجه", "الدكتور", "دكتور", "الدكتوره", "المهندس", "الاستاذ", "السيد", "سيد", "السيده", "الشيخه", "الامير", "العم", "د", "م", "ا",
+    static let titles: Set<String> = ["الشيخ", "شيخ", "الحاج", "حاج", "الحاجه", "الدكتور", "دكتور", "الدكتوره", "المهندس", "الاستاذ", "السيد", "سيد", "السيده", "الشيخه", "الامير", "العم", "د", "م", "ا",
                                               "haci", "hac", "hoca", "seyh", "seyyid", "dr", "prof", "av", "sheikh", "shaikh", "shaykh", "haji", "hajji", "mr", "mrs", "ms", "sir"]
     /// Words of a name joined the way the Gulf writes them: عبد الله = عبدالله, أبو بكر = ابوبكر, صلاح الدين = صلاحالدين.
     static func join(_ words: [Substring]) -> [String] {

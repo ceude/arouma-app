@@ -16,7 +16,7 @@ static double out(const Hull& H, V2 at, double s, double c, V2 q, V2& dir) {   /
 int settle(Model& m, const Settle& S) {
     const int n = int(m.b.size()); Pts mv(static_cast<size_t>(n)); Vec sa(static_cast<size_t>(n)), ca(sa), x(sa), y(sa), tq(sa); double R = 0; for (auto& b : m.b) R = std::max(R, b.h.rad); std::vector<int> med; for (int i = 0; i < n; i++) if (!m.b[size_t(i)].leaf) med.push_back(i); int left = 0; Pts lc, ld; Vec lr, lt; struct Near { int k, l; double q, deep; }; std::vector<Near> near; std::vector<int> lo; double lrm = 0; const double sc = m.sc; Cells gl;
     for (int it = 0; it < S.iters; it++) {
-        double T = double(it) / S.iters, ease = 1 - .55 * clip((T - .6) / .3, 0, 1), gap = S.gap * ease, clear = S.clear * ease; if (it % 6 == 0) { m.relimb(); lc.clear(); ld.clear(); lr.clear(); lt.clear(); lo.clear(); lrm = 0; std::map<const Person*, int> ix; for (int i : med) ix[m.b[size_t(i)].p] = i; for (auto& l : m.br) { auto k = ix.find(l.p); if (k == ix.end()) continue; size_t N = l.C.size(); for (size_t i = 0; i + 1 < N; i++) { int d = std::max(1, int(len(l.C[i + 1] - l.C[i]) / 4 + .5)); for (int j = 0; j < d; j++) { double f = double(j) / d; lc.push_back(l.C[i] + (l.C[i + 1] - l.C[i]) * f); ld.push_back(l.C[i + 1] - l.C[i]); ld.back() = ld.back() / (len(ld.back()) + 1e-9); lr.push_back(l.r[i] + (l.r[i + 1] - l.r[i]) * f); lt.push_back((double(i) + f) / double(N - 1)); lo.push_back(k->second); lrm = std::max(lrm, lr.back()); } } } Vec X, Y; for (V2 q : lc) X.push_back(q.x), Y.push_back(q.y); gl.build(X.data(), Y.data(), int(X.size()), 12); }
+        double T = double(it) / S.iters, ease = 1 - .55 * clip((T - .6) / .3, 0, 1), gap = S.gap * ease, clear = S.clear * ease; if (it % 6 == 0) { m.relimb(); lc.clear(); ld.clear(); lr.clear(); lt.clear(); lo.clear(); lrm = 0; for (size_t z = 0; z < m.br.size(); z++) { const Limb& l = m.br[z]; size_t N = l.C.size(); for (size_t i = 0; i + 1 < N; i++) { int d = std::max(1, int(len(l.C[i + 1] - l.C[i]) / 4 + .5)); for (int j = 0; j < d; j++) { double f = double(j) / d; lc.push_back(l.C[i] + (l.C[i + 1] - l.C[i]) * f); ld.push_back(l.C[i + 1] - l.C[i]); ld.back() = ld.back() / (len(ld.back()) + 1e-9); lr.push_back(l.r[i] + (l.r[i + 1] - l.r[i]) * f); lt.push_back((double(i) + f) / double(N - 1)); lo.push_back(m.bk[z]); lrm = std::max(lrm, lr.back()); } } } Vec X, Y; for (V2 q : lc) X.push_back(q.x), Y.push_back(q.y); gl.build(X.data(), Y.data(), int(X.size()), 12); }
         for (int i = 0; i < n; i++) { if (m.b[size_t(i)].leaf) sincos(m.ang[size_t(i)], sa[size_t(i)], ca[size_t(i)]); else sa[size_t(i)] = 0, ca[size_t(i)] = 1; x[size_t(i)] = m.pos[size_t(i)].x; y[size_t(i)] = m.pos[size_t(i)].y; mv[size_t(i)] = {}; tq[size_t(i)] = 0; } left = 0; Cells g; g.build(x.data(), y.data(), n, 16);
         for (int i = 0; i < n; i++) {
             const Body& a = m.b[size_t(i)]; V2 p = m.pos[size_t(i)];
@@ -45,18 +45,53 @@ int settle(Model& m, const Settle& S) {
 // ---- crossings
 struct Cross { int a, b; V2 at; bool far; };
 static std::vector<Cross> crossings(const Model& m) {
-    struct Ln { int k; Pts C; Box b; }; std::vector<Ln> B; std::map<const Person*, int> ix; for (size_t i = 0; i < m.b.size(); i++) ix[m.b[i].p] = int(i); for (auto& l : m.br) { int k = ix[l.p]; if (m.b[size_t(k)].leaf) continue; Ln e{k, l.C, {}}; if (m.b[size_t(k)].gen == 2) { Pts u; for (V2 c : l.C) if (c.y < m.hub.y - 25) u.push_back(c); if (u.size() > 2) e.C = u; } e.b = bounds(e.C); B.push_back(std::move(e)); }
+    struct Ln { int k; Pts C; Box b; }; std::vector<Ln> B; for (size_t z = 0; z < m.br.size(); z++) { const Limb& l = m.br[z]; int k = m.bk[z]; Ln e{k, l.C, {}}; if (m.b[size_t(k)].gen == 2) { Pts u; for (V2 c : l.C) if (c.y < m.hub.y - 25) u.push_back(c); if (u.size() > 2) e.C = u; } e.b = bounds(e.C); B.push_back(std::move(e)); }
     std::vector<Cross> o; for (size_t i = 0; i < B.size(); i++) for (size_t j = i + 1; j < B.size(); j++) { const Body &a = m.b[size_t(B[i].k)], &b = m.b[size_t(B[j].k)]; if (!B[i].b.hits(B[j].b) || a.par == B[j].k || b.par == B[i].k || a.par == b.par) continue; V2 at; if (lines_cross(B[i].C, B[j].C, &at)) o.push_back({B[i].k, B[j].k, {snap(at.x), snap(at.y)}, a.fam != b.fam}); } return o;
 }
 static void subtree(const Model& m, int k, std::vector<int>& o) { o.push_back(k); for (int c : m.b[size_t(k)].child) subtree(m, c, o); }
-int uncross(Model& m, int rounds) {   // pull the smaller household back over the other limb; keep the move only if the drawing gets cleaner
-    auto cost = [](const std::vector<Cross>& X) { double c = double(X.size()); for (auto& x : X) c += x.far; return c; }; m.relimb(); auto X = crossings(m);
-    for (int r = 0; r < rounds && !X.empty(); r++) {
-        double best = cost(X); Pts keep = m.pos, win;
-        for (size_t q = 0; q < X.size() && q < 6; q++) for (int s = 0; s < 2; s++) { int k = s ? X[q].b : X[q].a; if (m.b[size_t(k)].gen == 2) continue; for (double f : {1.0, 1.12, 1.3}) { V2 c = X[q].at, P = m.b[size_t(k)].par < 0 ? m.hub : keep[size_t(m.b[size_t(k)].par)], d = (c - keep[size_t(k)]) * f; if (f > 1.05) d += (P - c) * .10; double l = len(d); if (l > 110) continue; std::vector<int> T; subtree(m, k, T); for (int i : T) m.pos[size_t(i)] += d; m.relimb(); double v = cost(crossings(m)) + l / 400; if (v < best - 1e-6) best = v, win = m.pos; m.pos = keep; } }
-        if (win.empty()) { m.relimb(); break; } m.pos = win; Settle z; z.iters = 90; settle(m, z); X = crossings(m);
+static double knots(const std::vector<Cross>& X) { double c = double(X.size()); for (auto& x : X) c += x.far; return c; }
+/// Sheets of the same size, only cheaper to draw: moves one household over the limb that it crosses (or lets the two change places) and keeps every move that leaves fewer crossings.
+int untie(Model& m, double reach) {
+    m.relimb(); auto X = crossings(m); std::vector<int> T, U; auto at = [&](int k) { int p = m.b[size_t(k)].par; return p < 0 ? m.hub : m.pos[size_t(p)]; };
+    for (int budget = 260, q = 0; budget > 0 && q < int(X.size());) {
+        Cross x = X[size_t(q)]; const double now = knots(X); double best = now - .5; Pts keep = m.pos, win; std::vector<Cross> after; auto test = [&](double l) { budget--; m.relimb(); auto Y = crossings(m); double v = knots(Y) + l / 400; if (v < best - 1e-6) best = v, win = m.pos, after = std::move(Y); m.pos = keep; };
+        for (int s = 0; s < 2; s++) { int k = s ? x.b : x.a; if (m.b[size_t(k)].gen == 2) continue; T.clear(); subtree(m, k, T); for (double f : {1.06, 1.3}) { V2 d = (x.at - keep[size_t(k)]) * f + (at(k) - x.at) * (f > 1.2 ? .15 : .05); double l = len(d); if (l > reach) continue; for (int i : T) m.pos[size_t(i)] += d; test(l * (1 + .05 * double(T.size()))); } }
+        if (m.b[size_t(x.a)].gen > 2 && m.b[size_t(x.b)].gen > 2) { V2 d = keep[size_t(x.b)] - keep[size_t(x.a)]; if (len(d) < reach) { T.clear(); U.clear(); subtree(m, x.a, T); subtree(m, x.b, U); bool in = false; for (int i : T) in |= i == x.b; for (int i : U) in |= i == x.a; if (!in) { for (int i : T) m.pos[size_t(i)] += d; for (int i : U) m.pos[size_t(i)] -= d; test(len(d)); } } }
+        if (win.empty()) q++; else m.pos = win, X = std::move(after), q = 0;
     }
-    return int(X.size());
+    m.relimb(); return int(X.size());
+}
+int uncross(Model& m, int rounds) {   // for a finished sheet: after every move the neighbours are settled again
+    m.relimb(); auto X = crossings(m); double was = knots(X); Pts P = m.pos; Vec A = m.ang;
+    for (int r = 0; r < rounds && !X.empty(); r++) { size_t n = X.size(); if (untie(m, 110) >= int(n)) break; Settle z; z.iters = 90; settle(m, z); X = crossings(m); double v = knots(X); if (v < was) was = v, P = m.pos, A = m.ang; }
+    m.pos = P; m.ang = A; m.relimb(); return int(crossings(m).size());
+}
+// ---- the few faults that settling cannot reach
+/// Gives every misread, stray or stuck leaf a new place at its own father's plate, and brings the smaller of two crossing households round to a free side of its father.
+void mend(Model& m, const Faults& F, NpRandom& rnd, double amp) {
+    std::map<int, int> ix; for (size_t i = 0; i < m.b.size(); i++) ix[m.b[i].p->id] = int(i); const int n = int(m.b.size()); Vec X(static_cast<size_t>(n)), Y(X); double R = 0; Cells g; auto index = [&] { for (int i = 0; i < n; i++) X[size_t(i)] = m.pos[size_t(i)].x, Y[size_t(i)] = m.pos[size_t(i)].y; g.build(X.data(), Y.data(), n, 20); }; for (auto& b : m.b) R = std::max(R, b.h.rad); index(); std::vector<char> mine(static_cast<size_t>(n), 0);
+    auto press = [&](int i, V2 at, double a) { const Body& b = m.b[size_t(i)]; double s = 0, c = 1, v = 0; if (b.leaf) sincos(a, s, c); g.around(at.x, at.y, b.h.rad + R + .6, [&](int j) { if (j == i || mine[size_t(j)]) return; const Body& q = m.b[size_t(j)]; double t = 0, k = 1; if (q.leaf) sincos(m.ang[size_t(j)], t, k); V2 d; double p = touch(b.h, at, s, c, q.h, m.pos[size_t(j)], t, k, .6, d); if (p > 0) v += (q.leaf ? 1 : 3) * p; }); double e = m.can.d(at.x, at.y) + (b.leaf ? b.W * .5 : b.r); return v + std::max(0.0, e) * (b.leaf ? 1.2 : .6); };
+    for (auto& f : F.list) if (f.kind != 'x' && f.kind != 'u') {
+        int i = ix[f.a]; if (f.kind == 'o' || f.kind == 't') { int k = ix[f.b]; if (!m.b[size_t(i)].leaf || (m.b[size_t(k)].leaf && rnd.random() < .5)) i = k; if (!m.b[size_t(i)].leaf || amp == 0) continue; }
+        const int f_ = m.b[size_t(i)].par; const Body& P = m.b[size_t(f_)]; const V2 o = m.pos[size_t(f_)]; Vec th; std::vector<int> sib; for (int k : P.child) if (m.b[size_t(k)].leaf) sib.push_back(k);
+        auto seat = [&](int k, double t, double gap, V2& at, double& a) { double s, c, sa, ca; sincos(t, s, c); a = lean(atan2_(s * P.r, c * P.w)); sincos(a, sa, ca); double q = m.b[size_t(k)].L * .47; at = {o.x + (P.w + gap) * c + ca * q, o.y + (P.r + gap) * s + sa * q}; };
+        auto worth = [&](int k, V2 at, double a) { double v = press(k, at, a); const Body& b = m.b[size_t(k)]; double sa, ca, w = 0; sincos(a, sa, ca); V2 u; for (auto& l : m.br) for (size_t j = 0; j < l.C.size(); j += 2) { V2 d = l.C[j] - at; double r = b.h.rad + l.r[j]; if (d.x * d.x + d.y * d.y > r * r || m.plate(f_, l.C[j]) <= 0) continue; w = std::max(w, l.r[j] - out(b.h, at, sa, ca, l.C[j], u)); } return v + std::min(w, 8.0) * .35; };
+        V2 best, at; double bv = 1e18, ba = 0, a; const double g0 = 1.4 * m.sc, g1 = 5.5 * m.sc; for (int k = 0; k < 72; k++) { double t = 2 * M_PI * (k / 2) / 36; seat(i, t, k & 1 ? g1 : g0, at, a); double v = (worth(i, at, a) + (k & 1) * .4) * (1 + amp * rnd.random()); if (v < bv) bv = v, best = at, ba = a; } m.pos[size_t(i)] = best; m.ang[size_t(i)] = ba; index();
+        // the brothers make room by moving round the plate
+        double wide = 1; for (int k : P.child) wide += m.b[size_t(k)].leaf ? 1 : .8; double u = P.w + m.b[size_t(i)].L * .5, v_ = P.r + m.b[size_t(i)].L * .5; if (wide * m.b[size_t(i)].W > M_PI * (3 * (u + v_) - std::sqrt((3 * u + v_) * (u + 3 * v_)))) continue;
+        for (int k : sib) { V2 q = m.stalk(k) - o; th.push_back(atan2_(q.y / P.r, q.x / P.w)); }
+        for (int round = 0; round < 14; round++) { bool any = false; const double step = round < 5 ? .30 : round < 10 ? .14 : .06; for (size_t z = 0; z < sib.size(); z++) { int k = sib[z]; double now = worth(k, m.pos[size_t(k)], m.ang[size_t(k)]) + .5 * std::max(0.0, m.plate(f_, m.stalk(k)) - 3); if (now < .05) continue; V2 pick; double pa = 0, pt = 0, pv = now - .02; for (double g : {g0, g1}) for (double d : {-step, step, -2.3 * step, 2.3 * step, 0.0}) { seat(k, th[z] + d, g, at, a); double v = worth(k, at, a) + (g > g0) * .4; if (v < pv) pv = v, pick = at, pa = a, pt = th[z] + d; } if (pv < now - .02) m.pos[size_t(k)] = pick, m.ang[size_t(k)] = pa, th[z] = pt, any = true; } if (!any && round > 9) break; }
+        index();
+    }
+    std::vector<int> T; std::vector<char> done(static_cast<size_t>(n), 0);
+    for (auto& f : F.list) if (f.kind == 'x' || f.kind == 'u') {
+        int a = ix[f.a], b = ix[f.b]; if (done[size_t(a)] || done[size_t(b)]) continue; const Pts keep = m.pos; Pts win; double bv = 1e18; int who = -1;
+        for (int s = 0; s < 2; s++) { int k = s ? b : a; const Body& B = m.b[size_t(k)]; if (B.gen == 2) continue; T.clear(); subtree(m, k, T); for (int i : T) mine[size_t(i)] = 1; const Body& P = m.b[size_t(B.par)]; V2 o = keep[size_t(B.par)], v0 = keep[size_t(k)] - o; double l0 = len(v0);
+            for (int q = 0; q < 16; q++) for (double r : {P.r + B.r + 9 * m.sc, P.r + B.r + 30 * m.sc, l0}) { double sn, cs; sincos(2 * M_PI * q / 16, sn, cs); V2 d = V2{o.x + cs * r, o.y + sn * r * (r < P.w + B.w ? .9 : 1)} - keep[size_t(k)]; double l = len(d), v = l * .02 * std::sqrt(double(T.size())); if (std::abs(cs) * r < P.w + B.w && std::abs(sn) * r < P.r + B.r) continue; for (int i : T) v += press(i, keep[size_t(i)] + d, m.ang[size_t(i)]) * .12; v *= 1 + amp * rnd.random(); if (v > bv) continue; for (int i : T) m.pos[size_t(i)] += d; m.relimb(); v += 14 * knots(crossings(m)); if (v < bv) bv = v, win = m.pos, who = k; m.pos = keep; }
+            for (int i : T) mine[size_t(i)] = 0; }
+        if (who >= 0) m.pos = win, done[size_t(a)] = done[size_t(b)] = 1; index();
+    }
+    m.relimb();
 }
 // ---- who takes which place?
 int regroup(Model& m, NpRandom* rnd, double amp) {   // hands every household the leaf places nearest to its own father

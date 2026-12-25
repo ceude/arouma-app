@@ -19,6 +19,7 @@ struct Ring {
     double line = 1, bead = 1, under = 0;                                     // width of the links, size of the beads, how far a link runs under the cell
     std::vector<double> emax; double emin = 0, margin = 1; double emcap = 0;  // letters: largest and smallest size per row, free edge; largest size in a medallion
     bool two() const { return rows.size() == 2; }
+    double contour() const { return tag && line < .8 ? .9 - 1.5 * (.8 - line) : .9; }   // width of the dark line round a cell: thinner where the ring is very dense
 };
 struct Spot { double ang = 0, pos = 0, hw = 0; int row = 0, level = 0; double em = 0, dx = 0, dy = 0, sx = 1; };   // degrees; em, dx, dy, sx: how the name sits in its cell
 struct Plan {
@@ -29,9 +30,12 @@ struct Plan {
 struct Kin {                                                                  // the family as the rings need it
     Family& f; bool latin; int G = 1, NS = 0; std::vector<std::vector<Person*>> lv; std::unordered_map<const Person*, int> ix; std::vector<int> house;
     std::vector<double> h, w; std::vector<Pts> hull; std::vector<double> reach;   // name at size 1: ink height and width, hull, farthest point when set upright in a circle
+    std::vector<double> reach2, rise2;                                         // the same for the name written narrower (NARROW)
     std::vector<double> rise; std::vector<std::string> font_of;                // vertical nudge that gives `reach`; font that has all letters of the name
     Kin(Family& fam, bool latin_); int at(const Person* p) const { return ix.at(p); }
-    Path name(int i, bool upright) const;                                      // size 1, centred. upright: in a medallion a double name may stand on two lines
+    const Path& name(int i, bool upright) const { return (upright ? round : flat)[size_t(i)]; }   // size 1, centred. upright: in a medallion a double name may stand on two lines
+private:
+    std::vector<Path> flat, round;
 };
 /// How one attempt spreads the family: pitch between brothers in the outer ring, gap between two fathers' groups, gap between houses (degrees);
 /// free: sons may leave their even step; lanes: arcs of neighbouring fathers never lie over each other; k4: letters of the fourth ring; minw: narrowest tag (mm).
@@ -40,15 +44,17 @@ double need(const Kin& k, const Ring& g, const Person* p, const Try& t);       /
 bool solve(const Kin& k, Plan& p, const Try& t, bool only_test, const std::function<void()>& tick);   // false: there is no room this way
 void widths(const Kin& k, Plan& p, const Try& t);                              // sheet angles, rows, half widths
 std::vector<int> stack_arcs(const Kin& k, Plan& p);                            // which arcs must lie above which; arcs needed at every ring, 0 = impossible
-Plan make_plan(Kin& k, const Progress& p);
+Plan make_plan(Kin& k, const Progress& p, bool plain = false);                  // plain: only rings whose arcs all lie on one radius
 void seat_names(const Kin& k, Plan& p);                                        // fills em, dx, dy, sx
+void seat_round(const Kin& k, int i, double room, double top, Spot& s);         // name inside a circle of radius `room`; a very long one is written narrower before it gets small
+double son_room(const Plan& p, double& top);                                    // free radius in a son's medallion and the largest letters there
 double smallest_letter(const Kin& k, const Plan& p);
-constexpr double LEGIBLE = 4.6, SMALLEST = 3.6;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made
+constexpr double NARROW = .88;
+constexpr double LEGIBLE = 4.6, SMALLEST = 3.2;                                // letter size (em, mm): reads well on the printed sheet; below the second no sheet is made
 
 // ---- shapes in cell coordinates
 Pts tag_points(const Row& r, double hw, double d = 0);                          // hexagon along +x
 Path scallop(double x, double y, double r, int n, double depth, double rot);
-inline double turn(double a, double b) { return b + pymod(a - b + 180, 360) - 180; }   // a, moved to within half a turn of b
 inline bool upside(double ang) { return std::cos(rad(ang)) < -1e-6; }
 double medal_room(double R);                                                   // free radius for a name inside a medallion of radius R
 }  // namespace ar::shamsa

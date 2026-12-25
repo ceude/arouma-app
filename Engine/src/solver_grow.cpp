@@ -36,30 +36,32 @@ void sow(Model& m, uint64_t seed) {
 }
 // ---- pressure: solves the Poisson equation on a coarse grid with cosine sums
 struct Pressure {
-    int nx = 0, ny = 0; double x0 = 0, y0 = 0, step = 6; std::vector<float> CX, CY, K; std::vector<uint8_t> in; std::vector<float> rho, gx, gy, low;
+    int nx = 0, ny = 0, kx = 0, ky = 0; double x0 = 0, y0 = 0, step = 6; std::vector<float> CX, CXt, CY, K; std::vector<uint8_t> in; std::vector<float> rho, gx, gy, low;
     void init(const Canopy& c, double hub) {
         Box q = bounds(c.P); x0 = q.x0 - 12; y0 = q.y0 - 12; nx = int((q.x1 + 12 - x0) / step) + 2; ny = int((q.y1 + 12 - y0) / step) + 2; auto cs = [](int n) { std::vector<float> M(size_t(n) * n); for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { double s, co; sincos(M_PI * k * (i + .5) / n, s, co); M[size_t(k) * n + i] = float(co * std::sqrt((k ? 2.0 : 1.0) / n)); } return M; };
-        CX = cs(nx); CY = cs(ny); K.resize(size_t(nx) * ny); for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { double a = M_PI * i / nx, b = M_PI * j / ny, k = a * a + b * b; K[size_t(j) * nx + i] = k > 0 ? float(1 / k) : 0; } in.resize(K.size()); low.resize(K.size()); for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { in[size_t(j) * nx + i] = c.d(x0 + i * step, y0 + j * step) < 0; low[size_t(j) * nx + i] = y0 + j * step > hub - 30 ? 1.4f : 1.15f; } gx.resize(K.size()); gy.resize(K.size());
+        CX = cs(nx); CY = cs(ny); kx = int(nx * .45); ky = int(ny * .45);   // after smoothing the short waves are nearly empty, so they are left out
+        CXt.resize(size_t(nx) * kx); for (int i = 0; i < nx; i++) for (int k = 0; k < kx; k++) CXt[size_t(i) * kx + k] = CX[size_t(k) * nx + i]; K.resize(size_t(nx) * ny); for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { double a = M_PI * i / nx, b = M_PI * j / ny, k = a * a + b * b; K[size_t(j) * nx + i] = k > 0 ? float(1 / k) : 0; } in.resize(K.size()); low.resize(K.size()); for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { in[size_t(j) * nx + i] = c.d(x0 + i * step, y0 + j * step) < 0; low[size_t(j) * nx + i] = y0 + j * step > hub - 30 ? 1.4f : 1.15f; } gx.resize(K.size()); gy.resize(K.size());
     }
     void clear() { rho.assign(K.size(), 0); }
     void add(double x, double y, double v) { double u = (x - x0) / step, w = (y - y0) / step; int i = int(clip(std::floor(u), 0, nx - 2)), j = int(clip(std::floor(w), 0, ny - 2)); float a = float(u - i), b = float(w - j), f = float(v); float* p = &rho[size_t(j) * nx + i]; p[0] += f * (1 - a) * (1 - b); p[1] += f * a * (1 - b); p[nx] += f * (1 - a) * b; p[nx + 1] += f * a * b; }
-    static void mul(const std::vector<float>& A, bool ta, const std::vector<float>& B, int n, int m, std::vector<float>& O) { O.assign(size_t(n) * m, 0); for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) { float a = ta ? A[size_t(k) * n + i] : A[size_t(i) * n + k]; const float* b = &B[size_t(k) * m]; float* o = &O[size_t(i) * m]; for (int j = 0; j < m; j++) o[j] += a * b[j]; } }   // A (n x n) times B (n x m)
-    static void mulr(const std::vector<float>& B, const std::vector<float>& A, bool ta, int n, int m, std::vector<float>& O) { O.assign(size_t(n) * m, 0); for (int i = 0; i < n; i++) for (int k = 0; k < m; k++) { float b = B[size_t(i) * m + k]; const float* a = &A[0]; float* o = &O[size_t(i) * m]; if (ta) for (int j = 0; j < m; j++) o[j] += b * a[size_t(k) * m + j]; else for (int j = 0; j < m; j++) o[j] += b * a[size_t(j) * m + k]; } }
+    /// O (n x m) = A (n x k, rows sa apart) times B (k x m, rows sb apart); written so that the compiler can use vectors without changing the result
+    static void mul(const float* A, size_t sa, const float* B, size_t sb, int n, int k, int m, std::vector<float>& O) { O.assign(size_t(n) * m, 0); for (int i = 0; i < n; i++) for (int q = 0; q < k; q++) { const float a = A[size_t(i) * sa + q], *b = B + size_t(q) * sb; float* o = &O[size_t(i) * m]; for (int j = 0; j < m; j++) o[j] += a * b[j]; } }
     void solve() {
         std::vector<float> a(rho), b(rho.size()); const float g[4] = {.249f, .205f, .114f, .0565f};   // smoothing of about 10 mm
         for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { float s = 0; for (int k = -3; k <= 3; k++) { int u = i + k; u = u < 0 ? -1 - u : u >= nx ? 2 * nx - 1 - u : u; s += a[size_t(j) * nx + u] * g[std::abs(k)]; } b[size_t(j) * nx + i] = s; } for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { float s = 0; for (int k = -3; k <= 3; k++) { int u = j + k; u = u < 0 ? -1 - u : u >= ny ? 2 * ny - 1 - u : u; s += b[size_t(u) * nx + i] * g[std::abs(k)]; } a[size_t(j) * nx + i] = s; }
         double t = 0, n = 0; for (size_t i = 0; i < a.size(); i++) if (in[i]) t += a[i], n++; t /= std::max(1.0, n); double q = 0; for (size_t i = 0; i < a.size(); i++) { if (!in[i]) a[i] = float(t * low[i]); a[i] -= float(t); q += a[i]; } for (auto& v : a) v -= float(q / double(a.size()));
-        std::vector<float> c, d; mul(CY, false, a, ny, nx, c); mulr(c, CX, false, ny, nx, d);
-        for (size_t i = 0; i < d.size(); i++) d[i] *= K[i];
-        mul(CY, true, d, ny, nx, c); mulr(c, CX, true, ny, nx, a); auto at = [&](int i, int j) { return a[size_t(clip(j, 0, ny - 1)) * nx + size_t(clip(i, 0, nx - 1))]; };
+        std::vector<float> c, d; mul(CY.data(), size_t(ny), a.data(), size_t(nx), ky, ny, nx, c); mul(c.data(), size_t(nx), CXt.data(), size_t(kx), ky, nx, kx, d);
+        for (int j = 0; j < ky; j++) for (int i = 0; i < kx; i++) d[size_t(j) * kx + i] *= K[size_t(j) * nx + i];
+        mul(d.data(), size_t(kx), CX.data(), size_t(nx), ky, kx, nx, c); a.assign(a.size(), 0); for (int j = 0; j < ny; j++) for (int k = 0; k < ky; k++) { const float v = CY[size_t(k) * ny + j], *b_ = &c[size_t(k) * nx]; float* o = &a[size_t(j) * nx]; for (int i = 0; i < nx; i++) o[i] += v * b_[i]; }
+        auto at = [&](int i, int j) { return a[size_t(clip(j, 0, ny - 1)) * nx + size_t(clip(i, 0, nx - 1))]; };
         for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) { gx[size_t(j) * nx + i] = -(at(i + 1, j) - at(i - 1, j)) / 2; gy[size_t(j) * nx + i] = -(at(i, j + 1) - at(i, j - 1)) / 2; }
     }
     V2 field(double x, double y) const { double u = clip((x - x0) / step, 0, nx - 1.001), w = clip((y - y0) / step, 0, ny - 1.001); int i = int(u), j = int(w); double a = u - i, b = w - j; size_t k = size_t(j) * nx + size_t(i); auto f = [&](const std::vector<float>& g) { return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + size_t(nx)] * (1 - a) + g[k + size_t(nx) + 1] * a) * b; }; return {f(gx), f(gy)}; }
 };
 struct Wood { Vec x, y, r, t; Pts d; std::vector<int> own, par, gen; };   // limbs as rows of discs, 4 mm apart; only limbs that end at a plate
 static Wood wood(const Model& m) {
-    Wood w; std::map<const Person*, int> ix; for (size_t i = 0; i < m.b.size(); i++) ix[m.b[i].p] = int(i);
-    for (auto& l : m.br) { int k = ix[l.p]; if (m.b[size_t(k)].leaf) continue; double T = line_len(l.C); int n = std::max(4, int(T / 4)); double at = 0; size_t s = 1; double seg = len(l.C[1] - l.C[0]);
+    Wood w;
+    for (size_t z = 0; z < m.br.size(); z++) { const Limb& l = m.br[z]; int k = m.bk[z]; double T = line_len(l.C); int n = std::max(4, int(T / 4)); double at = 0; size_t s = 1; double seg = len(l.C[1] - l.C[0]);
         for (int i = 0; i < n; i++) { double d = T * i / (n - 1); while (s + 1 < l.C.size() && d > at + seg) { at += seg; s++; seg = len(l.C[s] - l.C[s - 1]); } double f = seg > 0 ? clip((d - at) / seg, 0, 1) : 0; V2 q = l.C[s - 1] + (l.C[s] - l.C[s - 1]) * f; w.x.push_back(q.x); w.y.push_back(q.y); { V2 u = l.C[s] - l.C[s - 1]; w.d.push_back(u / (len(u) + 1e-9)); } w.r.push_back(l.r[s - 1] + (l.r[s] - l.r[s - 1]) * f); w.t.push_back(double(i) / (n - 1)); w.own.push_back(k); w.par.push_back(m.b[size_t(k)].par); w.gen.push_back(m.b[size_t(k)].gen); } }
     return w;
 }
@@ -81,7 +83,7 @@ void grow(Model& m, uint64_t seed, int iters, const std::function<void(double)>&
         std::sort(key.begin(), key.end()); int s = -1; int64_t last = -1; for (auto& k : key) { if (k.first != last) s++, last = k.first; wp[size_t(k.second)].slot = s; } cnt.assign(size_t(s + 1), 0); mid.resize(cnt.size()); stale = false;
     };
     for (int t = 0; t < iters; t++) {
-        double T = double(t) / iters; if (t % 40 == 0) tick(T); if (t % 14 == 0) { m.relimb(); wd = wood(m); stale = true; } circles(); if (!stale) for (int i = 0; i < q; i++) { double dx = cx[size_t(i)] - ox[size_t(i)], dy = cy[size_t(i)] - oy[size_t(i)]; if (dx * dx + dy * dy > skin * skin / 4) { stale = true; break; } } if (stale) lists();
+        double T = double(t) / iters; if (t % 40 == 0) tick(T); if (t % (iters / 16) == 0 && t < iters * 7 / 8) { untie(m, 260 - 160 * T); stale = true; } if (t % 14 == 0 || stale) { m.relimb(); wd = wood(m); stale = true; } circles(); if (!stale) for (int i = 0; i < q; i++) { double dx = cx[size_t(i)] - ox[size_t(i)], dy = cy[size_t(i)] - oy[size_t(i)]; if (dx * dx + dy * dy > skin * skin / 4) { stale = true; break; } } if (stale) lists();
         for (auto& f : F) f = {}; for (auto& v : tq) v = 0; double k0 = (.40 + .12 * T) * (T < .8 ? 1 : 1.25) * std::min(1.0, .15 + T * 5), exk = std::min(1.0, T * 2);
         // circles
         for (auto& p : pairs) { double dx = cx[size_t(p.j)] - cx[size_t(p.i)], dy = cy[size_t(p.j)] - cy[size_t(p.i)], ex = p.ex * exk, R = rd[size_t(p.i)] + rd[size_t(p.j)], d2 = dx * dx + dy * dy; if (d2 >= (R + ex) * (R + ex)) continue; double d = std::sqrt(d2) + 1e-6, hard = R - d, pen = hard > 0 ? hard + ex * .35 : (hard + ex) * .35; int a = own[size_t(p.i)], b = own[size_t(p.j)]; double wa = m.b[size_t(a)].leaf ? 1 : .45, wb = m.b[size_t(b)].leaf ? 1 : .45, f = pen * k0 / (wa + wb) / d; V2 pa{-dx * f * wa, -dy * f * wa}, pb{dx * f * wb, dy * f * wb};

@@ -34,12 +34,19 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
     /// Should the screen offer "someone else" (search in the whole tree)?
     public let allowsSearch: Bool
     let isTable: Bool
+    /// Ids of the import entries behind `names`.
+    var entries: [Int] = []
+    /// Should the screen offer a field for the father's name? The answer is `.childOfNew`.
+    public var allowsNewFather: Bool { kind == .fatherMissing && sharedName.isEmpty && !choices.contains { if case .entry = $0.answer { return true }; return false } }
+    /// Label of that field.
+    public var newFatherLabel: Text3 { names.count > 1 ? Text3(ar: "اكتب اسم أبيهم", tr: "Babalarının ismini yazın", en: "Write their father’s name") : Text3(ar: "اكتب اسم أبيه", tr: "Babasının ismini yazın", en: "Write the father’s name") }
 
     /// «عندكم ستة باسم راشد. أيهم أبوه؟»
     public func text(_ l: Language) -> String {
         let many = names.count > 1
         switch kind {
         case .whichPerson:
+            if count < 2 { return Text3(ar: "في الشجرة \(sharedName). هل هو \(many ? "أبوهم" : "أبوه")؟", tr: "Ağaçta \(sharedName) var. \(many ? "Babaları" : "Babası") o mu?", en: "\(sharedName) is in the tree. Is he the father?")[l] }
             let n = Grammar.numberWord(count, l)
             switch l {
             case .ar: return "عندكم \(n) باسم \(sharedName). \(many ? "أيهم أبوهم؟" : "أيهم أبوه؟")"
@@ -63,6 +70,17 @@ public struct ImportQuestion: Identifiable, Hashable, Sendable {
         return Text3(ar: "السطر \(n)", tr: "\(n). satır", en: isTable ? "Row \(n)" : "Line \(n)")[l]
     }
 }
+extension ImportQuestion.Choice {
+    /// Two men of the import with the same written lineage are told apart by their line.
+    static func distinct(_ a: [(choice: Self, line: Int)], isTable: Bool) -> [Self] {
+        var n: [String: Int] = [:]; for x in a { n[x.choice.title.ar, default: 0] += 1 }
+        return a.map { x in
+            guard n[x.choice.title.ar]! > 1, x.line > 0 else { return x.choice }
+            let t = x.choice.title
+            return .init(id: x.choice.id, title: Text3(ar: t.ar + " · السطر \(x.line)", tr: t.tr + " · \(x.line). satır", en: t.en + (isTable ? " · row " : " · line ") + "\(x.line)"), answer: x.choice.answer)
+        }
+    }
+}
 
 public enum ImportAnswer: Hashable, Sendable {
     /// Somebody who is already in the tree (also the result of the search).
@@ -71,7 +89,15 @@ public enum ImportAnswer: Hashable, Sendable {
     case entry(Int)
     /// A new person who is a child of somebody in the tree.
     case childOf(Person.ID)
+    /// The father is not in the tree either; the user typed his name (`ImportQuestion.allowsNewFather`).
+    case childOfNew(String)
+    /// The father is somebody of the same import (`ImportProposal.search`).
+    case childOfEntry(Int)
+    /// He has no father in this tree: he is its oldest ancestor. Only offered while the tree is empty.
+    case oldest
     case same, different
+    /// The names of one question have different fathers: every name gets a question of its own.
+    case separate
     /// The man stands above the oldest ancestor of the tree.
     case aboveFounder
     case reading(SpacedNames)
@@ -144,7 +170,9 @@ public struct ImportProposal: Sendable {
     /// Reads names from a message, a note, a list.
     public init(text: String, into family: Family, childrenOf context: Person.ID? = nil) { self.init(source: .text(text), reading: TextReader.read(text, family: family), family: family, context: context) }
     /// Reads names from an .xlsx, .csv or .tsv file.
-    public init(file data: Data, name: String, into family: Family) throws { try self.init(table: Table(data: data, name: name), into: family) }
+    public init(file data: Data, name: String, into family: Family) throws {
+        if let t = try Table.message(data, name: name) { self.init(text: t, into: family) } else { try self.init(table: Table(data: data, name: name), into: family) }
+    }
     public init(table: Table, into family: Family) { self.init(source: .table(table), reading: TableReader.read(table, family: family), family: family, context: nil) }
     /// The questions that were left open earlier.
     public init(pendingOf family: Family) { var r = ImportReading(); r.entries = family.pending; var f = family; f.pending = []; self.init(source: .entries, reading: r, family: f, context: nil) }
@@ -177,6 +205,7 @@ public struct ImportProposal: Sendable {
     }
 
     public mutating func answer(_ question: ImportQuestion.ID, _ a: ImportAnswer) {
+        if let q = questions.first(where: { $0.id == question }) { members[question] = q.entries }
         answers[question] = a
         if case .reading(let how) = a {
             switch source {
@@ -189,6 +218,28 @@ public struct ImportProposal: Sendable {
         solve()
     }
     public mutating func withdraw(_ question: ImportQuestion.ID) { if answers.removeValue(forKey: question) != nil { solve() } }
+
+    /// The names that were in each answered question.
+    private var members: [String: [Int]] = [:]
+
+    /// People who can be the answer to a question: from the tree and from the names of this import.
+    public func search(_ text: String, for q: ImportQuestion, _ l: Language) -> [ImportQuestion.Choice] {
+        let isFather = q.kind == .whichPerson, there = NameSearch(family).ids(text).prefix(60), titles = Lineage.distinct(Array(there), in: family, l)
+        var o: [(choice: ImportQuestion.Choice, line: Int)] = there.map { (.init(id: "p\($0)", title: Text3(ar: titles[$0] ?? "", tr: titles[$0] ?? "", en: titles[$0] ?? ""), answer: isFather ? .person($0) : .childOf($0)), 0) }
+        let names = NameSearch.names(text); guard let first = names.first, !first.isEmpty else { return o.map(\.choice) }
+        let lines = Dictionary(reading.entries.map { ($0.id, $0.line) }, uniquingKeysWith: { a, _ in a })
+        let at = Dictionary(additions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for a in additions where !q.entries.contains(a.id) && Letters.key(a.name).hasPrefix(first) {
+            var line = [a.name], sexes = [a.sex], x = a
+            while case .underNew(let f) = x.place, let y = at[f], line.count < 12 { line.append(y.name); sexes.append(y.sex); x = y }
+            if case .under(let p) = x.place, let y = family[p] { for z in [y] + family.ancestors(of: p) { line.append(z.name); sexes.append(z.sex) } }
+            guard names.count <= line.count, zip(names, line).dropFirst().allSatisfy({ Letters.key($1).hasPrefix($0) }) else { continue }
+            let k = min(max(3, names.count), line.count), t = Lineage.join(Array(line.prefix(k)), sexes: Array(sexes.prefix(k)), l)
+            o.append((.init(id: "e\(a.id)", title: Text3(ar: t, tr: t, en: t), answer: isFather ? .entry(a.id) : .childOfEntry(a.id)), lines[a.id] ?? 0))
+            if o.count >= 100 { break }
+        }
+        return ImportQuestion.Choice.distinct(o, isTable: q.isTable)
+    }
 
     // MARK: applying
     /// Adds the names. Open questions stay with the family and can be answered later (`ImportProposal(pendingOf:)`).
@@ -232,10 +283,22 @@ public struct ImportProposal: Sendable {
 
     // MARK: finding the places
     private mutating func solve() {
-        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable)
+        var fathers: [Int: Int] = [:], oldest: Int?
+        for (q, a) in answers {
+            // who the answer is about: the man himself («p…»), or the names of the question
+            let about = q.hasPrefix("p") ? Int(q.dropFirst()).map { [$0] } ?? [] : members[q] ?? []
+            if case .childOfEntry(let f) = a { for m in about where m != f { fathers[m] = f } } else if a == .oldest { oldest = about.first }
+        }
+        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated)
+        s.fathers = fathers; s.oldest = oldest; s.members = members
         s.run()
         additions = s.additions; updates = s.updates; groups = s.groups; alreadyThere = s.there; waiting = s.waiting; leftOut = s.leftOut; rootLinks = s.rootLinks
         questions = s.questions
+        // lines nobody can read for sure wait as well, together with the names of their fathers
+        for u in reading.unread {
+            var f = u.father; while let k = f, let e = reading.entries.first(where: { $0.id == k }) { if !waiting.contains(where: { $0.id == k }) { var r = e; r.isReference = true; waiting.append(r) }; f = e.father }
+            waiting.append(u)
+        }
         if !reading.spacedLines.isEmpty, answers["read"] == nil {
             func c(_ r: SpacedNames, _ t: Text3) -> ImportQuestion.Choice { .init(id: r.rawValue, title: t, answer: .reading(r)) }
             questions.insert(ImportQuestion(id: "read", kind: .howToRead, subject: reading.spacedExample, names: [reading.spacedExample], lines: reading.spacedLines, sharedName: "", count: reading.spacedLines.count, choices: [

@@ -1,11 +1,13 @@
-// solver_test <font dir> <out dir> <request.json or made:<kind>:<n>[:tr]>… [art=mahtut] [seed=0] : places families, prints counts and times, draws a plain picture of each placement
+// Without families it checks repeatability, cancelling and the smallest families.
+// solver_test <font dir> <out dir> <request.json or made:<kind>:<n>[:tr]>… [art=mahtut] [seed=0] [dump=1] : places families, prints counts and times, draws a plain picture of each placement (dump: only writes the request files)
 #include "solver_model.h"
 #include "rng.h"
 #include "nlohmann/json.hpp"
-#include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <fstream>
 using namespace ar; using json = nlohmann::json;
+static double cpu() { return double(std::clock()) / CLOCKS_PER_SEC; }
 static void shot(const Family& f, const TreePlan& t, const Fonts& fn, bool wide, const std::string& file) {
     double k = 1.6; auto s = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(int((wide ? 1050 : 700) * k), int((wide ? 700 : 900) * k))); auto* c = s->getCanvas(); c->clear(0xFFF3EAD3); c->scale(SkScalar(k), SkScalar(k)); const char* G[] = {"#23563f", "#6a7a30", "#1f5a70", "#8a6f2f", "#7a4a6c", "#3f4f8a", "#8a4a35", "#2f7a6a", "#5a5a5a", "#94883a", "#4a7a45", "#6a4a8a"}; auto B = branches_of(f.root());
     if (t.can.P.size()) c->drawPath(poly(t.can.P), stroke("#d8c9a4", .8)); for (auto& b : t.br) for (size_t i = 0; i + 1 < b.C.size(); i++) c->drawLine(sp(b.C[i]), sp(b.C[i + 1]), stroke("#6b4a2a", std::max(.6, 2 * b.r[i])));
@@ -21,13 +23,22 @@ static json make(const std::string& kind, int n, bool tr) {
     while (int(v.size()) < n) { std::vector<int> c; Vec w; for (int i = 1; i < int(v.size()); i++) { auto& q = v[size_t(i)]; if (q.gen >= depth || q.kids.size() > 9) continue; if (kind == "childless" && q.gen == 2 && i > 5) continue; int a = i; while (v[size_t(a)].par > 0) a = v[size_t(a)].par; c.push_back(i); w.push_back((q.gen == depth - 1 ? 3.0 : 1.2) / (1 + .35 * double(q.kids.size())) * (kind == "heavy" ? (a == 2 ? 12 : .5) : 1)); } if (c.empty()) break; add(c[size_t(r.choices(w))]); }
     std::function<json(int)> j = [&](int i) { json k = json::array(); for (int q : v[size_t(i)].kids) k.push_back(j(q)); return json{{"name", v[size_t(i)].name}, {"kids", k}}; }; return j(0);
 }
+/// Same input gives the same sheet, cancelling stops at once, and the smallest families work.
+static int checks() {
+    int bad = 0; auto ok = [&](bool v, const char* what) { printf("%-60s %s\n", what, v ? "ok" : "BAD"); bad += !v; }; auto go = [&](const json& j, const char* art, int seed, const Progress& p) { Family f = Family::from_json(j); return place_tree(f, tree_spec(art), fonts(false), seed, p).to_json(f).dump(); }; json fam = make("even", 90, false);
+    ok(go(fam, "layl", 0, {}) == go(fam, "layl", 0, {}), "the same family twice"); ok(go(fam, "layl", 7, {}) != go(fam, "layl", 8, {}), "another seed gives another tree"); bool stopped = false; int n = 0; try { go(fam, "najd", 0, [&](double) { return ++n < 5; }); } catch (Cancelled&) { stopped = true; } ok(stopped && n == 5, "stops when asked to");
+    double last = 0; bool up = true; int calls = 0; go(fam, "mahtut", 0, [&](double t) { up &= t >= last && t <= 1; last = t; calls++; return true; }); ok(up && last == 1 && calls > 50, "progress runs from 0 to 1");
+    try { go(json{{"name", "سعد"}, {"kids", json::array()}}, "mahtut", 0, {}); ok(true, "the founder alone"); go(json{{"name", "سعد"}, {"kids", json::array({json{{"name", "علي"}, {"kids", json::array()}}})}}, "mural", 0, {}); ok(true, "two names"); json k = json::array(); for (auto* s : {"", " ", "ا", "محمد", "عبد الرحمن بن ناصر آل سعود الكبير"}) k.push_back({{"name", s}, {"kids", json::array({json{{"name", s}, {"kids", json::array()}}})}}); go(json{{"name", "سعد"}, {"kids", k}}, "najd", 0, {}); ok(true, "empty, very short and very long names"); } catch (std::exception& e) { ok(false, e.what()); }
+    return bad;
+}
 int main(int argc, char** a) {
-    set_font_dir(a[1]); std::string dir = a[2], art = "mahtut"; int seed = 0, bad = 0; std::vector<std::string> in; for (int i = 3; i < argc; i++) { std::string s = a[i]; if (s.rfind("art=", 0) == 0) art = s.substr(4); else if (s.rfind("seed=", 0) == 0) seed = std::stoi(s.substr(5)); else in.push_back(s); }
-    printf("%-26s %5s %6s %5s  %7s %5s %5s %7s %7s  %6s\n", "family", "names", "leaf", "plate", "misread", "cross", "under", "overlap", "touched", "sec");
+    set_font_dir(a[1]); std::string dir = a[2], art = "mahtut"; int seed = 0, bad = 0; bool dump = false; std::vector<std::string> in; for (int i = 3; i < argc; i++) { std::string s = a[i]; if (s.rfind("art=", 0) == 0) art = s.substr(4); else if (s.rfind("seed=", 0) == 0) seed = std::stoi(s.substr(5)); else if (s == "dump=1") dump = true; else in.push_back(s); }
+    printf("%-26s %5s %6s %5s  %7s %5s %5s %7s %7s  %5s %6s %6s\n", "family", "names", "leaf", "plate", "misread", "cross", "under", "overlap", "touched", "stray", "stalk", "sec");
     for (auto& s : in) {
         json fam; std::string A = art, name; bool tr = false; if (s.rfind("made:", 0) == 0) { size_t q = s.find(':', 5), e = s.find(':', q + 1); tr = e != s.npos; int n = std::stoi(s.substr(q + 1)); fam = make(s.substr(5, q - 5), n, tr); name = art + "_" + s.substr(5, q - 5) + std::to_string(n) + (tr ? "_tr" : ""); } else { std::ifstream i(s); json j = json::parse(i); fam = j["family"]; A = j["wishes"]["art"]; tr = j["wishes"]["script"] == "latn"; name = s.substr(s.rfind('/') + 1); name = name.substr(0, name.find('.')); }
-        Family f = Family::from_json(fam); Fonts fn = fonts(tr); int calls = 0; auto t0 = std::chrono::steady_clock::now(); try { TreePlan t = place_tree(f, tree_spec(A), fn, seed, [&](double) { calls++; return true; }); double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); auto q = tree_faults(f, t, fn); double le = 0, pl = 0; int nl = 0, np = 0; for (auto& p : f.all) { if (p->leaf()) le += p->em * .62, nl++; else if (p->med()) pl = pl ? std::min(pl, p->mem * .62) : p->mem * .62, np++; } int z = 0; for (auto& k : q) z += k.second; bad += z > 0;
-            printf("%-26s %5zu %6.2f %5.2f  %7d %5d %5d %7d %7d  %6.1f %s\n", name.c_str(), f.size(), nl ? le / nl : 0, pl, q["misread"], q["cross"], q["under"], q["overlap"], q["touched"], sec, z ? "BAD" : ""); fflush(stdout); shot(f, t, fn, A == "mural", dir + "/" + name + ".ppm"); std::ofstream(dir + "/" + name + ".json") << t.to_json(f); } catch (std::exception& e) { printf("%-26s %s\n", name.c_str(), e.what()); bad++; }
+        if (dump) { std::ofstream(dir + "/" + name + ".request.json") << json{{"family", fam}, {"wishes", {{"art", A}, {"script", tr ? "latn" : "arab"}}}}; continue; }
+        Family f = Family::from_json(fam); Fonts fn = fonts(tr); int calls = 0; double t0 = cpu(); try { TreePlan t = place_tree(f, tree_spec(A), fn, seed, [&](double) { calls++; return true; }); double sec = cpu() - t0; auto q = tree_faults(f, t, fn); auto Q = solver::faults(f, t.br, fn); double le = 0, pl = 0; int nl = 0, np = 0; for (auto& p : f.all) { if (p->leaf()) le += p->em * .62, nl++; else if (p->med()) pl = pl ? std::min(pl, p->mem * .62) : p->mem * .62, np++; } int z = 0; for (auto& k : q) z += k.second; bad += z > 0;
+            printf("%-26s %5zu %6.2f %5.2f  %7d %5d %5d %7d %7d  %5d %6.1f %6.1f %s\n", name.c_str(), f.size(), nl ? le / nl : 0, pl, q["misread"], q["cross"], q["under"], q["overlap"], q["touched"], Q.stray, Q.far, sec, z ? "BAD" : ""); fflush(stdout); shot(f, t, fn, A == "mural", dir + "/" + name + ".ppm"); std::ofstream(dir + "/" + name + ".json") << t.to_json(f); } catch (std::exception& e) { printf("%-26s %s\n", name.c_str(), e.what()); bad++; }
     }
-    puts(bad ? "FAIL" : "OK"); return bad;
+    if (in.empty()) bad += checks(); puts(bad ? "FAIL" : "OK"); return bad;
 }

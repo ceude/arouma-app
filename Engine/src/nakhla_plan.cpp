@@ -13,9 +13,15 @@ Path toranj(double w, double h) {
     p.lineTo(SkScalar(-f + e * .55), SkScalar(h)); c(-f + e * .02, h, -w + e * .62, h * .86, -w + e * .44, h * .48); c(-w + e * .36, h * .30, -w + e * .34, h * .05, -w, 0); p.close(); return p.detach();
 }
 
+/// The highest and lowest points of a name in narrow columns: all that counts for its distance to the edge of a leaflet. Letters with few points are left alone.
+Pts skyline(const Pts& p) {
+    if (p.size() < 260) return p; double a = 1e9, b = -1e9; for (auto v : p) a = std::min(a, v.x), b = std::max(b, v.x); const int n = 72; std::vector<int> lo(n, -1), hi(n, -1); Pts o; int ia = 0, ib = 0;
+    for (int i = 0; i < int(p.size()); i++) { V2 v = p[size_t(i)]; if (v.x < p[size_t(ia)].x) ia = i; if (v.x > p[size_t(ib)].x) ib = i; size_t k = size_t(std::min(n - 1, int((v.x - a) / (b - a + 1e-9) * n))); if (lo[k] < 0 || v.y < p[size_t(lo[k])].y) lo[k] = i; if (hi[k] < 0 || v.y > p[size_t(hi[k])].y) hi[k] = i; }
+    o = {p[size_t(ia)], p[size_t(ib)]}; for (int k = 0; k < n; k++) { if (lo[size_t(k)] >= 0) o.push_back(p[size_t(lo[size_t(k)])]); if (hi[size_t(k)] >= 0 && hi[size_t(k)] != lo[size_t(k)]) o.push_back(p[size_t(hi[size_t(k)])]); } return o;
+}
 // Leaflet sized to its name: every stroke and dot stays 1.15 mm inside the edge. A long name gets a longer leaflet first, then a slightly wider one, and only then smaller letters.
 Fit fit_leaf(const std::string& name, const std::string& font, bool la) {
-    const double EM = 8.2, mg = 1.15; TextOpt o; o.size = 1; Pts P1 = control_points(text_path(name, font, o)); double x0 = 1e9, x1 = -1e9; for (auto p : P1) x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
+    const double EM = 8.2, mg = 1.15; TextOpt o; o.size = 1; Pts P1 = skyline(control_points(text_path(name, font, o))); double x0 = 1e9, x1 = -1e9; for (auto p : P1) x0 = std::min(x0, p.x), x1 = std::max(x1, p.x);
     auto tryfit = [&](double emin, double lmax, double wmax, Fit& out) {
         double best = 1e300; bool found = false; const int n = 161; double rr[n], r[n];
         for (double em : arange(EM, emin - .01, -.1)) {
@@ -35,8 +41,8 @@ Fit fit_leaf(const std::string& name, const std::string& font, bool la) {
         }
         return found;
     };
-    Fit f{52, 13.4, 5}; if (tryfit(la ? 7.3 : 7.5, 52, 13.4, f) || tryfit(6.2, 60, 14.2, f) || tryfit(4.6, 70, 15, f)) return f;
-    f.L = 70; f.W = 15; f.em = std::max(2., 60 / std::max(1e-6, x1 - x0)); return f;      // a whole sentence: the letters shrink until it fits
+    Fit f{52, 13.4, 5}; if (tryfit(la ? 7.3 : 7.5, 52, 13.4, f) || tryfit(6.2, 60, 14.2, f) || tryfit(5.7, 84, 15, f) || tryfit(4.6, 84, 15, f)) return f;
+    f.L = 84; f.W = 15; f.em = std::max(2., 72 / std::max(1e-6, x1 - x0)); return f;      // a whole sentence: the letters shrink until it fits
 }
 
 /// Smallest plaque that keeps the name `need` mm off its outer edge; only when even the widest plaque is too tight the letters get smaller.
@@ -69,7 +75,7 @@ void Plan::build(const Family& f, bool la) {
     for (int round = 0; round < 6; round++) {
         hubs.clear(); stems.clear(); auto holds = [&](Person* p) { return depth(p) <= 2 && run_len(p, sc) <= 250; };
         auto frond = [&](Person* p, int hub, int son) { Stem s; s.head = p; s.hub = hub; s.son = son; for (auto* k : p->kids) if (k->kids.empty()) s.items.push_back(leaf(k)); for (auto* k : p->kids) if (!k->kids.empty()) { Item t; t.p = k; t.plaque = true; s.items.push_back(t); for (auto* q : k->kids) s.items.push_back(leaf(q)); } stems.push_back(std::move(s)); };
-        if (getenv("DBG")) for (auto* p : f.list()) if (depth(p) == 2) printf("%.0f ", run_len(p, sc)); std::function<void(Person*, int, int)> rec = [&](Person* p, int hub, int son) {
+        std::function<void(Person*, int, int)> rec = [&](Person* p, int hub, int son) {
             if (holds(p)) { frond(p, hub, son); return; }
             Stem s; s.head = p; s.hub = hub; s.son = son; s.fork = true; for (auto* k : p->kids) if (k->kids.empty()) s.items.push_back(leaf(k)); stems.push_back(std::move(s)); Hub h; h.p = p; h.stem = int(stems.size()) - 1; hubs.push_back(h); int me = int(hubs.size()) - 1; for (auto* k : p->kids) if (!k->kids.empty()) rec(k, me, son);
         };
@@ -95,16 +101,18 @@ void Plan::size(double sc) {
     SC = sc; SCG = std::min(1.46, std::pow(sc, .6)); double k8 = std::pow(SCG, .8), z = std::min(SC, 1.6); son_w = 17.8 * k8; son_h = 10.9 * k8; g_h = 8.2 * SCG; k_h = (latin ? 6.8 : 7.1) * z; std::map<std::string, Seat> c1, c2;
     // clearances shrink with the plaques once the lettering is smaller than on the standard sheet
     double nh = SCG >= .9 ? 1.2 + 1.3 * SCG : 2.37 * SCG / .9, nk = SC >= .9 ? 1.05 + 1.1 * z : 2.04 * SC / .9;
+    // a double-rimmed plaque has one size; only a name that would become too small in it makes it wider
+    std::map<std::string, double> c3; auto wide = [&](const std::string& name) { auto i = c3.find(name); if (i != c3.end()) return i->second; double em = 13.2 * k8, nd = 4.3 * std::min(1., SC / .95), low = .55 * em; Seat q = fit_plaque(name, FN, low, low - .01, son_h, son_w, son_w * 1.4, nd); double w = q.w / son_w; c3.emplace(name, w); return w; };
     for (auto& s : stems) {
         if (!s.head) { s.gw = 2; s.gh = g_h; s.gem = 1; }
-        else if (s.fork) { s.gw = son_w * .92; s.gh = son_h * .92; s.gem = 12 * k8; }
+        else if (s.fork) { s.gw = son_w * .92 * wide(s.head->name); s.gh = son_h * .92; s.gem = 12 * k8; }
         else { auto i = c1.find(s.head->name); if (i == c1.end()) { double em = (latin ? 8.4 : 9.4) * SCG, wm = (latin ? 21 : 18.5) * SCG; Seat q = fit_plaque(s.head->name, FN, em, 7.6 * SCG, g_h, 12. * SCG, wm, nh); if (q.w >= wm - 1e-9) q = fit_plaque(s.head->name, FN, 7.6 * SCG, 5.2 * SCG, g_h, wm, wm * 1.35, nh); i = c1.emplace(s.head->name, q).first; } s.gem = i->second.em; s.gw = i->second.w; s.gh = i->second.h; }
         for (auto& t : s.items) {
             if (!t.plaque) { t.a = t.a0 * SC; t.b = t.b0 * SC; t.em = t.em0 * SC; continue; }
             auto i = c2.find(t.p->name); if (i == c2.end()) { double wm = (latin ? 20. : 19.) * z; Seat q = fit_plaque(t.p->name, FN, (latin ? 7.2 : 8.1) * z, (latin ? 6.8 : 7.5) * z, k_h, 9.2 * z, wm, nk, 3); if (q.w >= wm - 1e-9 && q.em <= (latin ? 6.8 : 7.5) * z) q = fit_plaque(t.p->name, FN, (latin ? 6.8 : 7.5) * z, 5. * z, k_h, wm, wm * 1.35, nk); i = c2.emplace(t.p->name, q).first; } t.a = i->second.w; t.b = i->second.h; t.em = i->second.em;
         }
     }
-    for (size_t g = 0; g < hubs.size(); g++) if (hubs[g].p && hubs[g].stem < 0) hubs[g].w = son_w, hubs[g].h = son_h; else if (hubs[g].stem >= 0) hubs[g].w = stems[size_t(hubs[g].stem)].gw, hubs[g].h = stems[size_t(hubs[g].stem)].gh;
+    for (size_t g = 0; g < hubs.size(); g++) if (hubs[g].p && hubs[g].stem < 0) hubs[g].w = son_w * wide(hubs[g].p->name), hubs[g].h = son_h; else if (hubs[g].stem >= 0) hubs[g].w = stems[size_t(hubs[g].stem)].gw, hubs[g].h = stems[size_t(hubs[g].stem)].gh;
 }
 
 void hub_place(const Plan& p, Hub& h) {       // a son's plaque sits on an ellipse round the heart, a little higher at the very top

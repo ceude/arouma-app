@@ -97,6 +97,8 @@ public struct Family: Identifiable, Hashable, Sendable {
     public internal(set) var artworks: [ArtID: ArtSettings]
     /// State of the branches that were sent to relatives.
     public internal(set) var branches: [BranchShare]
+    /// Set when this is not a family of one's own but a branch that a relative sent to be completed.
+    public internal(set) var origin: BranchOrigin?
     /// Lines of an import that still wait for an answer. Nothing that was read is ever thrown away.
     public internal(set) var pending: [ImportEntry]
     public internal(set) var created: Date
@@ -205,7 +207,7 @@ public struct Family: Identifiable, Hashable, Sendable {
 }
 
 extension Family: Codable {
-    enum CodingKeys: String, CodingKey { case version, id, title, titleSpelling, founder, founderSpelling, language, script, me, daughters, phrase, showMothers, artworks, branches, pending, created, changed, root, nextID, people }
+    enum CodingKeys: String, CodingKey { case version, id, title, titleSpelling, founder, founderSpelling, language, script, me, daughters, phrase, showMothers, artworks, branches, origin, pending, created, changed, root, nextID, people }
 
     /// Reads any stored form up to the current version. Damaged links are mended: a person whose father is unknown, or who would be his own ancestor, is kept and waits in `pending`.
     public init(from d: Decoder) throws {
@@ -226,6 +228,7 @@ extension Family: Codable {
         artworks = [:]
         for (k, s) in try c.decodeIfPresent([String: ArtSettings].self, forKey: .artworks) ?? [:] { if let a = ArtID(rawValue: k) { artworks[a] = s } }
         branches = try c.decodeIfPresent([BranchShare].self, forKey: .branches) ?? []
+        origin = try c.decodeIfPresent(BranchOrigin.self, forKey: .origin)
         pending = try c.decodeIfPresent([ImportEntry].self, forKey: .pending) ?? []
         created = try c.decodeIfPresent(Date.self, forKey: .created) ?? Date(timeIntervalSince1970: 0)
         changed = try c.decodeIfPresent(Date.self, forKey: .changed) ?? created
@@ -274,6 +277,7 @@ extension Family: Codable {
         try c.encodeIfPresent(me, forKey: .me); try c.encodeIfPresent(daughters, forKey: .daughters); try c.encode(phrase, forKey: .phrase); if showMothers { try c.encode(true, forKey: .showMothers) }
         try c.encode(Dictionary(uniqueKeysWithValues: artworks.map { ($0.key.rawValue, $0.value) }), forKey: .artworks)
         if !branches.isEmpty { try c.encode(branches, forKey: .branches) }
+        try c.encodeIfPresent(origin, forKey: .origin)
         if !pending.isEmpty { try c.encode(pending, forKey: .pending) }
         try c.encode(created, forKey: .created); try c.encode(changed, forKey: .changed); try c.encodeIfPresent(rootID, forKey: .root); try c.encode(nextID, forKey: .nextID); try c.encode(allPeople, forKey: .people)
     }

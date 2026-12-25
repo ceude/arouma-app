@@ -31,11 +31,12 @@ Faults faults(const Family& f, const std::vector<Limb>& br, const Fonts& fn) {
     // ---- a leaf that seems to belong to somebody else
     std::vector<Pts> E; std::map<const Person*, int> mi; for (auto* p : med) { mi[p] = int(E.size()); E.push_back(oval(p->pos(), p->w, p->r, 80)); } std::vector<Pts> LR; std::vector<Box> bb; std::vector<const Person*> own; for (auto* p : leaf) { LR.push_back(turned(leaf_ring(p).second, p->pos(), p->ang)); bb.push_back(bounds(LR.back())); own.push_back(p); } for (auto* p : med) { LR.push_back(E[size_t(mi[p])]); bb.push_back(bounds(LR.back())); own.push_back(p); } BoxIndex il(bb);
     auto other = [&](V2 q, const Person* not_) { double best = 1e300; for (auto* m : med) if (m != not_ && (m->pos() - q).len() - std::max(m->w, m->r) < best) best = std::min(best, ring_dist(E[size_t(mi[m])], q)); return best; };
+    std::map<const Person*, bool> crowd; for (auto* p : med) { double w = 0, a = 0, L = 0; for (auto* k : p->kids) if (k->leaf()) w = k->W, L = std::max(L, k->L), a++; else a += .8; double u = p->w + L * .5, v = p->r + L * .5; crowd[p] = (a + 1) * w > M_PI * (3 * (u + v) - std::sqrt((3 * u + v) * (u + 3 * v))); }   // so many children that one ring of leaves cannot hold them
     for (auto* p : leaf) {
         const Person* d = p->parent; V2 b = p->pos() - polar(p->ang, p->L * .47); const Pts& me = E[size_t(mi[d])]; double d0 = ring_dist(me, b), d1 = other(b, d), ln = (b - d->pos()).len(); ln -= run_inside(me, d->pos(), b); double hid = 0;
         if (ln > 1) { V2 u = d->pos(), v = b; { V2 w = b - u; double k = 1 / std::sqrt((w.x / d->w) * (w.x / d->w) + (w.y / d->r) * (w.y / d->r)); u = u + w * std::min(1.0, k); } Box q; q.add(u); q.add(v); for (int i : il.query(q)) if (own[size_t(i)] != p && own[size_t(i)] != d) hid += run_inside(LR[size_t(i)], u, v); }
         bool bad = (d1 < 3.2 && d0 > d1 + .6) || (d0 > 9 && hid > .55 * ln && d1 < d0); if (!bad && d0 > 4 && hid > .35 * ln) bad = other(p->pos() + polar(p->ang, p->L * .5), d) < 2.2;
-        if (bad) F.misread++, blame('m', p, nullptr);
+        if (bad) F.misread++, blame('m', p, nullptr); else if (d0 > p->W * (crowd[d] ? 1.85 : .77)) F.stray++, blame('s', p, nullptr); F.far = std::max(F.far, d0);
     }
     return F;
 }

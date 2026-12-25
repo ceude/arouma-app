@@ -33,8 +33,8 @@ struct Sheetwork : Hand {
     void label(const Person* p, const Str& col) { auto& s = at(p); Mat m = Mat::Translate(CX, CY); m.preRotate(SkScalar(-s.ang)); m.preTranslate(SkScalar(s.dx), SkScalar(s.dy)); if (upside(s.ang)) m.preRotate(180); m.preScale(SkScalar(s.em * s.sx), SkScalar(s.em)); letters(xform(k.name(k.at(p), false), m), col, p); }
     bool gold_ground(const Person* p) const { return p->late && w.on("late"); }
     /// living: colour of the ground. The gold ground is kept for those who have passed away.
-    bool plate(const Person* p, const Row& row, double th, double hw, const Str& living) {
-        auto T = [&](double d) { return round_to(poly(tag_points(row, hw, d)), th); }; Path q = T(0); double fl = -rad(th); if (log) log->cell[p] = q; bool L = gold_ground(p), ivory = living == IVO; put(q, pen_line(ivory ? INK : NIGHT, .9));
+    bool plate(const Person* p, const Row& row, double th, double hw, const Str& living, double contour) {
+        auto T = [&](double d) { return round_to(poly(tag_points(row, hw, d)), th); }; Path q = T(0); double fl = -rad(th); if (log) log->cell[p] = q; bool L = gold_ground(p), ivory = living == IVO; put(q, pen_line(ivory ? INK : NIGHT, contour));
         if (L) { put(q, leaf_gold(0, fl)); put(T(1.05), pen_line(UMBERL, .3)); } else { put(q, dye(living, fl, .05)); if (ivory) put(T(.95), pen_line("#c9a86a", .2, .9)); else { put(q, leaf_gold(.42)); put(T(1.05), pen_line(living == LEAF ? "#93b8a4" : "#7f9fc4", .18, .8)); } } return L;
     }
     // ---- links: radial stems and concentric arcs, nothing else
@@ -45,13 +45,12 @@ struct Sheetwork : Hand {
     double foot(const Ring& g, const Person* p) const { auto& r_ = g.rows[S(at(p).row) % g.rows.size()]; return !g.tag ? r_.r0 - r_.r1 * .995 : r_.r0 + (g.gen == G ? .25 : .2); }
     /// Stem from the father's tip, one arc over his sons, one drop to each son.
     void tree(const Person* f, double r0, const Ring& g, const Str& col) {
-        double t = ang(f), ra = g.link + at(f).level * g.step, lw = g.line, lo = t, hi = t; Vec K; for (auto* q : f->kids) { K.push_back(turn(ang(q), t)); lo = std::min(lo, K.back()); hi = std::max(hi, K.back()); }
-        if (g.levels > 1) unwrap(f, K, lo, hi); bar(t, r0, ra, lw * 1.15, col, f); if (hi - lo > 1e-3) bow(lo - deg(lw * .5 / ra), hi + deg(lw * .5 / ra), ra, lw, col, f);
-        for (S i = 0; i < K.size(); i++) { double e = foot(g, f->kids[i]); bar(K[i], ra, e + g.under, lw * .92, col, f); bead(K[i], e, g.bead, col, f); } bead(t, ra, g.bead * 1.45, col, f); V2 o = pt(t, ra); circ(o.x, o.y, g.bead * .92, leaf_gold());
+        double t = ang(f), ra = g.link + at(f).level * g.step, lw = g.line, lo = t, hi = t; Vec K; for (auto* q : f->kids) { K.push_back(t + (k.latin ? -1 : 1) * (at(q).pos - at(f).pos)); lo = std::min(lo, K.back()); hi = std::max(hi, K.back()); }   // sons may stand more than half a turn away
+        bar(t, r0, ra, lw * 1.15, col, f); if (hi - lo > 1e-3) bow(lo - deg(lw * .5 / ra), hi + deg(lw * .5 / ra), ra, lw, col, f);
+        for (S i = 0; i < K.size(); i++) { double e = foot(g, f->kids[i]), deep = g.tag ? g.under : std::max(g.under, .065 * g.rows[S(at(f->kids[i]).row) % g.rows.size()].r1); bar(K[i], ra, e + deep, lw * .92, col, f); bead(K[i], e, g.bead, col, f); } bead(t, ra, g.bead * 1.45, col, f); V2 o = pt(t, ra); circ(o.x, o.y, g.bead * .92, leaf_gold());
     }
-    void unwrap(const Person* f, Vec& K, double& lo, double& hi) const { double t = ang(f), sg = k.latin ? -1 : 1; lo = hi = t; for (S i = 0; i < K.size(); i++) { K[i] = t + sg * (at(f->kids[i]).pos - at(f).pos); lo = std::min(lo, K[i]); hi = std::max(hi, K[i]); } }
     // ---- medallions
-    void round_name(const Person* p, double x, double y, const Path& ring_, const Str& col) { if (log) log->inner[p] = ring_; letters(place(k.name(k.at(p), true), x, y + at(p).dy, at(p).em), col, p); }
+    void round_name(const Person* p, double x, double y, const Path& ring_, const Str& col) { if (log) log->inner[p] = ring_; auto& s = at(p); Mat m = Mat::Translate(SkScalar(x), SkScalar(y + s.dy)); m.preScale(SkScalar(s.em * s.sx), SkScalar(s.em)); letters(xform(k.name(k.at(p), true), m), col, p); }
     void medal(const Person* p, V2 o, double R, const Str& living, const Str& ink_l) {
         bool L = gold_ground(p), dark = living != IVO; double rot = rad(18), fl = r.uniform(-.5, .5), q = std::sqrt(R / 16.4), rim = 1.15 * q, i0 = rim + .45; auto sh = [&](double rr) { return scallop(o.x, o.y, rr, 10, .055, rot); }; if (log) log->cell[p] = sh(R);
         put(sh(R), pen_line(dark ? NIGHT : INK, 1.0)); put(sh(R), leaf_gold(0, fl)); put(sh(R - rim), dye(dark ? NIGHT : INK)); Path in = sh(R - i0 - .9 * q); Ink g = L ? leaf_gold(0, fl) : dye(living, fl, .05); g.dab = 16; put(sh(R - i0), g);
@@ -79,7 +78,7 @@ struct Sheetwork : Hand {
     }
     void outer() {
         rim(); auto& g = P.rings.back(); double r0 = P.rings[P.rings.size() - 2].out - .4; for (auto* f : k.lv[S(G - 1)]) if (!f->kids.empty()) tree(f, r0, g, UMBER); std::vector<Person*> V; for (int z : {1, 0}) for (auto* p : k.lv[S(G)]) if (at(p).row == z) V.push_back(p);
-        for (auto* p : V) { auto& c_ = g.rows[S(at(p).row) % g.rows.size()]; if (g.tag) { double jr = r.gauss(0, .25); Row q{c_.r0, c_.r1, c_.r2 + jr, c_.r3 + jr * .5}; plate(p, q, ang(p), at(p).hw, IVO); label(p, INK); } else medal(p, pt(ang(p), c_.r0), c_.r1, IVO, INK); }
+        for (auto* p : V) { auto& c_ = g.rows[S(at(p).row) % g.rows.size()]; if (g.tag) { double jr = r.gauss(0, .25); Row q{c_.r0, c_.r1, c_.r2 + jr, c_.r3 + jr * .5}; plate(p, q, ang(p), at(p).hw, IVO, g.contour()); label(p, INK); } else medal(p, pt(ang(p), c_.r0), c_.r1, IVO, INK); }
         if (w.on("scroll") && P.r_rim0 - g.link > 24) fill_outer(g);
     }
     void ground(const Ring& g) { bool green = g.ground == Ground::Green; disc(g.out + .9, UMBER); disc(g.out, green ? FIELD : LAPIS, 0, 26); gold_hoop(g.out - .55, .7); }
@@ -89,7 +88,7 @@ struct Sheetwork : Hand {
     void cells(const Ring& g) {
         auto& K = k.lv[S(g.gen)]; bool plant = w.on("scroll") && (!P.dense || P.mode == "rings"); const Str body = g.ground == Ground::Green ? LEAF : BLUE; double in = g.gen > 3 ? P.rings[S(g.gen - 4)].out : 0; for (auto* f : k.lv[S(g.gen - 1)]) if (!f->kids.empty()) tree(f, in > 0 ? in - .4 : tip(f), g, "");
         if (g.tag) {
-            for (auto* p : K) { auto& c_ = g.rows[S(at(p).row) % g.rows.size()]; bool L = plate(p, c_, ang(p), at(p).hw, body); label(p, L ? INK : IVO); if (g.out > 0 && !p->kids.empty()) bar(ang(p), c_.r3 - .4, g.out - .2, g.line, "", p); }
+            for (auto* p : K) { auto& c_ = g.rows[S(at(p).row) % g.rows.size()]; bool L = plate(p, c_, ang(p), at(p).hw, body, g.contour()); label(p, L ? INK : IVO); if (g.out > 0 && !p->kids.empty()) bar(ang(p), c_.r3 - .4, g.out - .2, g.line, "", p); }
             if (plant) { double q = P.dense ? 1 : g.line / .95, rm = g.rows[0].r1 * .7 + g.rows[0].r2 * .3; std::vector<std::pair<double, double>> B; for (auto* p : K) B.push_back({ang(p), at(p).hw}); for (auto [lo, hi] : holes(B, deg((P.dense ? 16 : 13) * q / rm))) { int n = std::max(1, int((hi - lo) * rad(rm) / (15 * q))); for (int j = 0; j < n; j++) ray(lo + (hi - lo) * (j + .5) / n, g.rows[0].r0 + 2, g.rows.back().r3 - 3, 6.2 * q, 1.5 * q, true); } }
             return;
         }
@@ -134,7 +133,8 @@ struct Sheetwork : Hand {
     void founder() {
         double q = P.r_c / 38, R = P.r_c, rr = R - 1.9 * q; const Person* p = k.f.root(); if (log) log->cell[p] = Path::Circle(CX, CY, SkScalar(R)); disc(R + .6, GREEND); circ(CX, CY, R, tan(leaf_gold())); disc(R - 1.2 * q, NIGHT); auto xy = round_band(CX, CY, rr); triangles([=](double s, double o) { return xy(s, -o); }, 2 * M_PI * rr, 4.6 * q, 2 * M_PI * rr / 40, SAND2, .1, 1, .86);   // Najdi row, teeth toward the name
         Path b = scallop(CX, CY, R - 7.2 * q, 10, .06, rad(18)); put(b, pen_line(NIGHT, 1.0)); Ink g = leaf_gold(0, .25); g.dab = 16; put(b, g); put(scallop(CX, CY, R - 8.5 * q, 10, .06, rad(18)), pen_line(UMBERL, .3));
-        double room = .94 * (R - 8.5 * q) - .8 * q; for (auto& t : founder_lines()) { TextOpt o; o.width = t.w * q; o.height = t.h * q; o.cx = CX; o.cy = CY + t.y * q; for (int i = 0; i < 24; i++) { Path u = text_path(t.t, t.font, o); double m = 0; for (auto& c_ : rings(u, 6, 6)) for (auto& v : c_) m = std::max(m, std::hypot(v.x - CX, v.y - CY)); if (m <= room || i == 23) { letters(u, INK, p); break; } o.width *= .96; o.height *= .96; } }
+        double room = .94 * (R - 8.5 * q) - .8 * q; for (auto& t : founder_lines()) { TextOpt o; o.width = t.w * q; o.height = t.h * q; o.cx = CX; o.cy = CY + t.y * q; if (double h = tight(text_path(t.t, t.font, o)).height(); h < .5 * o.height) o.width = 54 * q, o.height *= .5;   // a very long name may use the whole circle
+            for (int i = 0; i < 24; i++) { Path u = text_path(t.t, t.font, o); double m = 0; for (auto& c_ : rings(u, 6, 6)) for (auto& v : c_) m = std::max(m, std::hypot(v.x - CX, v.y - CY)); if (m <= room || i == 23) { letters(u, INK, p); break; } o.width *= .96; o.height *= .96; } }
     }
     // ---- title, foot, frame
     static Path box(double l, double t, double r_, double b) { return Path::Rect(SkRect::MakeLTRB(SkScalar(l), SkScalar(t), SkScalar(r_), SkScalar(b))); }
@@ -174,7 +174,12 @@ struct Sheetwork : Hand {
 class Shamsa : public Artwork {
 public:
     Shamsa(Family&& f, const Wishes& w) : fam(std::move(f)), wish(w), kin(fam, w.latin()) {}
-    void solve(const Progress& p) override { plan = make_plan(kin, p); ready = true; pics = {}; if (p && !p(1)) throw Cancelled(); }
+    void solve(const Progress& p) override { plan = make_plan(kin, p); ready = true; load_layout(layout_json());   // what is drawn now is exactly what a saved placement gives later
+         // Nobody may ever stand under a wrong father: the drawn sheet is read once, and in doubt the family is placed again in the simplest way.
+        auto broken = [&] { int n = 0; for (auto& [name, c] : faults()) if (name != "small") n += c; return n; };
+        if (int n = broken()) { json keep = layout_json(); try { plan = make_plan(kin, p ? Progress([&](double v) { return p(.98 + .01 * v); }) : p, true); load_layout(layout_json()); if (broken() >= n) load_layout(keep); } catch (const Cancelled&) { ready = false; throw; } catch (const std::runtime_error&) { load_layout(keep); } }
+        if (p && !p(1)) throw Cancelled();
+    }
     json layout_json() const override {
         need(); auto R = [](double x) { return round_n(x, 5); }; auto V = [&](const Vec& v) { json j = json::array(); for (double x : v) j.push_back(R(x)); return j; }; json j{{"art", "shamsa"}, {"version", 1}, {"mode", plan.mode}, {"middle", V({plan.r_c, plan.s_R, plan.r_s, plan.r_b0, plan.r_b1})}, {"rim", R(plan.r_rim0)}, {"dense", plan.dense}, {"cost", R(plan.cost)}, {"div", V(plan.div)}}; json& G = j["rings"] = json::array(); json& P = j["people"] = json::array();
         for (auto& g : plan.rings) { json r{{"gen", g.gen}, {"tag", g.tag}, {"link", R(g.link)}, {"levels", g.levels}, {"step", R(g.step)}, {"out", R(g.out)}, {"ground", int(g.ground)}, {"pitch", R(g.pitch)}, {"em", R(g.em)}, {"line", R(g.line)}, {"bead", R(g.bead)}, {"under", R(g.under)}, {"emax", V(g.emax)}, {"emin", R(g.emin)}, {"margin", R(g.margin)}, {"emcap", R(g.emcap)}}; for (auto& o : g.rows) r["rows"].push_back(V({o.r0, o.r1, o.r2, o.r3})); G.push_back(r); }
@@ -200,9 +205,10 @@ public:
         for (auto& g : pieces) { LB.push_back(g.bounds()); std::vector<const Person*> T; for (int i : I.query(LB.back())) if (C[S(i)].intersects(g)) T.push_back(who[S(i)]); const Person* f = nullptr; int heads = 0; for (auto* p : T) if (std::all_of(T.begin(), T.end(), [&](auto* q) { return q == p || q->parent == p; })) f = p, heads++; if (heads != 1 || T.size() < 2) { o["misread"]++; continue; } for (auto* q : T) if (q != f) found[f].insert(q); }
         for (auto& u : fam.all) { std::set<const Person*> want(u->kids.begin(), u->kids.end()); if (want != found[u.get()]) o["misread"]++; }
         for (S i = 0; i < C.size(); i++) for (int j : I.query(B[i])) if (S(j) > i && (C[i] & C[S(j)]).area() > .01) o["overlap"]++;
-        std::vector<Region> N; std::vector<Box> NB; std::vector<const Person*> NP; std::set<const Person*> named; BoxIndex LI(LB); for (auto& [p, q] : log.text) if (p) { NP.push_back(p); named.insert(p); N.push_back(Region::from(q)); NB.push_back(N.back().bounds()); }
-        for (S i = 0; i < N.size(); i++) { auto in = log.inner.find(NP[i]); const Region cell = in != log.inner.end() ? Region::from(in->second) : C[ix.at(NP[i])]; if ((N[i] - cell).area() > 1e-3) o["outside"]++; for (int j : LI.query(NB[i])) if (N[i].intersects(pieces[S(j)])) { o["on_line"]++; break; } }
-        BoxIndex NI(NB); for (S i = 0; i < N.size(); i++) for (int j : NI.query(NB[i])) if (S(j) > i && NP[i] != NP[S(j)] && N[i].intersects(N[S(j)])) o["touching"]++; for (S i = 0; i < fam.size(); i++) { auto* p = fam.all[i].get(); if (!named.count(p)) o["lost"]++; if (p->gen > 1 && plan.at[i].em < LEGIBLE - 1e-6) o["small"]++; } return o;
+        std::vector<Region> N, U; std::vector<Box> NB;   // U: hull of each name. Only a name whose hull is in doubt is looked at stroke by stroke
+        std::vector<const Person*> NP; std::set<const Person*> named; BoxIndex LI(LB); for (auto& [p, q] : log.text) if (p) { NP.push_back(p); named.insert(p); N.push_back(Region::from(q)); NB.push_back(N.back().bounds()); U.push_back(Region::from(N.back().hull())); }
+        for (S i = 0; i < N.size(); i++) { auto in = log.inner.find(NP[i]); const Region cell = in != log.inner.end() ? Region::from(in->second) : C[ix.at(NP[i])]; if ((U[i] - cell).area() > 1e-3 && (N[i] - cell).area() > 1e-3) o["outside"]++; for (int j : LI.query(NB[i])) if (U[i].intersects(pieces[S(j)]) && N[i].intersects(pieces[S(j)])) { o["on_line"]++; break; } }
+        BoxIndex NI(NB); for (S i = 0; i < N.size(); i++) for (int j : NI.query(NB[i])) if (S(j) > i && NP[i] != NP[S(j)] && U[i].intersects(U[S(j)]) && N[i].intersects(N[S(j)])) o["touching"]++; for (S i = 0; i < fam.size(); i++) { auto* p = fam.all[i].get(); if (!named.count(p)) o["lost"]++; if (p->gen > 1 && plan.at[i].em < LEGIBLE - 1e-6) o["small"]++; } return o;
     }
 private:
     Family fam; Wishes wish; Kin kin; Plan plan; bool ready = false; mutable std::array<sk_sp<SkPicture>, 4> pics; mutable Shapes log; mutable std::mutex mx;

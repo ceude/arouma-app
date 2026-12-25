@@ -78,7 +78,7 @@ public struct LifeDate: Codable, Hashable, Sendable {
             else { flush() }
         }
         flush()
-        guard !numbers.contains(where: { $0.value < 0 }) else { return nil }
+        guard numbers.count <= 3, !numbers.contains(where: { $0.value < 0 }) else { return nil }         // more: a telephone number
         guard let yi = numbers.firstIndex(where: { $0.length == 4 && (1000...2200).contains($0.value) }) ?? numbers.firstIndex(where: { $0.length == 3 && $0.value >= 600 }) else { return nil }
         let year = numbers[yi].value; var rest = numbers; rest.remove(at: yi)
         var cal: Calendar?
@@ -88,11 +88,12 @@ public struct LifeDate: Codable, Hashable, Sendable {
             else if ["م", "ميلادي", "ميلاديه", "miladi", "ad", "ce", "gregorian"].contains(w) { cal = .gregorian }
             else if ["نحو", "حوالي", "تقريبا", "قرابه", "قريب", "حدود", "civari", "civarinda", "yaklasik", "dolaylari", "about", "around", "circa", "ca", "c", "approx", "approximately", "tahminen"].contains(w) { about = true }
             else if month == nil {
-                let two = i + 1 < letters.count ? w + letters[i + 1] : ""
-                if let m = Hijri.monthNumbers[two] ?? Hijri.monthNumbers[w] { month = m.0; if cal == nil { cal = m.1 } }
+                let two = i + 1 < letters.count ? w + letters[i + 1] : "", three = i + 2 < letters.count ? two + letters[i + 2] : ""          // Rabi al-Awwal
+                if let m = Hijri.monthNumbers[three] ?? Hijri.monthNumbers[two] ?? Hijri.monthNumbers[w] { month = m.0; if cal == nil { cal = m.1 } }
             }
         }
         if p.contains("~") { about = true }
+        if numbers.count == 1, year < 1000, cal == nil { return nil }
         let c = cal ?? (year < 1600 ? .hijri : .gregorian)
         var day: Int?
         if month != nil { day = rest.first(where: { (1...31).contains($0.value) })?.value }

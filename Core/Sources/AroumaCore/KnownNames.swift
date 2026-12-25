@@ -30,7 +30,7 @@ enum KnownNames {
     private static let femaleLatin = Set((latin(TurkishNames.female) + latin(TurkishNames.englishFemale)).map { Letters.key($0.0) })
     private static let maleLatin = Set((latin(TurkishNames.male) + latin(TurkishNames.english)).map { Letters.key($0.0) })
     /// Names both sons and daughters carry, or that differ only in spelling between the two.
-    private static let either = keys("نور صباح رضا وسام جود نجاة رجاء إحسان جهاد سماح ضياء هلال شمس أسامة نهاد عصمت رفعت وداد سلامة عليه ثريا") .union(["nur", "deniz", "suat", "sureyya", "ikbal", "hidayet", "hikmet", "sultan", "ismet", "nihat", "servet", "yuksel", "evren", "umut", "umit", "derya", "yildiz", "miraç", "mirac", "sefa", "ilkay", "imran", "umran", "melek", "ozgur", "vefa", "sait"])
+    private static let either = keys("نور صباح رضا وسام جود نجاة رجاء إحسان جهاد سماح ضياء هلال شمس أسامة نهاد عصمت رفعت وداد سلامة عليه ثريا") .union(["nur", "deniz", "suat", "sureyya", "ikbal", "hidayet", "hikmet", "sultan", "ismet", "nihat", "servet", "yuksel", "evren", "umut", "umit", "derya", "yildiz", "miraç", "mirac", "sefa", "ilkay", "imran", "umran", "melek", "ozgur", "vefa", "sait", "isik", "omur", "duru"])
     static let turkishSpellings: [String: [String]] = Dictionary((latin(TurkishNames.male) + latin(TurkishNames.female) + latin(TurkishNames.english) + latin(TurkishNames.englishFemale)).map { (Letters.key($0.0), $0.1) }, uniquingKeysWith: { a, _ in a })
     static let turkishCount = (latin(TurkishNames.male) + latin(TurkishNames.female)).count
 

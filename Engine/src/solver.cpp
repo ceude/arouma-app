@@ -8,9 +8,11 @@ Box names_box(const Model& m) { Box q; for (size_t i = 0; i < m.b.size(); i++) {
 struct Best { double v = 1e18; Pts pos; Vec ang; Faults f; void keep(const Model& m) { pos = m.pos; ang = m.ang; } void give(Model& m) const { m.pos = pos; m.ang = ang; m.relimb(); } };
 /// One attempt: growth, then rounds of settling until nothing is wrong. Returns the faults that are left.
 Faults attempt(Model& m, const Family& f, const Fonts& fn, uint64_t seed, int iters, int rounds, const std::function<void(double)>& tick) {
-    sow(m, seed); grow(m, seed, iters, [&](double t) { tick(t * .6); }); NpRandom rnd(seed + 1000); Best b;
+    sow(m, seed); grow(m, seed, iters, [&](double t) { tick(t * .6); }); NpRandom rnd(seed + 1000); Best b; int stuck = 0;
     for (int r = 0; r < rounds; r++) {
-        tick(.6 + .4 * r / rounds); if (r != 1) regroup(m, r ? &rnd : nullptr, r ? .5 * r : 0); Settle S; settle(m, S); uncross(m, 3); Faults F = faults(f, m.br, fn); double v = F.cost(); if (getenv("SOLVER_LOG")) printf("  seed %d round %d: misread %d cross %d under %d overlap %d touched %d beauty %.2f\n", int(seed), r, F.misread, F.cross, F.under, F.overlap, F.touched, beauty(m)); if (v < b.v) b.v = v, b.f = F, b.keep(m); if (!F.sum()) break;
+        tick(.6 + .4 * r / rounds); const bool few = r && b.f.sum() <= 8;
+        if (few) { b.give(m); if (stuck % 3 == 2) regroup(m, &rnd, .6 * stuck); else mend(m, b.f, rnd, .9 * stuck); } else if (r != 1) regroup(m, r ? &rnd : nullptr, r ? .5 * r : 0);
+        Settle S; settle(m, S); uncross(m, 3); Faults F = faults(f, m.br, fn); double v = F.cost(); stuck++; if (v < b.v) b.v = v, b.f = F, b.keep(m), stuck = 0; if (!F.sum() || (stuck > 3 && !b.f.five())) break;
     }
     b.give(m); return b.f;
 }
@@ -19,19 +21,24 @@ TreePlan place_tree(Family& f, const TreeSpec& s, const Fonts& fn, int seed, con
     Person* R = f.root(); if (!R) throw std::runtime_error("the family is empty"); double shown = 0; auto say = [&](double t) { shown = std::max(shown, clip(t, 0, 1)); if (p && !p(shown)) throw Cancelled(); }; say(0);
     TreePlan out; out.trunk = s.trunk; out.sc = s.sc; if (R->kids.empty()) { R->x = s.hub.x; R->y = s.hub.y; out.can = Canopy(s.crown); return out; }
     // letters: the crown is about two thirds full; small families get bigger letters up to a limit
-    Sizer Z(f, fn); double all = std::abs(area(s.crown)), tgt = has_latin(R->kids[0]->name) ? .63 : .66, cap = 1.9 * s.sc, sc = s.sc; const size_t n = f.size(); auto fill = [&] { double c = 0; for (auto* k : R->kids) c += Z.content(k); return c / all; };
+    Sizer Z(f, fn); Z.room = (s.fan0 + s.fan1) / 2 * rad(s.arc1 - s.arc0); double all = std::abs(area(s.crown)), tgt = has_latin(R->kids[0]->name) ? .63 : .66, cap = 1.9 * s.sc, sc = s.sc; const size_t n = f.size(); auto fill = [&] { double c = 0; for (auto* k : R->kids) c += Z.content(k); return c / all; };
     for (int i = 0; i < 5; i++) { Z.apply(sc); sc = std::min(cap, sc * std::sqrt(tgt / fill())); }
-    int seeds = seed ? 1 : n <= 60 ? 12 : n <= 350 ? 8 : 4, iters = 2400; Best best; Model win; bool have = false;
-    for (int step = 0; step < 6; step++, sc *= .94) {          // too crowded for a clean sheet: a little smaller, then again
+    const int seeds = seed ? 1 : n <= 60 ? 12 : n <= 350 ? 8 : 5, enough = n <= 60 ? 8 : n <= 350 ? 5 : 3, iters = 1600; int extra = n <= 350 ? 2 : 0, tries = n <= 60 ? 40 : n <= 350 ? 9 : 7; Best best; Model win; bool have = false;
+    for (int step = 0; step < 9; step++) {                    // too crowded for a clean sheet: a little smaller, then again
         sc = snap(sc); Z.apply(sc); double fl = fill(), z = fl < .36 ? clip(std::sqrt(fl / .36), .95, 1) : 1; V2 o{s.hub.x, s.hub.y - 40}; Pts P; for (V2 q : s.crown) P.push_back(o + (q - o) * z); const bool few = n <= 45;
         Model m; m.can = Canopy(P); m.trunk = s.trunk; m.trunk.r *= n > 150 ? 1 : n > 45 ? .92 : n > 12 ? .84 : .74; m.trunk.step = .66; m.sc = sc; m.fan0 = s.fan0 * z * (few ? .92 : 1); m.fan1 = s.fan1 * z; m.fan2 = s.fan2 * z + (few ? 14 : 0); m.init(f, s, Z);
         auto part = [&](double t) { say(step ? .9 + .02 * step : t * .9); };
         if (n <= 90) { Box C = bounds(m.can.P); double top = m.hub.y - C.y0; for (int k = 0; k < 4; k++) { sow(m, 1); grow(m, 1, 700, [&](double) { say(.02); }); Box q = names_box(m); double up = q.mid().y - C.mid().y - C.h() * .02; if (up < 12) break; m.fan1 = std::min(m.fan1 + up * .9, top * .86); } }   // a small family stands in the middle of the crown, not at its foot
-        for (int k = 0; k < seeds; k++) {
-            Faults F = attempt(m, f, fn, uint64_t(seed ? seed + step * 100 : k + 1 + step * 100), iters, 5, [&](double t) { part((k + t) / seeds); }); double v = F.cost() * 100 + beauty(m); if (getenv("SOLVER_LOG")) printf(" seed %d value %.2f\n", k + 1, v);
+        int clean = 0, least = 1 << 20; double last = -1;
+        for (int k = 0; k < seeds && clean < enough; k++) {
+            if (tries-- <= 0 && have && !best.f.five()) break;            // good enough; the last leaf is not worth another minute
+            if (k == (n <= 350 ? 4 : 2) && !clean && least > 2) break;   // no use going on at this size
+            Faults F = attempt(m, f, fn, uint64_t(seed ? seed + step * 100 : k + 1 + step * 100), iters, clean ? 5 : 10, [&](double t) { part((k + t) / seeds); }); double v = F.cost() * 100 + beauty(m); least = std::min(least, F.five() + std::max(0, F.stray - 2)); clean += !F.sum(); const bool same = std::abs(v - last) < 1e-4; last = v;
             if (v < best.v) best.v = v, best.f = F, best.keep(m), win = m, have = true;
+            if (same && k > 1) break;                          // a handful of names has only one good place
         }
-        if (!best.f.sum()) break;
+        if (!best.f.sum() || (!best.f.five() && (tries <= 0 || (best.f.stray < 3 && extra-- <= 0)))) break;
+        sc *= least > 6 ? .90 : least > 0 ? .94 : .97;    // only a leaf or two away from their father: one more try with letters a little smaller
     }
     if (!have) throw std::runtime_error("no place found for this family");
     Z.apply(win.sc); best.give(win); out.sc = win.sc; out.trunk = win.trunk; out.can = win.can; out.br = limbs(R, win.base, win.trunk); say(1); return out;
@@ -41,9 +48,9 @@ double beauty(const Model& m) {
     // empty places inside the crown, long stalks, limbs that bend back, weight on one side
     Vec X, Y, Q; auto disc = [&](V2 p, double r) { X.push_back(p.x); Y.push_back(p.y); Q.push_back(r); }; double stalk = 0, bend = 0; int nl = 0; V2 mass; double wt = 0;
     for (size_t i = 0; i < m.b.size(); i++) { const Body& b = m.b[i]; double a = b.leaf ? b.L * b.W * .8 : 4 * b.w * b.r * .85; mass += m.pos[i] * a; wt += a; if (b.leaf) { double s, c; sincos(m.ang[i], s, c); for (double k : {-.55, 0.0, .55}) disc(m.pos[i] + V2{c, s} * (k * b.L / 2), b.W * (k == 0 ? .5 : .36)); double d = std::max(0.0, m.plate(b.par, m.stalk(int(i))) - 2.5); stalk += std::min(d, 40.0); nl++; } else for (double k : {-1.0, 0.0, 1.0}) disc(m.pos[i] + V2{k * (b.w - b.r), 0}, b.r); }
-    for (auto& l : m.br) { if (l.p->leaf()) continue; double L = line_len(l.C), s = len(l.C.back() - l.C.front()), turn = 0; for (size_t i = 2; i < l.C.size(); i++) { V2 a = l.C[i - 1] - l.C[i - 2], b = l.C[i] - l.C[i - 1]; turn += std::abs(atan2_(a.cross(b), a.dot(b))); } if (l.p->gen > 2) bend += std::max(0.0, turn - .9) * std::sqrt(l.r[l.r.size() / 2]) + std::max(0.0, L / (s + 1) - 1.08) * 6; for (size_t i = 0; i < l.C.size(); i += 3) disc(l.C[i], l.r[i]); }
+    for (auto& l : m.br) { double L = line_len(l.C), s = len(l.C.back() - l.C.front()), turn = 0; for (size_t i = 2; i < l.C.size(); i++) { V2 a = l.C[i - 1] - l.C[i - 2], b = l.C[i] - l.C[i - 1]; turn += std::abs(atan2_(a.cross(b), a.dot(b))); } if (l.p->gen > 2) bend += std::max(0.0, turn - .9) * std::sqrt(l.r[l.r.size() / 2]) + std::max(0.0, L / (s + 1) - 1.08) * 6; for (size_t i = 0; i < l.C.size(); i += 3) disc(l.C[i], l.r[i]); }
     Cells g; g.build(X.data(), Y.data(), int(X.size()), 12); double rm = 0; for (double r : Q) rm = std::max(rm, r); Box q = bounds(m.can.P); double hole = 0, big = 0, n = 0, lim = 9 * std::sqrt(std::max(.5, m.sc)); for (double y = q.y0; y < q.y1; y += 7) for (double x = q.x0; x < q.x1; x += 7) { double e = -m.can.d(x, y); if (e < 4) continue; double d = 1e9; for (double R = 24; R < 400; R *= 2) { g.around(x, y, R + rm, [&](int i) { d = std::min(d, len(X[size_t(i)] - x, Y[size_t(i)] - y) - Q[size_t(i)]); }); if (d <= R) break; } d = std::min(d, e + 6); n++; hole += std::max(0.0, d - lim) * std::max(0.0, d - lim); big = std::max(big, d); }
-    mass = mass / wt; double side = std::abs(mass.x - m.hub.x) / m.can.rx; double v = std::sqrt(hole / std::max(1.0, n)) * 1.0 + big * .06 + (nl ? stalk / nl * .8 : 0) + bend / double(m.b.size()) * 6 + side * 6; if (getenv("SOLVER_LOG")) printf("   hole %.2f big %.1f stalk %.2f bend %.2f side %.2f\n", std::sqrt(hole / std::max(1.0, n)), big, nl ? stalk / nl : 0, bend / double(m.b.size()), side); return v;
+    mass = mass / wt; double side = std::abs(mass.x - m.hub.x) / m.can.rx; double v = std::sqrt(hole / std::max(1.0, n)) * 1.0 + big * .06 + (nl ? stalk / nl * .8 : 0) + bend / double(m.b.size()) * 6 + side * 6; return v;
 }
 }
 }  // namespace ar

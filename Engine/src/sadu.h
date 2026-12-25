@@ -29,21 +29,23 @@ Path thread_text(const std::string& t, double size, double cx, double cy, double
 Path fit_box(const Path& p, double cx, double cy, double w, double h);  // w or h 0: free
 
 // ---------------------------------------------------------------- the plan (sadu_plan.cpp)
+struct Prof { std::vector<double> y, l, r; };                          // left and right extent of a drawing for every 0.1 mm of height
+Prof profile(const Path& p);
 struct Fit { int L = 0; double dx = 0, dy = 0, k = 1; };                // plate length in yarns, seat and scale of the name
 /// All sizes that follow from one number z (1 = the sheet of 300 names).
 struct Size {
-    double z = 1; int H[5], tooth[5][2], tip[5], ring[5]; double vm[5], K[5]; int SW, TG, STEM, GAPR, CH, CV, DEP, TH[3], ARM; bool latin = false, turkish = true, hoist = false; int rootL = 140;
+    double z = 1; int H[5], tooth[5][2], tip[5], ring[5]; double vm[5], K[5]; int SW, TG, STEM, GAPR, CH, CV, DEP, TH[3], ARM; bool latin = false, turkish = true, hoist = false, wide = false; int rootL = 140;
     void set(double z, int strands, int root_rows, bool latin);
     int inset(int kind, int H, int i) const;
     double alif() const; Path name(const std::string& t, int kind, double k, double cx, double cy) const;
-    const Fit& fit(const std::string& t, int kind) const;
+    const Fit& fit(const std::string& t, int kind) const; struct Units; std::shared_ptr<Units> units;
 private: mutable std::map<std::pair<std::string, int>, Fit> F;
 };
 struct Pat { const Person* p; int kind, x, r, L, H; };                  // plate, in outward columns and rows relative to its limb
 struct Bar { const Person* p; int x, r, w, h; bool arm; bool solid; };  // warp stem or cross arm of a household; solid: counts when room is measured
 struct Lev { int a, T, t, b; };
 struct Twig { int u, a, b; };
-/// How one grandson's limb was tried: extra gaps, rises, tall twigs; tower: his household stands on the end of the band; w: width class of inner households.
+/// How one grandson's limb was tried: extra gaps, rises, tall twigs; tower: his household stands on the end of the band; w: width class of inner households (see unit()).
 struct Try { std::vector<int> ex, st, ho; int tower = 0, w = 0; };
 struct Limb { const Person* g = nullptr; int son = 0, sg = 1; std::vector<Pat> pat; std::vector<Lev> lev; std::vector<Twig> twig; std::vector<Bar> bar; int far = 0, end = 0, yb = 0, inner = 0; };
 struct Plate { const Person* p; int kind, son, c0, r0, L, H; double dx = 0, dy = 0, k = 1; double cx() const { return (c0 + L / 2.0) * PW; } double cy() const { return (r0 + H / 2.0) * PH; } };
@@ -52,8 +54,10 @@ struct Plan {
     double z = 0; bool hoist = false; double air[3] = {0, 0, 0}; std::map<int, Try> ex; std::vector<int> order; int right = 0; bool crown = false;
     std::vector<Limb> limbs; std::vector<Plate> sons, chain; std::vector<Span> S; std::map<const Person*, Span> G; int top = 0, tR = 0, tL = 0, mid = -1, ends[2] = {0, 0}, yroot = 0;
 };
-struct Frame { int level = 0, sbw = 0, hbh = 0, root_rows = 33, rootL = 140, t_top = 0, t_h = 62, top = 0, yroot = 0, reach = 0; };
-Frame frame_for(int names);
+struct Frame { int level = 0, sbw = 0, hbh = 0, root_rows = 33, rootL = 140, topL = 0, t_top = 0, t_h = 62, top = 0, yroot = 0, reach = 0; };
+Frame frame_for(int names);                                           // topL: length of the founder's plate, longer for a long name (set by the planner)
+/// Name on the founder's plate, 0,0 = its middle; and how high it may be there for a plate of 33 rows.
+Path founder_text(const Person* root, const Wishes& w, bool turkish); double founder_height(const Person* root, const Wishes& w);
 /// The founder, or the first descendant with more than one son: from him on the trunk divides.
 std::vector<const Person*> chain_of(const Person* root);
 class Planner {
@@ -62,8 +66,9 @@ public:
     Plan search(const Progress& p); bool rebuild(Plan& q);              // rebuild: limbs from z, hoist, air, ex, order
     std::vector<Plate> plates(const Plan& q) const;
     bool solve(Plan& q, uint64_t seed, int K, const Size& s, const std::map<int, Try>* fixed) const;
+    void pick_order(std::vector<int>& o, int& right, bool& crown, double area = 0, const std::vector<double>* rows = nullptr) const;   // area: 0 = by expected rows, 1 = by number of names; rows: measured rows of every son
 private:
-    std::map<int, int> deep; const Family& fam; void pick_order(std::vector<int>& o, int& right, bool& crown) const; int base_row(const Size& s) const;
+    std::map<int, int> deep; const Family& fam; int base_row(const Size& s) const;
 };
 std::vector<std::pair<int, std::pair<int, int>>> band_cells(const Limb& m);   // outward column -> first row, thickness
 bool turkish_text(const Family& f, const Wishes& w);
@@ -80,7 +85,7 @@ Grid weave_grid(const Planner& pl, const Plan& q, const Wishes& w, const std::ve
 std::map<std::string, int> check_grid(const Planner& pl, const Plan& q, const Grid& g, const Family& f, std::vector<std::string>* notes = nullptr);
 
 /// For tests: the woven grid of a placed cloth.
-struct SaduView { virtual ~SaduView() = default; virtual const Grid& woven() const = 0; virtual const Plan& plan() const = 0; };
+struct SaduView { virtual ~SaduView() = default; virtual const Grid& woven() const = 0; virtual const Plan& plan() const = 0; virtual std::vector<std::string> notes() const = 0; };
 
 // ---------------------------------------------------------------- the finished cloth (sadu_cloth.cpp)
 struct Thread { Path path; uint32_t rgb; };                             // sewn on top, mm

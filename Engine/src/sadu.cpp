@@ -39,12 +39,12 @@ public:
     void weave(double k, int x, int y, int cw, int ch, uint8_t* rgba, size_t stride) override { if (!cloth) throw std::runtime_error("the family is not placed yet"); cloth->paint(k, x, y, cw, ch, rgba, stride, 3); }
     std::vector<NameBox> names() const override { std::vector<NameBox> o; for (auto& z : grid.P) o.push_back({z.p->id, z.cx(), z.cy(), z.L * PW, z.H * PH, 0}); return o; }
     std::map<std::string, int> faults() const override { return check_grid(pl, q, grid, fam); }
-    const Grid& woven() const override { return grid; } const Plan& plan() const override { return q; }
+    const Grid& woven() const override { return grid; } const Plan& plan() const override { return q; } std::vector<std::string> notes() const override { std::vector<std::string> n; check_grid(pl, q, grid, fam, &n); return n; }
 private:
     Family fam; Wishes w; Planner pl; Plan q; Grid grid; Path HEAD; std::vector<std::pair<Path, bool>> FOOT; std::unique_ptr<Cloth> cloth;
     void head() {
         if (!w.on("title") || w.title.empty()) return; double cy = (pl.fr.t_top + pl.fr.t_h / 2.) * PH, h = pl.fr.t_h * PH; bool ar_ = has_arabic(w.title); Path p = ar_ ? kufic_title(w.title) : latin_strokes(w.title, pl.turkish, 1.25, 2.15, 1.5); auto b = tight(p); if (b.isEmpty()) return;
-        double ref = ar_ ? 21.93 : 102.5, unit = ar_ ? 1 : 1, base = ar_ ? 250 : 330, room = W_ - 2 * (pl.fr.sbw + 14) * PW, wd = std::min(room, base * std::pow(std::max(1., b.width() / (ref * unit)), .62)); HEAD = fit_box(p, 350, cy, wd, h);   // long names get a wider board
+        const double ref = ar_ ? 21.93 : 102.5, base = ar_ ? 250 : 330, room = W_ - 2 * (pl.fr.sbw + 14) * PW, wd = std::min(room, base * std::pow(std::max(1., b.width() / ref), .62)); HEAD = fit_box(p, 350, cy, wd, h);   // long names get a wider board
     }
     void foot() {
         struct L { std::string t; double z; }; std::vector<L> l; if (w.on("dua") && !w.dua.empty()) l.push_back({w.dua, 13.0}); if (w.on("count") && !w.count.empty()) l.push_back({w.count, 9.2}); if (w.on("late") && !w.late_line.empty()) l.push_back({w.late_line, 9.2});
@@ -52,14 +52,14 @@ private:
         for (size_t i = 0; i < l.size(); i++) { y += step[i]; bool ar_ = has_arabic(l[i].t); Path p = ar_ ? thread_text(airy(l[i].t), l[i].z, 350, y) : latin_line(l[i].t, pl.turkish, 350, y, l[i].z); auto b = tight(p); if (b.width() > room) p = fit_box(p, 350, (b.top() + b.bottom()) / 2, room, 0); FOOT.push_back({p, true}); }
     }
     void build() {
-        std::vector<BoxC> B; auto box = [&](const SkRect& b, int c, int r0, int r1) { return BoxC{int(b.left() / PW) - c, r0, int(b.right() / PW) + c + 1, r1}; }; const Frame& fr = pl.fr; int rb = fr.yroot + fr.root_rows; if (!HEAD.isEmpty()) { auto b = tight(HEAD); B.push_back(box(b, 8, fr.hbh, int(b.bottom() / PH) + 4)); } if (w.on("tassels")) B.push_back({CX - 60, rb, CX + 60, rb + 35}); for (auto& [p, _] : FOOT) { auto b = tight(p); B.push_back(box(b, 8, int(b.top() / PH) - 3, int(b.bottom() / PH) + 4)); }
+        std::vector<BoxC> B; auto box = [&](const SkRect& b, int c, int r0, int r1) { return BoxC{int(b.left() / PW) - c, r0, int(b.right() / PW) + c + 1, r1}; }; const Frame& fr = pl.fr; int rb = fr.yroot + fr.root_rows; if (!HEAD.isEmpty()) { auto b = tight(HEAD); B.push_back(box(b, 8, fr.hbh, int(b.bottom() / PH) + 4)); } if (w.on("tassels")) { int e = std::max(60, fr.topL / 2 - 10); B.push_back({CX - e, rb, CX + e, rb + 35}); } for (auto& [p, _] : FOOT) { auto b = tight(p); B.push_back(box(b, 8, int(b.top() / PH) - 3, int(b.bottom() / PH) + 4)); }
         grid = weave_grid(pl, q, w, B); ClothSpec s; s.grid = &grid; s.head = HEAD; const Size& z = pl.sz;
         for (auto& p : grid.P) {
             V2 c = Cloth::seat(p.cx() + (p.kind == Root ? 0 : p.dx), p.cy() + (p.kind == Root ? 0 : p.dy), grid);
             if (p.kind != Root) { bool l = !has_arabic(p.p->name); s.thread.push_back({l ? stitches(cells(p.p->name, pl.turkish), z.K[p.kind] * p.k, c.x, c.y, uint64_t(p.p->id) + count_cp(p.p->name)) : z.name(p.p->name, p.kind, p.k, c.x, c.y), p.p->late ? GOLD : THREAD}); continue; }
-            bool top = p.p == fam.root(); std::string t = top && !w.founder.empty() ? w.founder : p.p->name; double RK = top ? (fr.root_rows - 10) / 23. : (p.H - 10) / 23., Wd = (p.L * PW - 28 * RK) / 112 * 112; bool l = !has_arabic(t), note = top && w.on("late") && !w.founder_note.empty(); Path n = l ? stitches(cells(t, pl.turkish), 1, 0, 0, count_cp(t)) : thread_text(t, 20, 0, 0, 620); (void)Wd;
-            if (note) { s.thread.push_back({fit_box(n, c.x, c.y - 4.6 * RK, 84 * RK, (l ? 13.2 : 14.6) * RK), p.p->late ? GOLD : THREAD}); bool al = has_arabic(w.founder_note); Path m = al ? thread_text(w.founder_note, 10, 0, 0) : latin_line(w.founder_note, pl.turkish, 0, 0, 10); s.thread.push_back({fit_box(m, c.x, c.y + 8.6 * RK, 72 * RK, (al ? 8.0 : 5.4) * std::sqrt(RK)), THREAD}); }
-            else s.thread.push_back({fit_box(n, c.x, c.y, 88 * RK, (top ? 17 : 14.5) * RK), p.p->late ? GOLD : THREAD});
+            const bool top = p.p == fam.root(); const std::string& t = p.p->name; double RK = top ? (fr.root_rows - 10) / 23. : (p.H - 10) / 23.; const bool l = !has_arabic(t), note = top && w.on("late") && !w.founder_note.empty(); const double more = std::max(0., p.L * PW - 112 * RK), high = (top ? founder_height(p.p, w) : 14.5) * RK; Path n = top ? founder_text(p.p, w, pl.turkish) : l ? stitches(cells(t, pl.turkish), 1, 0, 0, count_cp(t)) : thread_text(t, 20, 0, 0, 620);
+            if (note) { s.thread.push_back({fit_box(n, c.x, c.y - 4.6 * RK, 84 * RK + more, high), p.p->late ? GOLD : THREAD}); bool al = has_arabic(w.founder_note); Path m = al ? thread_text(w.founder_note, 10, 0, 0) : latin_line(w.founder_note, pl.turkish, 0, 0, 10); s.thread.push_back({fit_box(m, c.x, c.y + 8.6 * RK, 72 * RK, (al ? 8.0 : 5.4) * std::sqrt(RK)), THREAD}); }
+            else s.thread.push_back({fit_box(n, c.x, c.y, 88 * RK + more, high), p.p->late ? GOLD : THREAD});
         }
         for (auto& [p, _] : FOOT) s.thread.push_back({p, INK});
         if (w.on("tassels")) { const Plate* r = nullptr; for (auto& p : grid.P) if (p.p == fam.root()) r = &p; int e = z.inset(Root, r->H, r->H - 1); double bw = (r->L - 2 * e) * PW; int nb = int((bw - 6) / 7.2) / 2 * 2 + 1; static const int col[9] = {RED, BLACK, ORANGE, RED, GREEN, BLACK, MADDER, RED, BLACK}; for (int i = 0; i < nb; i++) { double o = i - (nb - 1) / 2., x0 = 350 + o * 7.2, y1 = rb * PH - 1.6, L = 30 - std::abs(o) * .9; L = std::max(L, 18.); s.braid.push_back({{x0, y1}, {x0 + o * .55, y1 + L}, col[std::abs(int(o)) % 9], i, 4.4}); } }

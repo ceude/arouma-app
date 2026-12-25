@@ -7,6 +7,6 @@ let package = Package(
     products: [.library(name: "AroumaCore", targets: ["AroumaCore"])],
     targets: [
         .target(name: "AroumaCore"),
-        .testTarget(name: "AroumaCoreTests", dependencies: ["AroumaCore"]),
+        .testTarget(name: "AroumaCoreTests", dependencies: ["AroumaCore"], resources: [.copy("Files")]),
     ]
 )

@@ -8,7 +8,9 @@
 #include <cstring>
 #include <mutex>
 #include <thread>
+#include <tuple>
 namespace ar::sadu {
+struct Size::Units { std::mutex mx; std::map<std::tuple<const Person*, int, int>, std::shared_ptr<void>> m; };   // households already arranged at this size
 namespace {
 int ev(double v) { return int(std::nearbyint(v)); }
 int nk(const Person* p) { return int(p->kids.size()); }
@@ -20,21 +22,19 @@ bool hits(const Bits& a, const Bits& b) { uint64_t v = 0; for (int i = 0; i < NB
 /// Taken cloth, row by row.
 struct Occ { std::vector<Bits> r = std::vector<Bits>(NR + 2 * OFFR, Bits{}); Bits& at(int row) { return r[size_t(std::clamp(row + OFFR, 0, int(r.size()) - 1))]; } const Bits& at(int row) const { return r[size_t(std::clamp(row + OFFR, 0, int(r.size()) - 1))]; } };
 std::vector<double> dirichlet(NpRandom& g, double a, int n) { std::vector<double> v; double s = 0; for (int i = 0; i < n; i++) { v.push_back(g.gamma(a)); s += v.back(); } s = 1 / s; for (auto& x : v) x *= s; return v; }
-/// Left and right extent of a drawing for every 0.1 mm of height.
-struct Prof { std::vector<double> y, l, r; };
+constexpr double K0[5] = {1, 1, 1.16, 1.45, 1};
+constexpr double GAPV = PH + .30;                                       // Latin letters in framed plates: free height to the white line (a full pick and the stagger of the yarns)
+}  // namespace
 Prof profile(const Path& p) {
     const int q = 10; auto b = tight(p); double x0 = std::floor(b.left()) - 1, y0 = std::floor(b.top()) - 1; int w = int((b.width() + 4) * q), h = int((b.height() + 4) * q); auto s = SkSurfaces::Raster(SkImageInfo::MakeA8(w, h)); auto* c = s->getCanvas(); c->clear(SK_ColorTRANSPARENT); c->scale(q, q); c->translate(float(-x0), float(-y0)); SkPaint f; f.setAntiAlias(false); f.setColor(SK_ColorWHITE); c->drawPath(p, f);
     SkPixmap pm; s->peekPixels(&pm); Prof o; for (int j = 0; j < h; j++) { const uint8_t* a = pm.addr8(0, j); int i = 0, e = w; while (i < w && a[i] < 128) i++; if (i == w) continue; while (a[e - 1] < 128) e--; o.y.push_back(y0 + (j + .5) / q); o.l.push_back(x0 + double(i) / q); o.r.push_back(x0 + double(e) / q); } return o;
 }
-constexpr double K0[5] = {1, 1, 1.16, 1.45, 1};
-constexpr double GAPV = PH + .30;                                       // Latin letters in framed plates: free height to the white line (a full pick and the stagger of the yarns)
-}  // namespace
 // ---------------------------------------------------------------- sizes
 void Size::set(double z_, int ng, int root_rows, bool lat) {
-    z = z_; latin = lat; F.clear(); bool big = z >= 1.45; double g = std::pow(z, -.22); int r1 = big ? 2 : 1; const double k_[5] = {1.0 * z, 1.0 * z, 1.16 * z * g, 1.45 * z * g * g, 1}; const int rg[5] = {r1, 2 * r1, 2 * r1, big ? 5 : 3, 5}; const double v[5] = {-.35 * r1, latin ? .15 : .3, .3, .5, .5}; const int need[4] = {8, 8, 11, 13};
-    for (int i = 0; i < 5; i++) { K[i] = k_[i]; ring[i] = rg[i]; vm[i] = v[i]; if (i < 4) H[i] = ev(need[i] * (K[i] / K0[i])) + 2 * ring[i]; } H[Root] = root_rows; if (latin) for (int i : {G4, G3, G2}) H[i] += 3;   // dots and tails keep a full dark row to the white line
+    z = z_; latin = lat; F.clear(); units = std::make_shared<Units>(); bool big = z >= 1.45; double g = std::pow(z, -.22); int r1 = big ? 2 : 1; const double k_[5] = {1.0 * z, 1.0 * z, 1.16 * z * g, 1.45 * z * g * g, 1}; const int rg[5] = {r1, 2 * r1, 2 * r1, big ? 5 : 3, 5}; const double v[5] = {-.35 * r1, latin ? .15 : .3, .3, .5, .5}; const int need[4] = {8, 8, 11, 13};
+    for (int i = 0; i < 5; i++) { K[i] = k_[i]; ring[i] = rg[i]; vm[i] = v[i]; if (i < 4) H[i] = ev(need[i] * (K[i] / K0[i])) + 2 * ring[i]; } H[Root] = root_rows; if (latin) for (int i : {G4, G3, G2}) H[i] += z < .6 ? 2 : 3;   // dots and tails keep a full dark row to the white line
     int t[2] = {z < 1.3 ? 2 : z < 1.9 ? 3 : 4, z < 1.3 ? 3 : z < 1.9 ? 5 : 6}; for (int i : {Leaf, G4, G3, G2}) { tooth[i][0] = i == G2 && !big ? 2 : t[0]; tooth[i][1] = i == G2 && !big ? 3 : t[1]; } tooth[Root][0] = 3; tooth[Root][1] = 5; const int ts[5] = {1, 2, 2, 1, 2}, tb[5] = {2, 2, 2, 3, 2}; for (int i = 0; i < 5; i++) tip[i] = big ? tb[i] : ts[i];
-    double f = std::pow(z, .75); SW = ng > 33 ? 3 : ng > 26 ? 4 : int(clip(std::nearbyint(105. / std::max(1, ng)), 5, 13)); STEM = std::max(2, 2 * ev(2 * f)); TG = 2; GAPR = z < 1.5 ? 1 : 2; CH = std::max(1, ev(2.4 * f)); CV = std::max(1, ev(2 * f)); DEP = 2 * ev(3 * f); TH[0] = ev(8 * f); TH[1] = ev(7 * f); TH[2] = ev(6 * f); ARM = std::max(4, ev(5 * f));
+    double f = std::pow(z, .75); SW = ng > 33 ? 3 : ng > 26 ? 4 : int(clip(std::nearbyint(105. / std::max(1, ng)), 5, 13)); STEM = std::max(2, 2 * ev(2 * f)); TG = 2; GAPR = z < 1.5 ? 1 : 2; CH = std::max(1, ev(2.4 * f)); CV = std::max(1, ev(2 * f)); DEP = 2 * ev(3 * f); TH[0] = ev(8 * f); TH[1] = std::max(3, ev(7 * f)); TH[2] = std::max(3, ev(6 * f)); ARM = std::max(4, ev(5 * f));
 }
 int Size::inset(int k, int h, int i) const { double m = (h - 1) / 2.; return tooth[k][1] * std::max(0, int(std::ceil((std::abs(i - m) - tip[k]) / tooth[k][0]))); }
 double Size::alif() const { return 6.73; }
@@ -65,31 +65,43 @@ struct Ext { std::map<int, std::pair<int, int>> r; void add(int row, int a, int 
 /// Row by row extent of a household, `v` rows and `c` columns of air included.
 Ext extent(const Unit& u, const Size& s, int v = 0) { Ext e; for (auto& p : u.pat) for (int i = 0; i < p.H; i++) { int q = s.inset(p.kind, p.H, i); for (int d = -v; d <= v; d++) e.add(p.r + i + d, p.x + q, p.x + p.L - q); } for (auto& b : u.bar) if (b.solid) for (int i = -v; i < b.h + v; i++) e.add(b.r + i, b.x, b.x + b.w); return e; }
 void shift(Unit& u, int dx, int dy) { for (auto& p : u.pat) p.x += dx, p.r += dy; for (auto& b : u.bar) b.x += dx, b.r += dy; u.top += dy; }
-/// Household in sheet columns (right = +), column 0 = first yarn of its stem, row -1 touches what it stands on. w: 0 = one wide row of inner households … 3 = narrow and tall.
-Unit unit(const Person* u, const Size& s, int w, int kind0 = -1) {
+constexpr int NARROW[9] = {340, 272, 218, 174, 139, 111, 89, 71, 57};    // widest row of inner households, for the classes 5…13
+Unit tight_unit(const Person* u, const Size& s, int i, int kind0);
+/// Household in sheet columns (right = +), column 0 = first yarn of its stem, row -1 touches what it stands on. w: 0 = one wide row of inner households … 4 = one above the other; 5…13: the lowest arrangement that keeps to a width (NARROW), found by trying every width for the inner households. from, lim: used while trying.
+Unit unit(const Person* u, const Size& s, int w, int kind0 = -1, int from = -1, int lim = 0) {
+    if (w >= 5 && from < 0) return tight_unit(u, s, std::min(w, 13) - 5, kind0);
     Unit o; int k = kind0 >= 0 ? kind0 : u->kids.empty() ? Leaf : G4, L = s.fit(u->name, k).L, H = s.H[k], S = s.STEM, h = s.H[Leaf]; o.pat.push_back({u, k, S / 2 - L / 2, -H, L, H}); int y = -H; std::vector<const Person*> lf, hv; for (auto* q : u->kids) (q->kids.empty() ? lf : hv).push_back(q); int n = int(lf.size()); bool deep = !hv.empty();
     for (int i = 0; i < n / 2; i++) { y -= s.GAPR + h; auto *a = lf[size_t(2 * i)], *b = lf[size_t(2 * i + 1)]; int la = s.fit(a->name, Leaf).L, lb = s.fit(b->name, Leaf).L; o.pat.push_back({a, Leaf, S, y, la, h}); o.pat.push_back({b, Leaf, -lb, y, lb, h}); }
     if (n % 2) { y -= s.GAPR + h; auto* a = lf.back(); int la = s.fit(a->name, Leaf).L; o.pat.push_back({a, Leaf, deep ? S : S / 2 - la / 2, y, la, h}); }
     if (!deep) { if (n) o.bar.push_back({u, 0, n % 2 ? y + h : y + h / 2 - 1, S, 0, false, false}), o.bar.back().h = -H - o.bar.back().r; o.top = y; return o; }
-    int foot = -H; if (hv.size() == 1) { Unit b = unit(hv[0], s, w); y -= n ? s.GAPR + 1 : std::max(3, s.CV + 1); shift(b, 0, y); o.bar.push_back({u, 0, y, S, foot - y, false, true}); o.pat.insert(o.pat.end(), b.pat.begin(), b.pat.end()); o.bar.insert(o.bar.end(), b.bar.begin(), b.bar.end()); o.top = b.top; return o; }
-    std::vector<Unit> B; for (auto* q : hv) B.push_back(unit(q, s, w)); static const int cap[4] = {99, 4, 3, 2}; size_t per = size_t(cap[std::clamp(w, 0, 3)]); int m = int((B.size() + per - 1) / per), at = 0, tot = int(B.size());
+    int foot = -H; auto inner = [&](const Person* q) { return w >= 5 ? tight_unit(q, s, from, -1) : unit(q, s, w); }; if (hv.size() == 1) { Unit b = inner(hv[0]); y -= n ? s.GAPR + 1 : std::max(3, s.CV + 1); shift(b, 0, y); o.bar.push_back({u, 0, y, S, foot - y, false, true}); o.pat.insert(o.pat.end(), b.pat.begin(), b.pat.end()); o.bar.insert(o.bar.end(), b.bar.begin(), b.bar.end()); o.top = b.top; return o; }
+    std::vector<Unit> B; for (auto* q : hv) B.push_back(inner(q)); static const int cap[5] = {99, 4, 3, 2, 1}; size_t per = size_t(cap[std::clamp(w, 0, 4)]); int m = int((B.size() + per - 1) / per), at = 0, tot = int(B.size());
+    std::vector<int> group; int ys[2] = {y, y}, bar = foot, side = 0;   // free top left and right of the stem, last arm, side of a household that stands alone on its arm
+    if (w >= 5) { int wd = 0; for (auto& b : B) { int a0 = INT_MAX, a1 = INT_MIN; for (auto& p : b.pat) a0 = std::min(a0, p.x), a1 = std::max(a1, p.x + p.L); for (auto& q : b.bar) a0 = std::min(a0, q.x), a1 = std::max(a1, q.x + q.w); int v = a1 - a0 + s.CH; if (group.empty() || wd + v > lim) group.push_back(1), wd = v; else group.back()++, wd += v; } m = int(group.size()); }
     for (int l = 0; l < m; l++) {
-        int c = (tot - at + (m - l) - 1) / (m - l); bool last = l == m - 1; y -= std::max(2, s.GAPR + 1) + s.ARM; std::vector<Unit> R(B.begin() + at, B.begin() + at + c); at += c; std::vector<int> cx; std::map<int, int> prof;   // from right to left, each as close as it goes
+        int c = group.empty() ? (tot - at + (m - l) - 1) / (m - l) : group[size_t(l)]; const bool last = l == m - 1, lone = !group.empty() && c == 1 && !last; side = ys[1] >= ys[0] ? 1 : 0; y = group.empty() ? y : lone ? std::min(ys[side], bar) : std::min(ys[0], ys[1]); y -= std::max(2, s.GAPR + 1) + s.ARM; std::vector<Unit> R(B.begin() + at, B.begin() + at + c); at += c; std::vector<int> cx; std::map<int, int> prof;   // from right to left, each as close as it goes
         int half = last ? -1 : (c + 1) / 2;
         for (int i = 0; i < c; i++) { Ext e = extent(R[size_t(i)], s, s.CV); int sh = 0; bool any = false; for (auto& [r, ab] : e.r) if (auto p = prof.find(r); p != prof.end()) { int v = p->second - s.CH - ab.second; sh = any ? std::min(sh, v) : v; any = true; } if (i && !any) sh = cx.back() - 2 * S; if (i) sh = std::min(sh, cx.back() - S - s.CH);
             if (i == half) { int need = INT_MAX; for (auto& [r, ab] : e.r) need = std::min(need, -s.CH - ab.second); int over = INT_MIN; for (int j = 0; j < i; j++) for (auto& [r, ab] : extent(R[size_t(j)], s, 0).r) over = std::max(over, S + s.CH - ab.first - cx[size_t(j)]); for (int j = 0; j < i; j++) cx[size_t(j)] += over; for (auto& [r, v] : prof) v += over; sh = std::min(sh + over, need); }   // the stem goes on between them
             cx.push_back(sh); for (auto& [r, ab] : e.r) { auto [p, nw] = prof.insert({r, ab.first + sh}); if (!nw) p->second = std::min(p->second, ab.first + sh); } }
         if (last) { int mid = c % 2 ? cx[size_t(c / 2)] : (cx[size_t(c / 2 - 1)] + cx[size_t(c / 2)]) / 2; for (auto& v : cx) v -= mid; }
+        else if (lone && side == 0) { int over = INT_MAX; for (auto& [r, ab] : extent(R[0], s, 0).r) over = std::min(over, -s.CH - ab.second); cx[0] = over; }
         else if (c == 1) { int over = INT_MIN; for (auto& [r, ab] : extent(R[0], s, 0).r) over = std::max(over, S + s.CH - ab.first); cx[0] = over; }
         int a0 = 0, a1 = S, tp = y; for (int i = 0; i < c; i++) { auto& p0 = R[size_t(i)].pat[0]; int in = s.inset(p0.kind, p0.H, 0); a0 = std::min(a0, cx[size_t(i)] + p0.x + in); a1 = std::max(a1, cx[size_t(i)] + p0.x + p0.L - in); shift(R[size_t(i)], cx[size_t(i)], y); tp = std::min(tp, R[size_t(i)].top); }
-        o.bar.push_back({u, a0, y, a1 - a0, s.ARM, true, true}); o.bar.push_back({u, 0, y, S, foot - y, false, true}); foot = y; for (auto& b : R) { o.pat.insert(o.pat.end(), b.pat.begin(), b.pat.end()); o.bar.insert(o.bar.end(), b.bar.begin(), b.bar.end()); } y = tp;
+        o.bar.push_back({u, a0, y, a1 - a0, s.ARM, true, true}); if (foot > y) o.bar.push_back({u, 0, y, S, foot - y, false, true}); foot = y; bar = y; if (lone) ys[side] = std::min(ys[side], tp); else ys[0] = ys[1] = tp; for (auto& b : R) { o.pat.insert(o.pat.end(), b.pat.begin(), b.pat.end()); o.bar.insert(o.bar.end(), b.bar.begin(), b.bar.end()); } y = std::min({tp, ys[0], ys[1]});
     }
     o.top = y; return o;
+}
+Unit tight_unit(const Person* u, const Size& s, int i, int kind0) {
+    auto key = std::make_tuple(u, i, kind0); { std::lock_guard<std::mutex> L(s.units->mx); if (auto f = s.units->m.find(key); f != s.units->m.end()) return *std::static_pointer_cast<Unit>(f->second); }
+    int heavy = 0; for (auto* q : u->kids) heavy += !q->kids.empty(); std::shared_ptr<Unit> best; double bc = 0;
+    for (int j = i; j < 9; j++) { auto o = std::make_shared<Unit>(unit(u, s, 5 + i, kind0, j, NARROW[i])); int a = INT_MAX, b = INT_MIN; for (auto& p : o->pat) a = std::min(a, p.x), b = std::max(b, p.x + p.L); double c = 3. * std::max(0, b - a - NARROW[i]) - o->top + .05 * (b - a); if (!best || c < bc) best = o, bc = c; if (!heavy) break; }
+    std::lock_guard<std::mutex> L(s.units->mx); s.units->m.emplace(key, best); return *best;
 }
 /// The same in outward columns.
 Unit place_unit(const Person* u, const Size& s, int sg, int w, int kind0 = -1) { Unit o = unit(u, s, w, kind0); if (sg < 0) { for (auto& p : o.pat) p.x = s.STEM - p.x - p.L; for (auto& b : o.bar) b.x = s.STEM - b.x - b.w; } return o; }
 int thick(const Size& s, int n) { return n >= 4 ? s.TH[0] : n >= 2 ? s.TH[1] : s.TH[2]; }
-constexpr int OF = 1000; using Row = std::vector<int>;
+constexpr int OF = 1000, TOO_FAR = 1 << 20; using Row = std::vector<int>;
 void addp(Row& prof, const Size& s, const Pat& q) { for (int i = 0; i < q.H; i++) { int z = q.x + q.L - s.inset(q.kind, q.H, i); for (int d = -s.CV; d <= s.CV; d++) { auto& v = prof[size_t(OF + q.r + d + i)]; v = std::max(v, z); } } }
 void addb(Row& prof, const Size& s, const Bar& b) { for (int i = -s.CV; i < b.h + s.CV; i++) { auto& v = prof[size_t(OF + b.r + i)]; v = std::max(v, b.x + b.w); } }
 /// A grandson whose sons have no sons yet: his plate sits on the end of the band and his sons stand round one warp stem above it. Also the form for limbs too crowded for a band.
@@ -97,12 +109,12 @@ Limb bouquet(Limb M, const Size& s, const Try& t, int lead, int L, int H) {
     const Person* g = M.g; int t0 = s.TH[0], T0 = -s.DEP - 2 * (t.st[0] / 2), r = T0 + t0 / 2 - H / 2, S = s.STEM; Unit b = place_unit(g, s, M.sg, t.w, G3); shift(b, 0, r + H); int inner = L / 2 - S / 2; for (size_t i = 1; i < b.pat.size(); i++) inner = std::max(inner, -b.pat[i].x); for (auto& q : b.bar) inner = std::max(inner, -q.x);
     int uc = std::max(lead - s.SW + std::max(s.CH, 3) + inner, lead + L / 2 - S / 2) + t.ex[0]; shift(b, uc, 0); M.pat = b.pat; M.bar = b.bar; M.lev = {{lead, -s.DEP, t0, 0}, {uc + S / 2 - L / 4, T0, t0, uc + S / 2}}; M.end = uc + S / 2; M.far = 0; for (auto& p : M.pat) M.far = std::max(M.far, p.x + p.L); for (auto& q : M.bar) if (q.solid) M.far = std::max(M.far, q.x + q.w); return M;
 }
-int fdiv2(int a) { return a >> 1; }                                     // Python's // 2
+int fdiv2(int a) { return a >> 1; }                                     // half, rounded down
 Limb build(const Person* g, int son, int sg, const Size& s, const Try& t, int lead) {
     Limb M; M.g = g; M.son = son; M.sg = sg; int n = nk(g), L = s.fit(g->name, G3).L, H = s.H[G3]; if ((n && !grand(g)) || (n == 0 && !t.ex.empty()) || t.tower) return bouquet(M, s, t, lead, L, H);
     std::vector<const Person*> seq(g->kids.begin(), g->kids.end()); if (sg > 0) std::reverse(seq.begin(), seq.end()); int T = -s.DEP, t0 = thick(s, n); M.pat.push_back({g, G3, lead, T + fdiv2(t0) - H / 2, L, H}); Row prof(OF * 2, 0); addp(prof, s, M.pat[0]); M.lev.push_back({n ? lead + L - 8 : lead + L / 2, T, t0, 0}); int prev = lead + L - 9; const int S = s.STEM;
     for (int j = 0; j < n; j++) {
-        const Person* u = seq[size_t(j)]; int h_ = t.ho.empty() ? 0 : t.ho[size_t(j)]; Unit c = place_unit(u, s, sg, t.w); shift(c, 0, -h_); T -= t.st[size_t(j)]; Row lp(OF * 2, 1000000); bool any = false;
+        const Person* u = seq[size_t(j)]; int h_ = t.ho.empty() ? 0 : t.ho[size_t(j)]; Unit c = place_unit(u, s, sg, t.w); shift(c, 0, -h_); T -= t.st[size_t(j)]; if (T + c.top < 80 - OF) { M.far = TOO_FAR; return M; } Row lp(OF * 2, 1000000); bool any = false;
         for (auto& p : c.pat) for (int i = 0; i < p.H; i++) { auto& v = lp[size_t(OF + T + p.r + i)]; v = std::min(v, p.x + s.inset(p.kind, p.H, i)); any = true; } for (auto& b : c.bar) if (b.solid) for (int i = 0; i < b.h; i++) { auto& v = lp[size_t(OF + T + b.r + i)]; v = std::min(v, b.x); } if (h_) for (int i = OF + T - h_; i < OF + T; i++) lp[size_t(i)] = std::min(lp[size_t(i)], 0);
         int nd = INT_MIN; if (any) { for (size_t i = 0; i < prof.size(); i++) nd = std::max(nd, prof[i] - lp[i]); nd += s.CH; } else nd = 0; int run = 3 * ((t.st[size_t(j)] + 1) / 2); auto& b0 = c.pat[0]; int in = 0; for (int i = 0; i < b0.H; i++) in = std::max(in, s.inset(b0.kind, b0.H, i)); int half = h_ ? S / 2 + 2 : b0.L / 2 - in;
         int uc = std::max(nd, prev + run + half - S / 2) + t.ex[size_t(j)]; int a = uc + S / 2 - half; prev = uc + S / 2 + half; M.lev.push_back({a, T, j < n - 1 ? thick(s, n - j - 1) : thick(s, 0), prev});
@@ -143,17 +155,23 @@ std::vector<std::pair<int, std::pair<int, int>>> band_cells(const Limb& M) {
 // ---------------------------------------------------------------- the sheet
 std::vector<const Person*> chain_of(const Person* r) { std::vector<const Person*> c{r}; while (c.back()->kids.size() == 1 && !c.back()->kids[0]->kids.empty()) c.push_back(c.back()->kids[0]); return c; }
 bool turkish_text(const Family& f, const Wishes& w) { auto has = [](const std::string& t) { for (const char* c : {"ı", "İ", "ş", "Ş", "ğ", "Ğ"}) if (t.find(c) != std::string::npos) return true; return false; }; for (auto* t : {&w.title, &w.founder, &w.count, &w.late_line}) if (has(*t)) return true; for (auto& p : f.all) if (has(p->name)) return true; return false; }
+static std::string founder_name(const Person* root, const Wishes& w) { return w.founder.empty() ? root->name : w.founder; }
+Path founder_text(const Person* root, const Wishes& w, bool turkish) { const std::string t = founder_name(root, w); return has_arabic(t) ? thread_text(t, 20, 0, 0, 620) : stitches(cells(t, turkish), 1, 0, 0, size_t(std::count_if(t.begin(), t.end(), [](char c) { return (c & 0xC0) != 0x80; }))); }
+double founder_height(const Person* root, const Wishes& w) { return !w.on("late") || w.founder_note.empty() ? 17 : has_arabic(founder_name(root, w)) ? 14.6 : 13.2; }
 Planner::Planner(const Family& f, const Wishes& w) : fam(f) {
     root = f.root(); if (!root) throw std::runtime_error("the family is empty"); N = int(f.size()); fr = frame_for(N); chain = chain_of(root); base = chain.back(); strands = 0; for (auto* s : base->kids) strands += std::max(1, nk(s)); strands = std::max(1, strands); turkish = sz.turkish = turkish_text(f, w); sz.latin = w.latin();
+    const double RK = (fr.root_rows - 10) / 23.; auto b = tight(founder_text(root, w, turkish)); const double wide = b.isEmpty() ? 0 : b.width() / b.height() * founder_height(root, w);   // length of the name at full height
+    fr.topL = wide < 76 ? fr.rootL : clip(int((wide + 44) * RK / PW) / 2 * 2, fr.rootL, std::min(330, NC - 2 * fr.sbw - 80));
 }
 int Planner::base_row(const Size& s) const { return chain.size() == 1 ? fr.yroot : fr.yroot - int(chain.size() - 1) * (s.H[G2] + 6 + 6); }
 /// Sons from right to left on the trunk: in order of birth, unless one side would carry far more than the other. right: how many hang on the right; crown: the next one sits on top and fills both sides.
-void Planner::pick_order(std::vector<int>& o, int& right, bool& crown) const {
-    int n = nk(base); o.resize(size_t(n)); for (int i = 0; i < n; i++) o[size_t(i)] = i; right = n / 2; crown = n % 2; if (n < 2) return; std::vector<double> L; for (auto* s : base->kids) L.push_back(load(s));
+void Planner::pick_order(std::vector<int>& o, int& right, bool& crown, double area, const std::vector<double>* rows) const {
+    int n = nk(base); o.resize(size_t(n)); for (int i = 0; i < n; i++) o[size_t(i)] = i; right = n / 2; crown = n % 2; if (n < 2) return; std::vector<double> L; for (auto* s : base->kids) L.push_back(load(s)); if (area > 0) { std::vector<double> A; double sa = 0, sl = 0; for (size_t i = 0; i < L.size(); i++) { double v = 0; for (auto* g : base->kids[i]->kids) v += 6 + double(walk(const_cast<Person*>(g)).size()); A.push_back(v + 3); sa += A.back(); sl += L[i]; } for (size_t i = 0; i < L.size(); i++) L[i] = (1 - area) * L[i] + area * A[i] * sl / sa; }
+    if (rows) L = *rows; const double strict = rows ? 0 : 1;
     auto cost = [&](const std::vector<int>& q, int a, bool cr) { double r = 0, l = 0, m = 0; for (int i = 0; i < n; i++) (i < a ? r : i == a && cr ? m : l) += L[size_t(q[size_t(i)])]; int inv = 0; for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) inv += q[size_t(i)] > q[size_t(j)]; return (std::max(r, l) + .6 * m) + std::abs(r - l) * .6 + .35 * inv + .3 * q[0]; };
     auto best_for = [&](int a, bool cr, std::vector<int> q, double& bc) { bc = cost(q, a, cr); std::vector<int> b = q; if (n <= 6) { std::sort(q.begin(), q.end()); do { double c = cost(q, a, cr); if (c < bc - 1e-12) bc = c, b = q; } while (std::next_permutation(q.begin(), q.end())); return b; } for (bool go = true; go;) { go = false; for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) { std::swap(b[size_t(i)], b[size_t(j)]); double c = cost(b, a, cr); if (c < bc - 1e-9) bc = c, go = true; else std::swap(b[size_t(i)], b[size_t(j)]); } } return b; };
-    double c0 = cost(o, right, crown), c1; auto o1 = best_for(right, crown, o, c1); if (N > 200) { if (c0 > c1 * 1.25 && c0 > c1 + 4) o = o1, c0 = c1; } else if (n <= 6 || c0 > c1 * 1.15) o = o1, c0 = c1;
-    for (int a = 0; a < n; a++) for (int cr = 1; cr >= 0; cr--) if (a != n / 2 || bool(cr) != bool(n % 2)) { double c; std::vector<int> id(static_cast<size_t>(n)); for (int i = 0; i < n; i++) id[size_t(i)] = i; auto q = best_for(a, cr, id, c); if (c * 1.2 + 3 < c0) o = q, right = a, crown = cr, c0 = c * 1.2 + 3; }
+    double c0 = cost(o, right, crown), c1; auto o1 = best_for(right, crown, o, c1); if (N > 200 && !rows) { if (c0 > c1 * 1.25 && c0 > c1 + 4) o = o1, c0 = c1; } else if (rows || n <= 6 || c0 > c1 * 1.15) o = o1, c0 = c1;
+    for (int a = 0; a < n; a++) for (int cr = 1; cr >= 0; cr--) if (a != n / 2 || bool(cr) != bool(n % 2)) { double c; std::vector<int> id(static_cast<size_t>(n)); for (int i = 0; i < n; i++) id[size_t(i)] = i; auto q = best_for(a, cr, id, c); double t = c * (1 + .2 * strict) + 3 * strict + .5; if (t < c0) o = q, right = a, crown = cr, c0 = t; }
 }
 bool Planner::solve(Plan& q, uint64_t seed, int K_, const Size& s, const std::map<int, Try>* fixed) const {
     const int lead = s.SW + 3, yroot = base_row(s), n_ = nk(base), H2 = s.H[G2], reach = fr.reach; NpRandom rng(seed); auto& sons = base->kids; q.yroot = yroot; q.limbs.clear(); q.sons.clear(); q.S.assign(size_t(n_), {}); q.G.clear(); std::map<int, Try> EX;
@@ -173,6 +191,14 @@ bool Planner::solve(Plan& q, uint64_t seed, int K_, const Size& s, const std::ma
             else if (flat && small) {                                  // small families: limbs of alternating reach
                 int f0 = build(g, sn, sg, s, {{0}, {4}, {}}, lead).far, k_ = 0; for (auto& m : q.limbs) k_ += m.sg == sg; static const double fr_[6] = {.12, .82, .45, .95, .3, .7};
                 for (int i = 0; i < std::max(6, K_ / 4); i++) { double v = clip(fr_[(k_ + (sg < 0)) % 6] * (n ? 1.0 : .75) + rng.normal(0, .12), 0, 1); int e = int(std::max(0, RT - f0) * v); Try t; t.ex = {e}; t.st = {int(clip(e / 9., 2, 16) + double(rng.integers(0, 5)))}; cand.push_back(t); }
+            } else if (s.wide && n) {                                  // crowded sheet: limbs that carry their households far out let the next one pass close to the trunk
+                const int smax = std::max(6, s.H[G4]); const bool tow = !flat && (n > 3 || grand2(g)); const int f0 = build(g, sn, sg, s, {std::vector<int>(size_t(n), 0), std::vector<int>(size_t(n), 5), {}}, lead).far;
+                for (int c = 0; c < 3 * K_; c++) { const int sm = rng.random() < .4 ? 4 : smax;
+                    Try t; t.ex.assign(size_t(n), 0); for (int i = 0; i < n; i++) t.st.push_back(int(rng.integers(2, sm))); t.w = c % 11 < 9 ? 5 + c % 11 : c % 11 == 9 ? 0 : 2; int room = std::max(0, RT - f0);
+                    if (tow && rng.random() < .5) t.tower = 1, room = RT; else if (n > 1 && f0 > RT) { int o_ = int(rng.integers(0, 2)); for (int j = 0; j < n; j++) t.ho.push_back((j + o_) % 2 ? int(rng.integers(s.H[G4], 6 * s.H[Leaf])) : 0); }
+                    double e0 = rng.random(); if (e0 < .7) t.ex[0] = int(rng.random() * room); else if (e0 < .9 && !t.tower) { double tot = rng.random() * room; auto d = dirichlet(rng, .8, n); for (int j = 0; j < n; j++) t.ex[size_t(j)] = int(d[size_t(j)] * tot); }
+                    cand.push_back(t);
+                }
             } else {
                 cand.push_back({std::vector<int>(size_t(n), 0), std::vector<int>(size_t(n), 4), {}}); int smax = bigF || N > 120 ? std::max(6, s.H[G4] - 2) : s.H[G4]; bool tight_ = n > 1 && s.hoist && build(g, sn, sg, s, {std::vector<int>(size_t(n), 0), std::vector<int>(size_t(n), 6), {}}, lead).far > RT;
                 for (int c = 0; n && c < (tight_ ? 2 * K_ : K_); c++) {
@@ -185,9 +211,9 @@ bool Planner::solve(Plan& q, uint64_t seed, int K_, const Size& s, const std::ma
             }
             bool have = false; double bs = 0; Limb bM; Try bt; int byb = 0;
             for (auto& t0 : cand) {
-                Try t = t0; Limb M = build(g, sn, sg, s, t, lead);
+                Try t = t0; Limb M = build(g, sn, sg, s, t, lead); if (M.far >= TOO_FAR) continue;
                 if (M.far > RT && !fx) { int sum = 0; for (int e : t.ex) sum += e; if (n == 0 || M.far - RT > sum) continue; int over = M.far - RT; double k = double(sum - over) / std::max(1, sum); for (auto& e : t.ex) e = int(e * k); M = build(g, sn, sg, s, t, lead); if (M.far > RT) continue; }
-                Shape P = outline(M, s, inner); int yb = lowest(occ, P, y[sd] - 2); if (yb == NONE) continue; int sky = INT_MAX; for (auto& p : M.pat) sky = std::min(sky, yb + p.r); double sc = yb * 1.0 + .35 * sky + .02 * M.far + rng.normal(0, 2.0); if (!have || sc > bs) have = true, bs = sc, bM = std::move(M), bt = t, byb = yb;
+                Shape P = outline(M, s, inner); int yb = lowest(occ, P, y[sd] - 2); if (yb == NONE) continue; int sky = INT_MAX; for (auto& p : M.pat) sky = std::min(sky, yb + p.r); double sc; if (s.wide) { int near_ = yb + M.lev[0].T; for (auto& p : M.pat) if (p.p != g && p.x < RT * .45) near_ = std::min(near_, yb + p.r); sc = yb + .5 * near_ + .3 * sky + rng.normal(0, 2.0); } else sc = yb * 1.0 + .35 * sky + .02 * M.far + rng.normal(0, 2.0); if (!have || sc > bs) have = true, bs = sc, bM = std::move(M), bt = t, byb = yb;
             }
             if (!have) return false; int yb = byb; if (!q.limbs.empty() && q.limbs.back().sg == sg && q.limbs.back().son == sn) yb -= gap(); yb = lowest(occ, outline(bM, s, inner), yb); if (yb == NONE) return false; bM.yb = yb; bM.inner = inner; EX[g->id] = bt; fill_occ(occ, inner, bM, s, yb); q.limbs.push_back(std::move(bM)); y[sd] = yb;
         }
@@ -199,20 +225,33 @@ bool Planner::solve(Plan& q, uint64_t seed, int K_, const Size& s, const std::ma
 bool Planner::rebuild(Plan& q) { sz.hoist = q.hoist; sz.set(q.z, strands, fr.root_rows, sz.latin); auto ex = q.ex; return solve(q, 0, 0, sz, &ex); }
 /// Largest plates that fit, then the spare height is shared out between the limbs. The number of tries is fixed: the same family always gives the same cloth.
 Plan Planner::search(const Progress& prog) {
-    const int tries = N > 200 ? 48 : 40, K_ = N > 200 ? 40 : 30, TOP = fr.top; Plan proto; pick_order(proto.order, proto.right, proto.crown); double z0 = std::min(2.2, 1.04 * std::pow(300. / std::max(N, 1), .47)); if (sz.latin) z0 = std::min(2.2, z0 * .93); std::vector<double> zs; for (double z = std::nearbyint(z0 * 100) / 100; z > .40; z = std::nearbyint((z - (z > 1.3 ? .06 : z > 1.05 ? .03 : z > .7 ? .01 : .02)) * 100) / 100) zs.push_back(z);
+    const int tries = N > 200 ? 48 : 40, K_ = N > 200 ? 40 : 30, TOP = fr.top; Plan proto; pick_order(proto.order, proto.right, proto.crown); std::vector<Plan> more; /* crowded sheets try other ways of sharing the sons between both sides too */ for (double a : {.5, 1.}) { Plan q; pick_order(q.order, q.right, q.crown, a); auto same = [&](const Plan& o) { return o.order == q.order && o.right == q.right && o.crown == q.crown; }; if (!same(proto) && !std::any_of(more.begin(), more.end(), same)) more.push_back(q); } const double z0 = std::min(2.2, 1.04 * std::pow(300. / std::max(N, 1), .47) * (sz.latin ? .93 : 1)); std::vector<double> zs; for (double z = std::nearbyint(z0 * 100) / 100; z > .295; z = std::nearbyint((z - (z > 1.3 ? .06 : z > 1.05 ? .03 : z > .7 ? .01 : .02)) * 100) / 100) zs.push_back(z);
     if (prog && !prog(0)) throw Cancelled(); std::atomic<bool> stop{false}; Plan best; bool have = false;
-    auto attempt = [&](double z, bool hoist, int from, int to, Plan& out) {      // best of the seeds from…to: highest free top, then level ends, then the later seed
-        Size s = sz; s.hoist = hoist; s.set(z, strands, fr.root_rows, sz.latin); for (auto& p : fam.all) for (int k : {p->kids.empty() ? Leaf : G4, p->gen == base->gen + 2 ? G3 : Leaf, p->gen == base->gen + 1 ? G2 : Leaf}) if (k != Leaf || p->kids.empty()) s.fit(p->name, k);   // measured once, read by all threads
-        std::vector<Plan> res(static_cast<size_t>(to - from)); std::vector<char> ok(static_cast<size_t>(to - from), 0); std::atomic<int> nx{0}; std::mutex mx; std::string err; auto work = [&] { for (;;) { int i = nx++; if (i >= to - from || stop) return; try { Plan q = proto; q.z = z; q.hoist = hoist; ok[size_t(i)] = solve(q, uint64_t(from + i), K_, s, nullptr); res[size_t(i)] = std::move(q); } catch (const std::exception& e) { std::lock_guard<std::mutex> L(mx); err = e.what(); stop = true; } } };
+    auto attempt = [&](double z, bool hoist, bool wide, int from, int to, Plan& out) {      // best of the seeds from…to: highest free top, then level ends, then the later seed
+        Size s = sz; s.hoist = hoist; s.wide = wide; s.set(z, strands, fr.root_rows, sz.latin); for (auto& p : fam.all) for (int k : {p->kids.empty() ? Leaf : G4, p->gen == base->gen + 2 ? G3 : Leaf, p->gen == base->gen + 1 ? G2 : Leaf}) if (k != Leaf || p->kids.empty()) s.fit(p->name, k);   // measured once, read by all threads
+        std::vector<Plan> res(static_cast<size_t>(to - from)); std::vector<char> ok(static_cast<size_t>(to - from), 0); std::atomic<int> nx{0}; std::mutex mx; std::string err; auto work = [&] { for (;;) { int i = nx++; if (i >= to - from || stop) return; try { size_t alt = wide ? size_t(from + i) % (1 + more.size()) : 0; Plan q = alt ? more[alt - 1] : proto; q.z = z; q.hoist = hoist; ok[size_t(i)] = solve(q, uint64_t(from + i), K_, s, nullptr); res[size_t(i)] = std::move(q); } catch (const std::exception& e) { std::lock_guard<std::mutex> L(mx); err = e.what(); stop = true; } } };
         unsigned nt = std::min(3u, std::max(1u, std::thread::hardware_concurrency())); std::vector<std::thread> T; for (unsigned i = 1; i < nt; i++) T.emplace_back(work); work(); for (auto& t : T) t.join(); if (!err.empty()) throw std::runtime_error(err); int bi = -1; auto key = [&](int i) { auto& q = res[size_t(i)]; return std::array<int, 3>{q.top, -std::abs(q.ends[0] - q.ends[1]), i}; }; for (int i = 0; i < to - from; i++) if (ok[size_t(i)] && (bi < 0 || key(i) > key(bi))) bi = i; if (bi >= 0) out = std::move(res[size_t(bi)]); return bi >= 0; };
     auto better = [](const Plan& u, const Plan& v) { return std::array<int, 2>{u.top, -std::abs(u.ends[0] - u.ends[1])} >= std::array<int, 2>{v.top, -std::abs(v.ends[0] - v.ends[1])}; }; int steps = 0;
-    for (bool hoist : {false, true}) for (size_t zi = 0; zi < zs.size() && !have; zi++) {            // tall twigs only when plates would otherwise have to shrink by more than a twentieth
-        if (!hoist && zs[zi] < zs[0] * .94) break; if (prog && !prog(.88 * (1 - std::exp(-.18 * steps++)))) throw Cancelled(); Plan q, q2; int lack = INT_MAX;
-        if (attempt(zs[zi], hoist, 0, 8, q)) { if (TOP - q.top < 60 && attempt(zs[zi], hoist, 8, tries, q2) && better(q2, q)) q = std::move(q2); lack = TOP - q.top; if (lack <= 0) { best = std::move(q); have = true; break; } }
-        if (lack > 60) { double zt = zs[zi] * (1 - (lack == INT_MAX ? .08 : clip((lack - 40) / 1400., 0, .2))); while (zi + 2 < zs.size() && zs[zi + 1] > zt) zi++; }   // far from fitting: skip ahead
+    // one size, one way of laying limbs; returns the rows that are missing at the top
+    auto learn = [&](const Plan& q) {                                  // the rows every son really took on that try decide how the sons are shared next time
+        std::vector<double> L(base->kids.size(), 1.5); std::vector<int> lo(L.size(), INT_MAX); int crown = q.crown ? q.order[size_t(q.right)] : -1, y[2] = {q.yroot, q.yroot}; for (auto& M : q.limbs) lo[size_t(M.son)] = std::min(lo[size_t(M.son)], M.yb); for (auto& z : q.sons) lo[size_t(z.son)] = std::min(lo[size_t(z.son)], z.r0);
+        for (int i = 0; i < int(L.size()); i++) { int k = i < q.right ? q.order[size_t(i)] : q.order[L.size() - 1 - size_t(i - q.right)]; if (k == crown || (i >= q.right && int(L.size()) - 1 - (i - q.right) < q.right)) continue; int sd = i < q.right ? 0 : 1; L[size_t(k)] = std::max(.5, (y[sd] - lo[size_t(k)]) / 10.); y[sd] = std::min(y[sd], lo[size_t(k)]); }
+        if (crown >= 0) L[size_t(crown)] = std::max(.5, 2 * (std::min(y[0], y[1]) - lo[size_t(crown)]) / 10.); Plan v; pick_order(v.order, v.right, v.crown, 0, &L); auto same = [&](const Plan& o) { return o.order == v.order && o.right == v.right && o.crown == v.crown; }; if (more.size() < 5 && !same(proto) && !std::any_of(more.begin(), more.end(), same)) more.push_back(v);
+    };
+    auto level = [&](size_t zi, bool hoist, bool wide) {
+        if (prog && !prog(.88 * (1 - std::exp(-.12 * steps++)))) throw Cancelled(); Plan q, q2; if (!attempt(zs[zi], hoist, wide, 0, 8, q)) return INT_MAX; if (wide && std::abs(q.ends[0] - q.ends[1]) > 24) learn(q); if (TOP - q.top < 60 && attempt(zs[zi], hoist, wide, 8, tries, q2) && better(q2, q)) q = std::move(q2); int lack = TOP - q.top;
+        if (lack > 0 && lack <= 4) for (int from = tries; from < 304 && lack > 0; from += 64) { if (prog && !prog(.88 * (1 - std::exp(-.12 * steps)))) throw Cancelled(); if (attempt(zs[zi], hoist, wide, from, from + 64, q2) && better(q2, q)) q = std::move(q2), lack = TOP - q.top; }   // nearly there: worth more starts
+        if (lack <= 0) best = std::move(q), have = true; return lack;
+    };
+    auto skip = [&](size_t& zi, int lack) { if (lack <= 60) return; double zt = zs[zi] * (1 - (lack == INT_MAX ? .08 : clip((lack - 40) / 1400., 0, .2))); while (zi + 2 < zs.size() && zs[zi + 1] > zt) zi++; };   // far from fitting: go ahead faster
+    for (size_t zi = 0; zi < zs.size() && !have && zs[zi] >= zs[0] * .94; zi++) skip(zi, level(zi, false, false));
+    for (size_t zi = 0; zi < zs.size() && !have && zs[zi] >= zs[0] * .84; zi++) skip(zi, level(zi, true, false));    // tall twigs only when plates would otherwise have to shrink by more than a twentieth
+    int last = -1; for (size_t zi = 0; zi < zs.size() && !have; zi++) {    // crowded or very deep families
+        int a = level(zi, true, true); if (!have && zs[zi] < zs[0] * .84) a = std::min(a, level(zi, true, false)); if (!have) { last = int(zi); skip(zi, a); continue; }
+        for (int up = int(zi) - 1; up > last; up--) { have = false; level(size_t(up), true, true); if (!have) break; } have = true; break;    // larger sizes that were passed over
     }
     if (!have) throw std::runtime_error("the family does not fit on this sheet"); sz.hoist = best.hoist; sz.set(best.z, strands, fr.root_rows, sz.latin); auto ex = best.ex;
-    auto S_ = [&](std::array<double, 3> a, Plan& o) { if (prog && !prog(.92)) throw Cancelled(); o = proto; o.z = best.z; o.hoist = best.hoist; for (int i = 0; i < 3; i++) o.air[i] = a[size_t(i)]; return solve(o, 0, 0, sz, &ex) && o.top >= TOP; }; std::array<double, 3> air{0, 0, 0}; { Plan q0; if (S_(air, q0)) best = q0; } double a = 0;
+    auto S_ = [&](std::array<double, 3> a, Plan& o) { if (prog && !prog(.92)) throw Cancelled(); o = Plan(); o.order = best.order; o.right = best.right; o.crown = best.crown; o.z = best.z; o.hoist = best.hoist; for (int i = 0; i < 3; i++) o.air[i] = a[size_t(i)]; return solve(o, 0, 0, sz, &ex) && o.top >= TOP; }; std::array<double, 3> air{0, 0, 0}; { Plan q0; if (S_(air, q0)) best = q0; } double a = 0;
     while (a < 200) {
         a += .5; std::array<double, 3> t{a, a, a}; Plan v; if (!S_(t, v)) break;
         for (int i_ = 0; i_ < 80; i_++) { int w = std::abs(v.ends[0] - v.ends[1]); if (w <= 2) break; int i = v.ends[0] > v.ends[1] ? 0 : 1; auto t2 = t; t2[size_t(i)] += .5; Plan v2; if (!S_(t2, v2) || std::abs(v2.ends[0] - v2.ends[1]) >= w) break; t = t2; v = v2; }   // both sides reach the crown together

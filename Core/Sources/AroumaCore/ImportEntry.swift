@@ -40,7 +40,15 @@ public struct ImportEntry: Codable, Hashable, Sendable, Identifiable {
 
 /// A line that could not be used, with the reason. Shown to the user, never dropped in silence.
 public struct SkippedLine: Hashable, Sendable, Identifiable {
-    public enum Reason: Sendable { case notNames, wife, empty, noName }
+    public enum Reason: Sendable { case notNames, wife, empty, noName, tooMuch
+        public var text: Text3 {
+            switch self {
+            case .notNames, .empty, .noName: return Text3(ar: "لم نجد فيه اسمًا", tr: "İsim bulunamadı", en: "No name found")
+            case .wife: return Text3(ar: "زوجة، ولا تُكتب في الشجرة", tr: "Eş, ağaca yazılmaz", en: "A spouse, not written in the tree")
+            case .tooMuch: return Text3(ar: "أطول مما نستطيع قراءته مرة واحدة", tr: "Bir seferde okunamayacak kadar uzun", en: "Too long to read at once")
+            }
+        }
+    }
     public let line: Int
     public let text: String
     public let reason: Reason
@@ -58,7 +66,20 @@ public struct ImportReading: Sendable {
     /// Lines like «سعد راشد ناصر», which can be a lineage, several brothers or one name.
     public var spacedLines: [Int] = []
     public var spacedExample: String = ""
+    /// Those lines as single entries, until the question is answered.
+    var unread: [ImportEntry] = []
+    /// Numbers such as 1.2.3 that stood before the names (entry id: number).
+    var numbers: [Int: String] = [:]
     /// Which columns of a table were understood, e.g. «الاسم، الأب، الوفاة».
     public var columns: [Text3] = []
     public var isTable = false
+    /// Names that stand side by side in a numbered or marked list without a father: entry id → number of the list.
+    var peers: [Int: Int] = [:]
+    /// Men whose children were announced («أبناء ناصر: …»), unlike forefathers who are only named inside a lineage.
+    var headings: Set<Int> = []
+    /// People listed with their own lineage («حميد بن خلفان»): perhaps a second mention of somebody listed before.
+    var restated: Set<Int> = []
+    /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
+    var either: [Either] = []
+    struct Either: Sendable { var children: [Int], fathers: [Int] }
 }

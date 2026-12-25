@@ -1,0 +1,853 @@
+import Foundation
+
+/// Reads names from what people really have: a WhatsApp chat, a note, a typed list.
+///
+/// It only finds out who is named as whose child in the text. Which person of the tree is meant is found by `Solver`.
+struct TextReader {
+    static let maxLines = 20_000, maxLength = 4_000
+
+    static func read(_ text: String, family: Family, spaced: SpacedNames = .ask) -> ImportReading {
+        var r = TextReader(family: family, spaced: spaced)
+        r.run(text)
+        return r.reading
+    }
+
+    var reading = ImportReading()
+    let family: Family, spaced: SpacedNames
+    let tokenizer: Tokenizer
+    private let familyKeys: Set<String>, titleWords: Set<String>
+    var line = 0
+    /// Tables name every father without his own father; equal names then share one entry.
+    var internSingles = false
+
+    init(family: Family, spaced: SpacedNames) {
+        self.family = family; self.spaced = spaced
+        let keys = Set(family.allPeople.map { Letters.key($0.name) }); familyKeys = keys
+        titleWords = Set(Letters.words(Lineage.arabicFamily(family.title)) + Letters.words(Lineage.surname(family.title) ?? "")).subtracting(["ال", "ailesi", "family"])
+        tokenizer = Tokenizer(language: family.language, known: { keys.contains($0) || KnownNames.isKnown($0) })
+    }
+    func known(_ key: String) -> Bool { familyKeys.contains(key) || KnownNames.isKnown(key) }
+
+    // MARK: a named person
+    struct Mention {
+        var name = "", sex: Sex?, dead = false, birth: LifeDate?, death: LifeDate?, note = "", mother: String?
+        /// Fathers, nearest first.
+        var up: [Mention] = []
+        var key: String { Letters.key(name) }
+        mutating func add(note n: String) { if !n.isEmpty { note += (note.isEmpty ? "" : "، ") + n } }
+        mutating func take(_ k: Token.Kind) {
+            switch k {
+            case .dead: dead = true
+            case .born(let d): birth = d
+            case .died(let d): death = d; dead = true
+            case .date(let d): if dead { death = d } else { birth = d }
+            case .remark(let d): if d { dead = true }
+            default: break
+            }
+        }
+    }
+    enum Chunk { case person(Mention), spaced([String]), sibling(Mention), nothing, wife, mother(String), prose }
+
+    // MARK: 1. lines
+    private mutating func run(_ text: String) {
+        let lines = Letters.plain(text.precomposedStringWithCanonicalMapping).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        allOnes = !lines.prefix(TextReader.maxLines).contains { l in let m = Mark(String(l.prefix(24))); return m.path.count == 1 && m.path[0] > 1 }
+        var sender: String?
+        for (i, raw) in lines.enumerated() {
+            line = i + 1
+            if i >= TextReader.maxLines || raw.count > TextReader.maxLength || reading.entries.count >= Family.maxPeople { skip(String(raw.prefix(80)), .tooMuch); if i >= TextReader.maxLines { break }; continue }
+            var s = String(raw)
+            switch WhatsApp.strip(s) {
+            case .none: break
+            case .system: continue
+            case .message(let who, let rest): if who != sender { stack = []; sender = who }; s = rest
+            }
+            if WhatsApp.isPlaceholder(s) { continue }
+            nested = s.contains("&") && lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map { let a = Mark(s), b = Mark(String($0)); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false
+            read(line: s)
+            gap = s.allSatisfy(\.isWhitespace)
+        }
+        finish()
+    }
+    mutating func skip(_ t: String, _ r: SkippedLine.Reason) { reading.skipped.append(SkippedLine(line: line, text: Letters.clean(t), reason: r)) }
+
+    /// Blanks, bullets and numbers at the start of a line.
+    struct Mark {
+        enum Style: Equatable { case none, bullet(Character), number, letter }
+        var indent = 0, style = Style.none, path: [Int] = [], rest = ""
+        init(_ s: String) {
+            var c = Array(s)[...]
+            func blanks() { while let f = c.first { if f == "\t" { indent += 4 } else if "|`+\\".contains(f), c.dropFirst().first.map({ "_-─ |".contains($0) }) ?? false { indent += 1; c.removeFirst(); while let g = c.first, "_-─".contains(g) { indent += 1; c.removeFirst() }; continue } else if f == " " || "│├└─┌┐╰╭┃━".contains(f) { indent += 1 } else { break }; c.removeFirst() } }
+            // letters that belong to the frame of the message, not to the name
+            while let l = c.last, l.isWhitespace { c.removeLast() }
+            blanks()
+            guard let f = c.first else { return }
+            if f.isASCII, f.isNumber || (f == "(" && c.dropFirst().first?.isNumber == true && c.dropFirst().first?.isASCII == true) {
+                var k = c; let wrapped = f == "("; if wrapped { k.removeFirst() }
+                var parts: [Int] = [], digits = ""
+                func close() { if let v = Int(digits), digits.count <= 3 { parts.append(v) } else if !digits.isEmpty { parts.append(-1) }; digits = "" }
+                var end = k
+                while let x = k.first {
+                    if x.isASCII, x.isNumber { digits.append(x); k.removeFirst(); if k.first.map({ !($0.isASCII && $0.isNumber) }) ?? true { close(); end = k } }
+                    else if ".-/_".contains(x), k.dropFirst().first.map({ $0.isASCII && $0.isNumber }) ?? false { k.removeFirst() } else { break }
+                }
+                k = end
+                var sign = false
+                while let x = k.first, ".-)ـ–—:/،,°".contains(x) || x.unicodeScalars.contains(where: { $0.value == 0x20E3 }) { k.removeFirst(); sign = true }
+                let gap = k.first == " " || k.first == "\t"
+                if !parts.isEmpty, !parts.contains(-1), parts.count <= 12, sign || wrapped || gap || (k.first?.isLetter ?? false) {
+                    while k.first == " " || k.first == "\t" { k.removeFirst() }
+                    // «3 أبناء» and "12 Recep 1375" are not numbered names
+                    let next = Letters.fold(String(k.prefix { $0.isLetter }))
+                    if sign || wrapped || parts.count > 1 || !(Words.fill[next] != nil || Words.kids[next] != nil || Words.turkishKid.contains(next) || Words.siblings.contains(next) || Hijri.monthNumbers[next] != nil || Words.era.contains(next)) { style = .number; path = parts; c = k }
+                }
+            } else if "-–—•·*▪◦●○►▶→✓√+>~■□◆◇★☆✦➤➢❖⁃‣.ـ,،=".contains(f) || (f.unicodeScalars.first!.properties.isEmoji && !f.isNumber) {
+                var k = c, n = 0
+                while k.first == f { k.removeFirst(); n += 1 }
+                if f != "*" || n > 1 || k.first == " " {
+                    if !(f == "." && n > 3) { indent += (n - 1) * 2 }
+                    style = .bullet(f); while let x = k.first, x == " " || x == "\t" || "-–•.".contains(x) || (x.unicodeScalars.first!.properties.isEmoji && !x.isNumber && !x.isASCII) { k.removeFirst() }; c = k
+                }
+            } else if f.isLetter, c.count > 2 {
+                // «أ- ناصر», "a) Nasuh"
+                let k = c.dropFirst(); if let x = k.first, x == ")" || x == "-" || (x == "." && "أابجدهوزabcdefgh".contains(f) && k.dropFirst().first == " "), !"dDöÖtT".contains(f) || x != "." { style = .letter; c = k.dropFirst(); while c.first == " " { c.removeFirst() } }
+            }
+            rest = String(c)
+        }
+    }
+
+    // MARK: 2. the outline
+    struct Level {
+        var indent: Int, style: Mark.Style, last: Int, path: [Int]
+        /// The person this line stands for; -1: several, so nobody can be said to be the father of the lines below.
+        var entry: Int
+        /// The line ended with a colon: names follow, even at the same margin.
+        var open = false
+        var label = false, sex: Sex?, grand = false, mother: String?
+        var kids: (indent: Int, style: Mark.Style)?, plainKids = 0, namedKids = 0
+        /// Place in `reading.either`, if the father is one of two men.
+        var either: Int?
+    }
+    private var stack: [Level] = [], paths: [[Int]: Int] = [:], allOnes = false
+
+    /// Finds the level a line belongs to, drops deeper ones, and gives back where its father stands in the stack (-1: no father known).
+    private mutating func enter(_ m: Mark, heading: Bool = false, explicit: Bool = false) -> Int {
+        if m.path.count > 1 {
+            while let t = stack.last, t.path.isEmpty ? !t.open : t.path.count >= m.path.count { stack.removeLast() }
+            if let t = stack.last, t.path == Array(m.path.dropLast()) { return stack.count - 1 }
+            if let e = paths[Array(m.path.dropLast())] { stack.append(Level(indent: m.indent, style: .number, last: 0, path: Array(m.path.dropLast()), entry: e)) }
+            return stack.count - 1
+        }
+        var i = stack.count - 1
+        while i >= 0 {
+            let l = stack[i]
+            if m.indent > l.indent { break }
+            if m.indent == l.indent {
+                if explicit, l.style == .none, m.style == .none { i -= 1; continue }                 // «أبناء خالد» ends whatever stood open at this margin
+                if l.style == m.style {
+                    if l.open && (l.kids == nil || (l.kids!.indent == m.indent && l.kids!.style == m.style)) && !heading { break }
+                    if m.style == .number, !allOnes, l.last + 1 != m.path[0] {
+                        if m.path[0] == 1, i == stack.count - 1 { break }                                                  // counting starts again: one step deeper
+                        if stack[..<i].contains(where: { $0.indent == m.indent && $0.style == .number && $0.last + 1 == m.path[0] }) { i -= 1; continue }
+                    }
+                    i -= 1; break
+                }
+                if !stack[..<i].contains(where: { $0.indent == m.indent && $0.style == m.style }) { break }        // a new kind of mark: one step deeper
+            }
+            i -= 1
+        }
+        stack.removeSubrange((i + 1)...)
+        if i >= 0, stack[i].kids == nil { stack[i].kids = (m.indent, m.style) }
+        return i
+    }
+    private mutating func push(_ m: Mark, _ entry: Int, open: Bool = false, label: Bool = false, sex: Sex? = nil, grand: Bool = false) {
+        stack.append(Level(indent: m.indent, style: m.style, last: m.path.last ?? 0, path: m.path, entry: entry, open: open, label: label, sex: sex, grand: grand, mother: open ? wife : nil))
+        if wife != nil, entry >= 0 { husband = entry }
+        if !m.path.isEmpty, entry >= 0 { paths[m.path] = entry; reading.numbers[entry] = m.path.map(String.init).joined(separator: ".") }
+    }
+    /// Father, sex and mother that a place in the stack gives to a child.
+    private func father(_ i: Int) -> (id: Int?, sex: Sex?, mother: String?) { guard i >= 0, stack[i].entry >= 0, !stack[i].grand else { return (nil, i >= 0 ? stack[i].sex : nil, nil) }; return (stack[i].entry, stack[i].sex, stack[i].mother) }
+
+    // MARK: 3. entries
+    /// Lineages written before. In a text one is only the same man as long as nobody else of his name was listed since.
+    private var chains: [String: (entry: Int, count: Int)] = [:]
+    private var named: [String: Int] = [:]          // father and name: entry
+    private var counts: [String: Int] = [:]         // listed people with this name
+    /// Under «الجيل الثالث» every father is one of the second generation.
+    private var generation: Int?, ofGeneration: [Int: [Int]] = [:]
+    private var list = 0
+    mutating func store(_ m: Mention, father: Int?, reference: Bool) -> Int {
+        let id = reading.entries.count
+        reading.entries.append(ImportEntry(id: id, name: m.name, isReference: reference, sex: m.sex, passedAway: m.dead || m.death != nil, birth: m.birth, death: m.death, note: m.note, mother: m.mother, father: father, line: line))
+        if let f = father, named["\(f)|\(m.key)"] == nil { named["\(f)|\(m.key)"] = id }
+        if !reference { counts[m.key, default: 0] += 1 }
+        return id
+    }
+    /// Entry of a man who is only mentioned. The same full lineage always gives the same entry.
+    mutating func reference(_ m: Mention, _ up: ArraySlice<Mention>) -> Int {
+        let line = [m] + up, path = line.map(\.key).joined(separator: "<"), single = up.isEmpty && !internSingles, count = internSingles ? 0 : counts[m.key] ?? 0
+        // Only the same whole lineage is the same man: the راشد in «علي بن راشد» need not be the one in «سعد بن راشد».
+        if !single, let c = chains[path], c.count == count {
+            var a: Int? = c.entry; for x in line { guard let k = a else { break }; if x.dead { reading.entries[k].passedAway = true }; a = reading.entries[k].father }
+            return c.entry
+        }
+        var father: Int?
+        for x in line.reversed() { father = store(x, father: father, reference: true) }
+        if !single { chains[path] = (father!, count) }
+        return father!
+    }
+    /// A listed person below `parent` (nil: father unknown unless the name brings him along).
+    @discardableResult mutating func add(_ m0: Mention, below parent: Int?, sex: Sex? = nil, mother: String? = nil) -> Int {
+        var m = m0; m.sex = m.sex ?? sex; m.mother = m.mother ?? mother
+        if let g = generation, parent == nil {
+            let fit = (ofGeneration[g - 1] ?? []).filter { i in
+                var a: Int? = i; for x in m.up { guard let k = a else { break }; if Letters.key(reading.entries[k].name) != x.key { return false }; a = reading.entries[k].father }; return true
+            }
+            let e = fit.count == 1 ? store(m, father: fit[0], reference: false) : m.up.first.map { f in store(m, father: reference(f, m.up.dropFirst()), reference: false) } ?? store(m, father: nil, reference: false)
+            ofGeneration[g, default: []].append(e); return e
+        }
+        guard let f = m.up.first else { return store(m, father: parent, reference: false) }
+        if let p = parent {
+            // «أبناء ناصر:» and then «سعد بن ناصر»: the father is the one of the heading
+            let e = reading.entries[p]
+            if Letters.key(e.name) == f.key {
+                var a = e.father, same = true
+                for x in m.up.dropFirst() { guard let i = a else { break }; if Letters.key(reading.entries[i].name) != x.key { same = false; break }; a = reading.entries[i].father }
+                let open = stack.last.map { $0.entry == p && $0.open } ?? false
+                if same, open || !m.up.dropFirst().isEmpty || counts[f.key, default: 0] < 2 { if f.dead { reading.entries[p].passedAway = true }
+                    // «حميد بن خلفان» after حميد was listed among the sons of خلفان
+                    if let q = named["\(p)|\(m.key)"], !reading.entries[q].isReference { note(m, q); if reading.entries[q].note.isEmpty { reading.entries[q].note = m.note }; return q }
+                    return store(m, father: p, reference: false)
+                }
+            }
+            // «ذرية ناصر:» and then «فهد بن راشد» with راشد already listed below him
+            if let q = named["\(p)|\(f.key)"], m.up.count == 1 { return store(m, father: q, reference: false) }
+        }
+        let r = reference(f, m.up.dropFirst()), e = store(m, father: r, reference: false)
+        reading.restated.insert(e); return e
+    }
+
+    // MARK: 4. one line
+    private mutating func read(line s: String) {
+        let m = Mark(s)
+        var t = plainForm(tokenizer.tokens(m.rest))
+        if let j = wife(t) {
+            let end = t[(j + 1)...].firstIndex { if case .comma = $0.kind { return true }; return $0.isColon } ?? t.count
+            skip(s, .wife); t.removeSubrange(j..<end)
+        }
+        guard t.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) else {
+            if t.contains(where: { !$0.isSeparator && !$0.isNumber && !$0.isColon }), let e = lastListed { for x in t { reading.entries[e].take(x.kind) } } else if t.contains(where: \.isNumber) { skip(s, .notNames) }
+            return
+        }
+        if let f = t.first(where: \.isWord), ["اما", "واما"].contains(f.key), t.count > 1 { t.removeFirst(t.firstIndex(where: \.isWord)! + 1); about = true } else { about = false }
+        t = married(withoutTalk(t))
+        if childless(t, m, s) { return }
+        let w = t.filter(\.isWord)
+        if isTitle(w, t) || isProse(w, t) || s.contains("://") { skip(s, .notNames); return }
+        if let c = t.firstIndex(where: \.isColon), c > 0 { withColon(Array(t[..<c]), Array(t[(c + 1)...]), m, s) } else { plain(t.first?.isColon == true ? Array(t.dropFirst()) : t, m, s) }
+    }
+    /// "Nasuh ∞ Hatice", or "Hamdi & Emine" with their children on the lines below: where the wife begins.
+    private func wife(_ t: [Token]) -> Int? {
+        if let j = t.firstIndex(where: { if case .married = $0.kind { return true }; return false }) { return j }
+        // "Mustafa'nın eşi Hatice, çocukları: …"
+        if let j = t.indices.dropFirst().first(where: { t[$0].isWord && Words.wife.contains(t[$0].key) }), let c = t[j...].firstIndex(where: \.isSeparator), t[..<j].contains(where: \.isWord), t[c...].contains(where: { $0.isWord && Words.kids[$0.key] != nil }) { return j }
+        guard nested, !t.contains(where: \.isColon) else { return nil }
+        let c = t.indices.filter { if case .comma = t[$0].kind { return true }; return false }
+        guard let j = c.only, t[j].text == "&", let a = t[..<j].first(where: \.isWord), let b = t[(j + 1)...].first(where: \.isWord), KnownNames.isFemale(b.key), !KnownNames.isFemale(a.key) else { return nil }
+        return j
+    }
+    /// Brings spoken forms to the ones the rest understands: "Mehmet’in 3 oğlu 1 kızı var" → "Mehmet’in çocukları", «الجد سعيد» → «سعيد».
+    private func plainForm(_ t0: [Token]) -> [Token] {
+        var t = t0
+        func word(_ i: Int) -> String { t.indices.contains(i) && t[i].isWord ? t[i].key : "" }
+        // "Nasuh dedenin çocukları", "Raşit amca", "Osman'ın tek oğlu"
+        var i = 1
+        while i < t.count {
+            if !word(i - 1).isEmpty, !Letters.hasArabic(t[i].text), Words.turkishKin.contains(word(i)) { t.remove(at: i); t[i - 1].genitive = true; continue }
+            if !word(i - 1).isEmpty, Words.turkishKinPlain.contains(word(i)), t[i].text.first!.isLowercase, !Words.founder.contains(word(i - 1)), !Words.greatest.contains(word(i - 1)) { t.remove(at: i); continue }
+            if t[i - 1].genitive, Words.turkishOrder.contains(word(i)), i + 1 < t.count, t[(i + 1)...].contains(where: { $0.isWord && Words.turkishKid.contains($0.key) }) { t.remove(at: i); continue }
+            i += 1
+        }
+        // "Fatmanın çocukları": the apostrophe is often left out
+        for i in t.indices.dropLast() where ["olanlar", "olan", "dogan", "doganlar", "olma", "dogma"].contains(word(i + 1)) {          // "Mehmet’ten olanlar: …"
+            let p = t[i].text.split(separator: "'"); if p.count == 2, ["ten", "tan", "den", "dan"].contains(p[1].lowercased()) { t[i].text = String(p[0]); t[i].key = Letters.fold(t[i].text); t[i].genitive = true; t[i + 1] = Token(kind: .word, text: "çocukları", key: "cocuklari", blank: true) }
+        }
+        if let c = t.firstIndex(where: \.isColon), c > 2, Words.turkishKid.contains(word(c - 1)), t[c - 2].isNumber { t.replaceSubrange((c - 2)..<c, with: [Token(kind: .word, text: "çocukları", key: "cocuklari", blank: true)]) }          // "Ali 2 çocuk: …"
+        for i in t.indices where t[i].isWord && !t[i].genitive && i + 1 < t.count && !Letters.hasArabic(t[i].text) {
+            var j = i + 1; while j < t.count, t[j].isNumber || Words.fill[word(j)] != nil { j += 1 }
+            guard Words.turkishKid.contains(word(j)), let s = bareName(t[i]) else { continue }
+            t[i].text = s; t[i].key = Letters.fold(s); t[i].genitive = true
+        }
+        // "3 oğlu 1 kızı var", "had 3 sons and 2 daughters"
+        func counted(from a: Int, _ kids: Set<String>, until end: Set<String>) -> (end: Int, boys: Bool, girls: Bool)? {
+            var j = a, boys = false, girls = false, n = 0
+            while j < t.count, !end.contains(word(j)) || end.isEmpty {
+                let w = word(j)
+                if kids.contains(w) { n += 1; if ["oglu", "ogullari", "oglan", "erkek", "sons", "son"].contains(w) { boys = true } else if ["kizi", "kizlari", "kiz", "daughters", "daughter"].contains(w) { girls = true } else { boys = true; girls = true } }
+                else if !(t[j].isNumber || t[j].isSeparator || Words.conj.contains(w) || Words.fill[w] != nil) { break }
+                j += 1
+            }
+            return n == 0 || (!end.isEmpty && !end.contains(word(j))) ? nil : (j, boys, girls)
+        }
+        func put(_ r: Range<Int>, _ c: (end: Int, boys: Bool, girls: Bool)) { let w = c.boys == c.girls ? "çocukları" : c.boys ? "oğulları" : "kızları"; t.replaceSubrange(r, with: [Token(kind: .word, text: w, key: Letters.fold(w), blank: true)]) }
+        if let g = t.firstIndex(where: \.genitive), let c = counted(from: g + 1, Words.turkishKid, until: Words.turkishWere) { put((g + 1)..<(c.end + 1), c) }
+        else if t.first?.isNumber == true, let c = counted(from: 0, Words.turkishKid, until: Words.turkishWere) { put(0..<(c.end + 1), c) }          // "3 oğlu olmuş: …"
+        else if let h = t.firstIndex(where: { $0.isWord && ["had", "has"].contains($0.key) }), h > 0, let c = counted(from: h + 1, Words.englishKid, until: []), !(1..<h).contains(where: { t[$0].isSeparator }) { put(h..<c.end, c) }
+        // "Sheikha is the daughter of Saeed", "Kaan, Osman'ın oğlu"
+        if let k = t.indices.first(where: { ["son", "daughter"].contains(word($0)) && word($0 + 1) == "of" && !word($0 + 2).isEmpty }), k > 1 {
+            var a = k; while a > 1, ["is", "was", "the", "a"].contains(word(a - 1)) { a -= 1 }
+            if a < k { let w = word(k) == "son" ? "bin" : "bint"; t.replaceSubrange(a...(k + 1), with: [Token(kind: .word, text: w, key: w, blank: true)]) }
+        }
+        if t.count > 2, let l = t.last, ["oglu", "ogludur", "kizi", "kizidir"].contains(l.key), let g = t.firstIndex(where: \.genitive), g > 0, t[g...].dropLast().allSatisfy({ $0.isWord }), l.key.hasSuffix("dur") || l.key.hasSuffix("dir") || { if case .comma = t[g - 1].kind { return true }; return false }() {
+            let w = l.key.hasPrefix("og") ? "bin" : "bint"; var name = Array(t[..<g]), father = Array(t[g...].dropLast())
+            if let c = name.last, !c.isWord { name.removeLast() }
+            father[0].genitive = false; t = name + [Token(kind: .word, text: w, key: w, blank: true)] + father
+        }
+        // "5 kardeştiler"
+        if let i = t.indices.dropFirst().first(where: { Words.siblings.contains(word($0)) && t[$0 - 1].isNumber }) { t.removeSubrange((i - 1)...i) }
+        // "Babamın adı Hüseyin", «جدي اسمه صالح», «الجد سعيد», "My grandfather Ibrahim"
+        if ["my", "our"].contains(word(0)), Words.kids[word(1)] != nil { t.removeFirst() }
+        var founder = false
+        while let i = t.firstIndex(where: \.isWord), Words.greatest.contains(word(i)), Words.founder.contains(word(i + 1)), !word(i + 2).isEmpty { t.remove(at: i) }
+        while let i = t.firstIndex(where: \.isWord), !word(i + 1).isEmpty, !Words.sonJoin.contains(word(i + 1)), !Words.greatest.contains(word(i + 1)), Words.kids[word(i + 1)] == nil {
+            let named = Words.isNamed.contains(word(i + 1))
+            if named, Words.kinOf.contains(word(i)) || Words.kin.contains(word(i)), !word(i + 2).isEmpty { t.removeSubrange(i...(i + 1)); if ["is", "was"].contains(word(i)) { t.remove(at: i) }; founder = true }
+            else if !named, Words.founder.contains(word(i)) || (Words.kin.contains(word(i)) && !["ابي", "father", "uncle"].contains(word(i))) { t.remove(at: i); founder = true }
+            else { break }
+        }
+        // "Dedemiz Hamdi Trabzon’dan gelmiş."
+        if founder, !t.contains(where: { if case .comma = $0.kind { return true }; return $0.isColon }), kidsWord(t) == nil, let j = t.indices.dropFirst().first(where: { t[$0].isWord && (t[$0].text.contains("'") || Words.story.contains(t[$0].key)) }) { t.removeSubrange(j...) }
+        return t
+    }
+    /// Fatmanın → Fatma, Recebin → Recep, if that is a name we know or the text has used.
+    private func bareName(_ x: Token) -> String? {
+        let k = Array(x.key), s = Array(x.text)
+        guard k.count == s.count, k.count > 4, !known(x.key), counts[x.key] == nil else { return nil }
+        for (n, vowel) in [(3, true), (2, false)] where ["in", "un"].contains(String(k.suffix(2))) {
+            if vowel && k[k.count - 3] != "n" { continue }
+            let a = k.dropLast(n), b = String(s.dropLast(n)); guard let l = a.last, "aeiou".contains(l) == vowel, a.count > 1 else { continue }
+            func fits(_ q: String) -> Bool { known(q) || counts[q] != nil }
+            if fits(String(a)) { return b }
+            if let h = ["b": "p", "d": "t", "c": "ç", "g": "k"][String(l)], fits(String(a.dropLast()) + Letters.fold(h)) { return String(b.dropLast()) + h }
+        }
+        return nil
+    }
+    /// «هذي أسماء عيال جدي صالح» → «عيال صالح», «نسيت علي، عياله: …» → «علي، عياله: …»
+    private func withoutTalk(_ t: [Token]) -> [Token] {
+        guard !t.contains(where: { if case .stop = $0.kind { return "?؟".contains($0.text) }; return false }), let k = kidsWord(t) else { return t }
+        var o = t; let end = k.end
+        if k.kids.form == .construct {
+            while end < o.count, o[end].isWord, Words.kin.contains(o[end].key), o[(end + 1)...].contains(where: \.isWord), !o[..<(end + 1)].contains(where: \.isColon) { o.remove(at: end) }
+            if t[..<k.at].allSatisfy({ !$0.isWord || Words.prose.contains($0.key) || Words.lead.contains($0.key) }) { o.removeFirst(k.at) }
+        } else {
+            var n = 0; while n < k.at, o[n].isSeparator || o[n].key == "الله" || Words.prose.contains(o[n].key) || Words.lead.contains(o[n].key) || (n > 0 && Words.kin.contains(o[n].key)) { n += 1 }
+            if n < k.at { o.removeFirst(n) }
+        }
+        return o
+    }
+    /// «ناصر تزوج من نورة وأنجبت له: …»: the children stand below ناصر and their mother is نورة.
+    private mutating func married(_ t: [Token]) -> [Token] {
+        wife = nil
+        guard let a = t.firstIndex(where: { $0.isWord && Words.married.contains($0.key) }), let k = kidsWord(t), k.at > a, k.kids.form != .construct else { return t }
+        let w = t[(a + 1)..<k.at].filter { $0.isWord && !["من", "ايضا", "ثم"].contains($0.key) }.prefix { !Words.bore.contains($0.key) }
+        if !w.isEmpty { wife = w.map(\.text).joined(separator: " ") }
+        // «وتزوج من سارة وأنجبت له: …» without a name goes on with the man of the line about his other wife
+        if !t[..<a].contains(where: \.isWord), let h = husband, let i = stack.lastIndex(where: { $0.entry == h }) { stack.removeSubrange((i + 1)...) }
+        return Array(t[..<a]) + Array(t[k.at...])
+    }
+    /// Mother of the names this line speaks of; the line starts with «وأما».
+    private var wife: String?, husband: Int?, about = false
+    /// «أبناء خالد: لا يوجد», "Kemal'in çocuğu yok": says something about a man who is named elsewhere.
+    private mutating func childless(_ t: [Token], _ m: Mark, _ s: String) -> Bool {
+        guard let r = t.first(where: { if case .remark = $0.kind { return Words.childless.contains(Letters.words($0.text)) }; return false }) else { return false }
+        let c = chunks(strip(t.filter { x in if case .remark = x.kind { return false }; return !(x.isWord && (Words.kids[x.key] != nil || Words.lead.contains(x.key))) && !x.isColon && !x.isSeparator }))
+        guard c.count == 1, case .person(let p) = c[0] else { return false }
+        let same = reading.entries.filter { !$0.isReference && Letters.key($0.name) == p.key }
+        let about = self.about || t.contains { $0.isColon || $0.genitive || ($0.isWord && Words.kids[$0.key] != nil) }
+        var next = self; let place = next.enter(m)          // where the line would stand as a name of its own
+        guard about || (m.style == .none && !same.isEmpty && (next.father(place).id == nil || gap && m.indent == next.stack[place].indent)) else { return false }
+        if same.count == 1, !["لا", "yok", "none"].contains(Letters.words(r.text)[0]) || Letters.words(r.text).count > 2 { if reading.entries[same[0].id].note.isEmpty { reading.entries[same[0].id].note = r.text } } else if same.isEmpty { skip(s, .notNames) }
+        return true
+    }
+    /// The line before was empty.
+    private var gap = false
+    /// The line below is one step deeper (only looked up for «&»).
+    private var nested = false
+    private var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
+
+    private func isTitle(_ w: [Token], _ t: [Token]) -> Bool {
+        guard let f = w.first else { return false }
+        if t.contains(where: { $0.isSeparator && !$0.isDash }) { return false }
+        if f.key == "ال", w.count <= 3 { return true }
+        if Words.title.contains(f.key), !w.contains(where: { Words.kids[$0.key] != nil }) { return true }
+        return w.count > 1 && Words.titleEnd.contains(w.last!.key) && !t.contains(where: \.isColon)
+    }
+    private func isProse(_ w: [Token], _ t: [Token]) -> Bool {
+        let hits = w.filter { Words.prose.contains($0.key) }.count
+        if hits == 0 { return false }
+        // «هذه أسماء أبناء ناصر: راشد، خالد» has a list behind the colon
+        if let c = t.firstIndex(where: \.isColon), t[..<c].contains(where: { Words.kids[$0.key] != nil }) { return false }
+        return hits > 1 || w.count < 8 || t.contains { if case .stop = $0.kind { return "?؟!".contains($0.text) }; return false } || !t.contains(where: \.isSeparator)
+    }
+
+    /// The first word that says "children", with its meaning at this place.
+    private func kidsWord(_ t: [Token]) -> (at: Int, end: Int, kids: Words.Kids)? {
+        for (i, x) in t.enumerated() where x.isWord {
+            let next = i + 1 < t.count && t[i + 1].isWord ? t[i + 1] : nil
+            if x.key == "ابنه", !x.text.hasSuffix("ة"), i > 0 || next != nil { return (i, i + 1, Words.Kids(form: .possessive, sex: .male)) }                                   // «ناصر ابنه راشد»
+            if x.key == "ولده" || x.key == "بنته", next != nil || i > 0 { return (i, i + 1, Words.Kids(form: .possessive, sex: x.key == "بنته" ? .female : .male)) }
+            if i == 0, x.key == "ابن" || x.key == "بنت" || x.key == "ولد" || (x.key == "ابنه" && x.text.hasSuffix("ة")), next != nil, !t.contains(where: { Words.sonJoin.contains($0.key) && $0.key == "بن" }) || t.contains(where: \.isColon) { return (0, 1, Words.Kids(form: .construct, sex: x.key == "ابن" || x.key == "ولد" ? .male : .female)) }
+            guard var k = Words.kids[x.key] ?? (i == 0 && x.key.first == "و" ? Words.kids[String(x.key.dropFirst())] : nil) else { continue }
+            if k.form == .construct {
+                // «أبناء المرحوم ناصر»
+                if next == nil, i + 2 < t.count, case .dead(_, before: true) = t[i + 1].kind, t[i + 2].isWord { return (i, i + 1, k) }
+                // «بنات» alone, or «وله ٣ أبناء»
+                if next == nil { if i == 0 { k = Words.Kids(form: .label, sex: k.sex, grand: k.grand); return (i, i + 1, k) }; continue }
+                // «أبناء الشيخ ناصر», «أولاد وبنات ناصر»
+                var e = i + 1
+                while e < t.count, t[e].isWord, let k2 = Words.kids[t[e].key] ?? Words.kids[String(t[e].key.dropFirst())], k2.form == .construct { e += 1; k.sex = nil }
+                return (i, e, k)
+            }
+            if next?.key == "of" { return (i, i + 2, Words.Kids(form: .construct, sex: k.sex, grand: k.grand)) }
+            if k.form == .label, i > 0 {
+                if t[i - 1].genitive || ["his", "her", "their", "erkek", "kiz"].contains(t[i - 1].key) { return (i, i + 1, Words.Kids(form: .possessive, sex: k.sex, grand: k.grand)) }
+                if ["kiz", "kizlar", "erkek", "erkekler", "kids", "sons"].contains(x.key) { continue }
+                k = Words.Kids(form: .possessive, sex: k.sex, grand: k.grand)
+            }
+            if k.form == .label, ["kiz", "erkek"].contains(x.key) {
+                if let n = next, ["cocuklari", "cocuklar", "evlatlari", "kardesler"].contains(n.key) { return (i, i + 2, k) }
+                if next != nil { continue }
+            }
+            return (i, i + 1, k)
+        }
+        return nil
+    }
+
+    private mutating func withColon(_ l: [Token], _ r: [Token], _ m: Mark, _ s: String) {
+        let w = l.filter(\.isWord), rest = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
+        if w.count > 1, w.contains(where: { Words.nameLabel.contains($0.key) }), w.allSatisfy({ Words.nameLabel.contains($0.key) || Words.greatest.contains($0.key) }) { if rest { plain(r, m, s) }; return }
+        if w.count == 1 || (w.count == 2 && l.first?.isWord == true && Words.nameLabel.union(Words.fatherLabel).contains(w[0].key)), let k = w.first?.key {
+            if Words.nameLabel.contains(k) { if rest { plain(r, m, s) }; return }
+            if Words.fatherLabel.contains(k), let e = lastListed, reading.entries[e].father == nil, case .person(let p)? = chunks(r).first { let f = reference(p, p.up[...]); reading.entries[e].father = f; return }
+        }
+        if let k = w.first?.key, Words.wife.contains(k) { skip(s, .wife); return }
+        if let k = w.first?.key, Words.mother.contains(k), w.count <= 2 { if case .person(let p)? = chunks(r).first { motherLine(p.name, k) }; return }
+        if w.contains(where: { Words.generation.contains($0.key) }), w.count <= 3, kidsWord(l) == nil {
+            // «الجيل الثالث: …» says nothing about the fathers
+            stack = []; generation = TableReader.generation(w.map(\.key)); if rest { plain(r, m, s) }; return
+        }
+        if let k = kidsWord(l) {
+            let before = strip(Array(l[..<k.at])), after = strip(Array(l[k.end...]))
+            switch k.kids.form {
+            case .construct:
+                guard case .person(let p)? = chunks(after).last else { skip(s, .noName); return }
+                heading(p, r, m, k.kids, explicit: true)
+            case .possessive, .label:
+                if before.contains(where: \.isWord), case .person(let p)? = chunks(before).last { heading(p, r, m, k.kids, explicit: false) } else { label(k.kids, r, m, s) }
+            }
+            return
+        }
+        // "Nasuh oğlu:" "Nasuh’un kızı:"
+        if w.count > 1, let e = l.last(where: \.isWord), [Words.turkishSon, Words.turkishDaughter, "son", "daughter"].contains(e.key), let at = l.lastIndex(where: \.isWord), case .person(let p)? = chunks(Array(l[..<at])).last {
+            heading(p, r, m, Words.Kids(form: .possessive, sex: e.key == Words.turkishSon || e.key == "son" ? .male : .female), explicit: true); return
+        }
+        let c = chunks(l)
+        guard c.count == 1, case .person(let p)? = c.first else {
+            if case .spaced(let u)? = c.first, c.count == 1 { unread(u, nil) } else { skip(s, .notNames) }
+            return
+        }
+        heading(p, r, m, Words.Kids(form: .possessive), explicit: false)
+    }
+
+    /// A father and his children: on the same line (`r`), or on the lines that follow.
+    private mutating func heading(_ p: Mention, _ r: [Token], _ m: Mark, _ k: Words.Kids, explicit: Bool) {
+        let inline = r.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }
+        // «ذرية ناصر بن سعد» and on the next line «ناصر، أبناؤه: …»
+        let titled = !explicit && p.up.isEmpty ? stack.last.flatMap { $0.open && $0.kids == nil && $0.entry >= 0 && Letters.key(reading.entries[$0.entry].name) == p.key ? $0.entry : nil } : nil
+        let at = enter(m, heading: explicit || !inline, explicit: explicit)
+        var entry: Int
+        let f = father(at)
+        if let q = titled { entry = q; note(p, q) }
+        else if !explicit, let q = f.id, p.up.isEmpty, let same = named["\(q)|\(p.key)"] { entry = same; note(p, same) }
+        else if !explicit, let q = f.id, p.up.first.map({ $0.key == Letters.key(reading.entries[q].name) }) ?? true, stack[at].plainKids == 0 || m.indent > stack[at].indent || m.style != .none {
+            entry = add(p, below: q, sex: f.sex, mother: f.mother); stack[at].namedKids += 1
+        } else { entry = reference(p, p.up[...]); if !explicit, f.id == nil, p.up.isEmpty { peer([entry], m) } }
+        if explicit { list += 1; generation = nil }
+        reading.headings.insert(entry)
+        if outer.map({ named["\($0)|\(p.key)"] == nil }) ?? true { outer = entry }
+        if k.grand { entry = -1 }
+        push(m, entry, open: !inline, sex: inline ? nil : k.sex)
+        if inline { list(r, father: entry < 0 ? nil : entry, sex: k.sex, mother: wife, line: "") }
+    }
+    private mutating func peer(_ e: [Int], _ m: Mark) {
+        guard m.style != .none, m.path.count < 2 else { return }
+        if m.path == [1], !allOnes { list += 1 }
+        for x in e { reading.peers[x] = list }
+    }
+    private mutating func brothers(_ e: [Int]) { let e = e.filter { reading.entries[$0].father == nil }; if e.count > 1 { list += 1; for x in e { reading.peers[x] = list } } }
+    private mutating func note(_ p: Mention, _ e: Int) { if p.dead || p.death != nil { reading.entries[e].passedAway = true }; reading.entries[e].birth = reading.entries[e].birth ?? p.birth; reading.entries[e].death = reading.entries[e].death ?? p.death }
+
+    /// «البنات: نورة، سارة», «وله راشد وخالد»: children of the person the lines before were about.
+    private mutating func label(_ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
+        if let i = stack.lastIndex(where: { $0.label && $0.indent == m.indent && $0.sex != k.sex }), m.indent <= stack.last!.indent { stack.removeSubrange((i + 1)...); let e = stack[i].entry; stack.removeLast(); subject(e, k, r, m, s); return }
+        // «البنات: …» after «راشد، أولاده: …»: his daughters, or those of the man whose sons were listed before?
+        if k.form == .label, stack.count == 1, !stack[0].open, let e = stack.last?.entry, e >= 0, let o = outer, o != e, named["\(o)|\(Letters.key(reading.entries[e].name))"] != nil {
+            reading.either.append(.init(children: r.contains(where: \.isWord) ? list(r, father: nil, sex: k.sex, line: s) : [], fathers: [e, o]))
+            if !r.contains(where: \.isWord) { push(m, -1, open: true, label: true, sex: k.sex); stack[stack.count - 1].either = reading.either.count - 1 }
+            return
+        }
+        // «وعنده بنتان» right below «راشد» and «خالد»: خالد, or the father of both?
+        let n = stack.count - 1
+        if n > 0, k.form == .possessive, m.style == .none, stack[n].style == .none, !stack[n].open, stack[n].indent == m.indent, stack[n].entry >= 0, let f = father(n - 1).id, stack[n - 1].open {
+            labelled[f, default: []].insert(stack[n].entry)
+            if stack[n - 1].plainKids > 1, reading.entries[stack[n].entry].father == f {
+                reading.either.append(.init(children: [], fathers: [stack[n].entry, f]))
+                if r.contains(where: \.isWord) { reading.either[reading.either.count - 1].children = list(r, father: nil, sex: k.sex, line: s) }
+                else { push(m, -1, open: true, label: true, sex: k.sex); stack[stack.count - 1].either = reading.either.count - 1 }
+                return
+            }
+        }
+        guard let e = stack.last?.entry else { if r.contains(where: \.isWord) { brothers(list(r, father: nil, sex: k.sex, line: s)) } else { push(m, -1, open: true, label: true, sex: k.sex) }; return }
+        subject(e, k, r, m, s)
+    }
+    private mutating func subject(_ e: Int, _ k: Words.Kids, _ r: [Token], _ m: Mark, _ s: String) {
+        if r.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { list(r, father: e < 0 || k.grand ? nil : e, sex: k.sex, mother: wife, line: s) }
+        else { push(m, k.grand ? -1 : e, open: true, label: true, sex: k.sex) }
+    }
+    /// Children of a list who have a line «وله: …» of their own.
+    private var labelled: [Int: Set<Int>] = [:]
+    /// The father of the last list that was not about one of his own children.
+    private var outer: Int?
+    private mutating func motherLine(_ name: String, _ key: String) {
+        if ["امهم", "امهن", "والدتهم", "anneleri"].contains(key), !stack.isEmpty { let i = stack.lastIndex(where: \.open) ?? stack.count - 1; stack[i].mother = name } else if let e = lastListed { reading.entries[e].mother = name }
+    }
+
+    private mutating func plain(_ t: [Token], _ m: Mark, _ s: String) {
+        if let f = t.first(where: \.isWord), Words.wife.contains(f.key) { skip(s, .wife); return }
+        if t.contains(where: { Words.generation.contains($0.key) }), t.filter(\.isWord).count <= 3, !t.contains(where: \.isSeparator) { stack = []; generation = TableReader.generation(t.map(\.key)); if generation == nil { skip(s, .notNames) }; return }
+        // a chain from father to son: Nasuh > Raşit > Fatih
+        if t.contains(where: \.isArrow) {
+            let p = t.split(whereSeparator: \.isArrow).compactMap { x -> Mention? in if case .person(let p)? = chunks(Array(x)).first { return p } else { return nil } }
+            guard let last = p.last, p.count > 1 else { skip(s, .notNames); return }
+            var c = last; c.up = p.dropLast().reversed(); _ = enter(m); push(m, add(c, below: nil)); return
+        }
+        if let k = kidsWord(t) {
+            let before = strip(Array(t[..<k.at])), after = strip(Array(t[k.end...]))
+            switch k.kids.form {
+            case .construct:
+                if before.contains(where: \.isWord) {
+                    // «سعد وفهد أبناء راشد بن ناصر»
+                    guard case .person(let p)? = chunks(after).first, chunks(after).count == 1 else { skip(s, .notNames); return }
+                    _ = enter(m); let e = reference(p, p.up[...]); push(m, e); list(before, father: e, sex: k.kids.sex, line: s); return
+                }
+                let c = chunks(after)
+                if c.count == 1, case .person(let p) = c[0] { heading(p, [], m, k.kids, explicit: true); return }
+                // «أبناء ناصر راشد وخالد وسعد»: the first name is the father
+                if c.count > 1, case .spaced(let u) = c[0], u.count == 2 {
+                    let cut = firstName(after); heading(Mention(name: u[0]), Array(after[cut...]), m, k.kids, explicit: true); return
+                }
+                if c.count > 1, case .person(let p) = c[0], after.contains(where: \.isSeparator) { let cut = after.firstIndex(where: \.isSeparator)!; heading(p, Array(after[(cut + 1)...]), m, k.kids, explicit: true); return }
+                if case .spaced(let u)? = c.first { unread(["أبناء"] + u, nil) } else { skip(s, .notNames) }
+                return
+            case .possessive, .label:
+                if before.contains(where: \.isWord) {
+                    let c = chunks(before)
+                    if c.count > 1, case .person(let p)? = c.last, let cut = before.lastIndex(where: \.isSeparator), !after.contains(where: \.isWord) { _ = enter(m); let e = reference(p, p.up[...]); push(m, e); list(Array(before[..<cut]), father: e, sex: k.kids.sex, line: s); return }
+                    guard case .person(let p)? = c.last, c.count == 1 else { skip(s, .notNames); return }
+                    heading(p, after, m, k.kids, explicit: false)
+                } else { label(k.kids, after, m, s) }
+                return
+            }
+        }
+        // «ناصر (راشد، خالد)» and «ناصر - راشد، خالد»
+        if let g = t.firstIndex(where: { if case .group(let x) = $0.kind { return x.contains(where: \.isSeparator) && chunks(x).filter({ if case .person = $0 { return true } else { return false } }).count > 1 }; return false }), case .group(let inner) = t[g].kind, !t.contains(where: \.isSeparator), case .person(let p)? = chunks(Array(t[..<g])).first {
+            heading(p, inner, m, Words.Kids(form: .possessive), explicit: false); return
+        }
+        if let d = t.firstIndex(where: \.isDash), t.filter(\.isDash).count == 1, d > 0, t[..<d].allSatisfy({ !$0.isSeparator }), t[(d + 1)...].contains(where: { if case .comma = $0.kind { return true }; return $0.isWord && conjunction($0) }), case let c = chunks(Array(t[..<d])), c.count == 1, case .person(let p) = c[0], t[(d + 1)...].contains(where: \.isWord) {
+            heading(p, Array(t[(d + 1)...]), m, Words.Kids(form: .possessive), explicit: false); return
+        }
+        // names at this level of the outline
+        let c = chunks(t)
+        if c.isEmpty { return }
+        if c.count == 1 {
+            switch c[0] {
+            case .wife: skip(s, .wife); return
+            case .mother(let n): motherLine(n, t.first(where: \.isWord)?.key ?? ""); return
+            case .prose, .nothing: if t.contains(where: \.isWord) { skip(s, .notNames) }; return
+            case .sibling(let p): let f = lastListed.flatMap { reading.entries[$0].father }; add(p, below: f); return
+            default: break
+            }
+        }
+        let at = enter(m), f = father(at)
+        let made = list(t, father: f.id, sex: f.sex, mother: f.mother, line: s, alone: true)
+        if at >= 0 { stack[at].plainKids += made.count }
+        if at >= 0, let x = stack[at].either { reading.either[x].children += made }
+        else if f.id == nil, m.style == .none, made.count > 1 { brothers(made) }
+        else if f.id == nil { peer(made.filter { reading.entries[$0].father == nil }, m) }
+        push(m, made.count == 1 ? made[0] : -1)
+    }
+    /// Words such as "are", "from", numbers and signs at the edges.
+    private func strip(_ t: [Token]) -> [Token] {
+        var a = t[...]
+        while let f = a.first, f.isSeparator || f.isColon || f.isNumber || (f.isWord && (Words.fill[f.key] != nil || ["and", "ve"].contains(f.key))) { a.removeFirst() }
+        while let l = a.last, l.isSeparator || l.isColon || l.isNumber || (l.isWord && (["ve", "and", "و", "his", "her", "de", "da", "ait"].contains(l.key) || Words.trailing.contains(l.key))) { a.removeLast() }
+        return Array(a)
+    }
+    /// Index behind the first name of a chunk.
+    private func firstName(_ t: [Token]) -> Int { let w = t.indices.filter { t[$0].isWord }; let u = units(w.map { t[$0] }); return w[min(u[0].count, w.count - 1)] }
+
+    mutating func unread(_ u: [String], _ father: Int?) {
+        reading.spacedLines.append(line); if reading.spacedExample.isEmpty { reading.spacedExample = u.joined(separator: " ") }
+        reading.unread.append(ImportEntry(id: 1_000_000 + reading.unread.count, name: u.joined(separator: " "), father: father, line: line))
+    }
+
+    /// Reads a list of names and puts them below one father. Labels inside the list («البنات: …») set the sex.
+    @discardableResult private mutating func list(_ t0: [Token], father: Int?, sex: Sex? = nil, mother: String? = nil, line s: String, alone: Bool = false) -> [Int] {
+        var made: [Int] = [], sex = sex, part: [Token] = [], t = strip(t0)
+        if let f = t0.first(where: \.isWord), let x = Words.fill[f.key], let g = x { sex = g }
+        func isLabel(_ i: Int) -> Words.Kids? {
+            guard t[i].isWord, let k = Words.kids[t[i].key] ?? (t[i].key.first == "و" ? Words.kids[String(t[i].key.dropFirst())] : nil), !k.grand else { return nil }
+            if k.form == .construct || ["له", "لها", "وله", "ولها", "kiz", "erkek"].contains(t[i].key) { return i + 1 < t.count && t[i + 1].isColon ? k : nil }
+            return k
+        }
+        func flush(_ r: inout TextReader) {
+            defer { part = [] }
+            let c = r.chunks(part), firm = father != nil && c.count == 1 && !alone          // «أبناء ناصر: راشد خالد سعد» can only be brothers
+            for x in c {
+                switch x {
+                case .person(let p): made.append(r.add(p, below: father, sex: sex, mother: mother))
+                case .sibling(let p): made.append(r.add(p, below: made.last.flatMap { r.reading.entries[$0].father } ?? father, sex: p.sex, mother: mother))
+                case .spaced(let u) where alone && father.map({ Letters.key(r.reading.entries[$0].name) == Letters.key(u[1]) }) ?? false:
+                    made.append(r.add(Mention(name: u[0]), below: father, sex: sex, mother: mother))          // «سعد راشد ناصر» below راشد
+                case .spaced(let u) where alone && !Letters.hasArabic(u[0]):
+                    made.append(r.add(Mention(name: u.joined(separator: " ")), below: father, sex: sex, mother: mother))          // a name with surnames
+                case .spaced(let u):
+                    switch r.spaced {
+                    case .siblings: for n in u { made.append(r.add(Mention(name: n), below: father, sex: sex, mother: mother)) }
+                    case .oneName: made.append(r.add(Mention(name: u.joined(separator: " ")), below: father, sex: sex, mother: mother))
+                    case .lineage where !firm: made.append(r.add(Mention(name: u[0], up: u.dropFirst().map { Mention(name: $0) }), below: father, sex: sex, mother: mother))
+                    case .ask where !firm: r.unread(u, father)
+                    default: for n in u { made.append(r.add(Mention(name: n), below: father, sex: sex, mother: mother)) }
+                    }
+                case .mother(let n): if let e = made.last { r.reading.entries[e].mother = n }
+                case .wife: r.skip(s.isEmpty ? part.map(\.text).joined(separator: " ") : s, .wife)
+                case .prose: r.skip(s.isEmpty || !made.isEmpty ? part.map(\.text).joined(separator: " ") : s, .notNames)
+                case .nothing: break
+                }
+            }
+            // «رحمهم الله» behind the list
+            for x in part { if case .dead(let scope, _) = x.kind, scope != .one { for e in scope == .all ? made[...] : made.suffix(2) { r.reading.entries[e].passedAway = true } } }
+        }
+        t.removeAll { $0.isArrow }
+        var i = 0
+        while i < t.count {
+            if ["من", "ومن"].contains(t[i].key), i + 1 < t.count, isLabel(i + 1) != nil { i += 1; continue }
+            // «ولد اسمه زايد وبنت اسمها ميرة»
+            if t[i].isWord, i + 2 < t.count, let g = ["وبنت": Sex.female, "وولد": .male, "وابن": .male, "وابنه": .female, "بنت": .female][t[i].key], ["اسمه", "اسمها", "اسماها", "واحده", "واحد", "هو", "هي"].contains(t[i + 1].key) { flush(&self); sex = g; i += 2; continue }
+            if let k = isLabel(i) { flush(&self); sex = k.sex; i += 1; while i < t.count, t[i].isColon || t[i].isNumber || t[i].isDash || Words.fill[t[i].key].map({ $0 == nil }) ?? false { i += 1 }; continue }
+            if !t[i].isColon { part.append(t[i]) } else { part.append(Token(kind: .comma)) }
+            i += 1
+        }
+        flush(&self)
+        return made
+    }
+
+    // MARK: 5. names between separators
+    /// Is this word "and", or a name behind the letter و?
+    private func conjunction(_ x: Token) -> Bool {
+        if Words.conj.contains(x.key) { return true }
+        if Words.fill[x.key] != nil { return false }
+        guard x.key.first == "و", x.key.count > 2, !KnownNames.waw.contains(x.key), !familyKeys.contains(x.key) else { return false }
+        let rest = String(x.key.dropFirst())
+        return known(rest) || rest.count > 2 && !KnownNames.isKnown(x.key)
+    }
+    func chunks(_ t: [Token]) -> [Chunk] {
+        var parts: [[Token]] = [[]]
+        for x in t {
+            if x.isSeparator || x.isColon { parts.append([]); continue }
+            if x.isWord, conjunction(x) {
+                parts.append([])
+                if !Words.conj.contains(x.key) { var y = x; y.text.removeFirst(); while let f = y.text.unicodeScalars.first, Letters.isArabicVowelMark(f.value) { y.text.unicodeScalars.removeFirst() }; y.key.removeFirst(); parts[parts.count - 1].append(y) }
+                continue
+            }
+            parts[parts.count - 1].append(x)
+        }
+        var o: [Chunk] = []
+        for p in parts where !p.isEmpty {
+            let c = chunk(p)
+            if case .nothing = c {
+                // «راشد، رحمه الله، خالد»: the remark belongs to the name before
+                if case .person(var q)? = o.last { for x in p { if case .remark = x.kind { q.add(note: x.text) }; if case .dead(let s, _) = x.kind, s != .one { continue }; q.take(x.kind) }; o[o.count - 1] = .person(q) }
+                continue
+            }
+            if case .mother(let n) = c, case .person(var q)? = o.last { q.mother = n; o[o.count - 1] = .person(q); continue }
+            o.append(c)
+        }
+        return o
+    }
+
+    /// Words of names grouped: «عبد الله» and «صلاح الدين» are one.
+    private func units(_ w: [Token]) -> [[Token]] {
+        var o: [[Token]] = [], i = 0
+        while i < w.count {
+            var u = [w[i]]
+            while ["عبد", "ابو", "ابي", "ام", "ذو", "الشيخ", "الحاج", "الدكتور", "المهندس", "الاستاذ", "السيد", "الامير", "الشيخه", "haci", "seyh", "sheikh", "dr", "د", "م", "ا"].contains(u.last!.key), i + 1 < w.count { i += 1; u.append(w[i]); if !["عبد", "ابو", "الشيخ", "الحاج", "الدكتور", "السيد", "د"].contains(u.last!.key) { break } }
+            if i + 1 < w.count, ["الدين", "الله", "الاسلام", "الزهراء"].contains(w[i + 1].key) { i += 1; u.append(w[i]) }
+            o.append(u); i += 1
+        }
+        return o
+    }
+    private func text(_ u: [[Token]]) -> String { u.flatMap { $0 }.map(\.text).joined(separator: " ") }
+
+    private enum Join { case down(Sex), turkish(Sex) }
+    /// One person with fathers, or several names without a sign between them.
+    private func chunk(_ t0: [Token]) -> Chunk {
+        var t = t0, sibling = false, mark: Sex?
+        if let f = t.first(where: \.isWord) {
+            if Words.wife.contains(f.key) { return .wife }
+            if Words.mother.contains(f.key), t.filter(\.isWord).count > 1 { return .mother(t.filter(\.isWord).dropFirst().map(\.text).joined(separator: " ")) }
+            if Words.brother.contains(f.key) || Words.sister.contains(f.key), t.count > 1 { sibling = true; if Words.sister.contains(f.key) { mark = .female }; t.removeFirst(t.firstIndex(where: \.isWord)! + 1) }
+        } else if !t.contains(where: { if case .group = $0.kind { return true }; return false }) { return .nothing }
+        // a mark for sons and daughters before or behind the name: «البنت نورة», "Nur (kız)", «نورة بنت»
+        let ws = t.indices.filter { t[$0].isWord }
+        if ws.count > 1, let l = ws.last, Words.girlMark.contains(t[l].key) || Words.boyMark.contains(t[l].key), ws.count == 2 || !["بن"].contains(t[l].key) { mark = Words.girlMark.contains(t[l].key) ? .female : .male; t.remove(at: l) }
+        else if ws.count > 1, let f = ws.first, ["البنت", "بنته", "ابنته", "kizi", "daughter"].contains(t[f].key) { mark = .female; t.remove(at: f) }
+        else if ws.count > 1, let f = ws.first, ["الابن", "الولد", "oglu", "son"].contains(t[f].key) { mark = .male; t.remove(at: f) }
+
+        var parts: [[Token]] = [[]], joins: [Join] = [], info: [[Token.Kind]] = [[]], notes: [[String]] = [[]], tail: [(Int, Token.Kind, String)] = [], mother: String?, i = 0
+        func attach(_ k: Token.Kind, _ note: String = "") { if parts[parts.count - 1].isEmpty { info[info.count - 1].append(k); if !note.isEmpty { notes[notes.count - 1].append(note) } } else { tail.append((parts.count - 1, k, note)) } }
+        while i < t.count {
+            let x = t[i]
+            switch x.kind {
+            case .word:
+                let filled = !parts[parts.count - 1].isEmpty, more = t[(i + 1)...].contains(where: \.isWord)
+                if filled, more, Words.sonJoin.contains(x.key) || (x.key == "b" && x.text == "b") { parts.append([]); info.append([]); notes.append([]); joins.append(.down(.male)) }
+                else if filled, more, Words.daughterJoin.contains(x.key) || (x.key == "ابنه" && x.text.hasSuffix("ة")) { parts.append([]); info.append([]); notes.append([]); joins.append(.down(.female)) }
+                else if filled, more, x.key == Words.turkishSon || x.key == Words.turkishDaughter { parts.append([]); info.append([]); notes.append([]); joins.append(.turkish(x.key == Words.turkishSon ? .male : .female)) }
+                else if filled, x.key == "son" || x.key == "daughter", i + 2 < t.count, t[i + 1].key == "of" { parts.append([]); info.append([]); notes.append([]); joins.append(.down(x.key == "son" ? .male : .female)); i += 1 }
+                else if x.key == "ال", filled, more { i += 1; while i + 1 < t.count, t[i + 1].isWord, titleWords.contains(t[i + 1].key) { i += 1 } }          // «آل وارف» behind the name
+                else if x.key == "the" || x.key == "بن" && !filled { break }
+                else { parts[parts.count - 1].append(x) }
+            case .dead(let s, let before):
+                if s != .one { break }
+                if before, t[(i + 1)...].contains(where: \.isWord), i + 1 < t.count, t[i + 1].isWord, !Words.sonJoin.contains(t[i + 1].key) { info[info.count - 1].append(x.kind); if !parts[parts.count - 1].isEmpty { tail.append((parts.count - 1, x.kind, "")); info[info.count - 1].removeLast() } } else { attach(x.kind) }
+            case .born, .died, .date: attach(x.kind)
+            case .remark: attach(x.kind, x.text)
+            case .group(let g):
+                let gw = g.filter(\.isWord)
+                if let f = gw.first, gw.count > 1, Words.sonJoin.contains(f.key) || Words.daughterJoin.contains(f.key), case .person(let p) = chunk(Array(g[(g.firstIndex(where: \.isWord)! + 1)...])) {
+                    for q in [p] + p.up { parts.append([Token(kind: .word, text: q.name, key: q.key)]); info.append(q.dead ? [.dead(.one, before: false)] : []); notes.append([]); joins.append(.down(Words.daughterJoin.contains(f.key) ? .female : .male)) }
+                } else if let l = gw.last, gw.count > 1, l.key == Words.turkishSon || l.key == Words.turkishDaughter, case .person(let p) = chunk(Array(g[..<g.lastIndex(where: \.isWord)!])) {
+                    for (n, q) in ([p] + p.up).enumerated() { parts.append([Token(kind: .word, text: q.name, key: q.key)]); info.append(q.dead ? [.dead(.one, before: false)] : []); notes.append([]); joins.append(.down(n == 0 && l.key == Words.turkishDaughter ? .female : .male)) }
+                } else if gw.count == 1, Words.girlMark.contains(gw[0].key) || Words.boyMark.contains(gw[0].key) { mark = Words.girlMark.contains(gw[0].key) ? .female : .male }
+                else if let f = gw.first, gw.count > 1, Words.mother.contains(f.key) { mother = gw.dropFirst().map(\.text).joined(separator: " ") }
+                else {
+                    var words: [String] = []
+                    // «متزوجة من سالم» stays one remark
+                    if gw.count > 0, !g.contains(where: \.isSeparator), let y = g.first(where: { if case .remark = $0.kind { return true }; return false }) { attach(y.kind, x.text); break }
+                    for y in g { switch y.kind { case .dead, .born, .died, .date: attach(y.kind); case .remark: attach(y.kind, y.text); case .word: words.append(y.text); default: break } }
+                    if !words.isEmpty, !parts[parts.count - 1].isEmpty { notes[notes.count - 1].append(words.joined(separator: " ")) }
+                }
+            default: break
+            }
+            i += 1
+        }
+        // Turkish lineages run from the father to the son
+        let turkish = joins.contains { if case .turkish = $0 { return true }; return false }
+        var order = Array(parts.indices); if turkish { order.reverse() }
+        while let l = order.last, parts[l].isEmpty { order.removeLast() }
+        guard let s = order.first, !parts[s].isEmpty else { return .nothing }
+        // what stands at the very end is said about the person himself, not about his grandfather
+        for (p, k, n) in tail { let to = p == parts.count - 1 ? s : p; info[to].append(k); if !n.isEmpty { notes[to].append(n) } }
+
+        var people: [Mention] = []
+        for (n, p) in order.enumerated() {
+            var u = units(parts[p])
+            if u.count > 1, joins.count > 0, n == order.count - 1 { while u.count > 1, let l = u.last, l.count == 1, isSurname(l[0].key, chain: true) { u.removeLast() } }
+            while u.count > 1, let l = u.last, l.count == 1, isSurname(l[0].key, chain: false) { u.removeLast() }
+            if u.count > 4 || u.contains(where: { $0.contains { Words.prose.contains($0.key) || Words.fill[$0.key] != nil && $0.key != "من" || $0.key == "من" } }) { return .prose }
+            // «حصة أم خالد»
+            var called: String?
+            if u.count > 1, let l = u.last, l.count > 1, ["ابو", "ام"].contains(l[0].key), !["بكر", "كلثوم", "طالب"].contains(l[1].key) { called = text([l]); u.removeLast() }
+            if joins.isEmpty, let names = apart(u) { return .spaced(names) }
+            // «د. محمد»: the letter is no part of the name
+            if u[0].count > 1, u[0][0].text.count == 1, Letters.titles.contains(u[0][0].key) { u[0].removeFirst() }
+            var m = Mention(name: Letters.clean(text(u))); if let c = called { m.add(note: c) }
+            guard Letters.hasLetter(m.name), m.key.count > 1 else { return .nothing }
+            for k in info[p].sorted(by: { a, _ in if case .date = a { return false }; return true }) { m.take(k) }
+            for x in notes[p] { m.add(note: x) }
+            people.append(m)
+        }
+        var me = people[0]; me.up = Array(people.dropFirst())
+        if let j = turkish ? joins.last : joins.first { switch j { case .down(let x), .turkish(let x): if x == .female { me.sex = .female } else if mark == nil { me.sex = .male } } }
+        if let k = mark { me.sex = k }
+        me.mother = mother
+        return sibling ? .sibling(me) : .person(me)
+    }
+    private func isSurname(_ key: String, chain: Bool) -> Bool { titleWords.contains(key) && !familyKeys.contains(key) || chain && key.hasPrefix("ال") && key.count > 4 && !known(key) }
+
+    /// «سعد راشد ناصر»: several names, or one? Returns the names when nobody can be sure.
+    private func apart(_ u: [[Token]]) -> [String]? {
+        guard u.count > 1 else { return nil }
+        let k = u.map { Letters.key(text([$0])) }, arabic = Letters.hasArabic(u[0][0].text)
+        if familyKeys.contains(Letters.key(text(u))) { return nil }
+        if u.count == 2 { if !arabic || KnownNames.isDouble(k[0], k[1]) || !(known(k[0]) && known(k[1])) { return nil } }
+        else if !arabic, !k.allSatisfy(known) { return nil }
+        return u.map { text([$0]) }
+    }
+
+    // MARK: 6. sons and daughters
+    mutating func finish() {
+        // A list in which several children have such a line of their own means the child each time.
+        for q in reading.either where !q.children.isEmpty { labelled[q.fathers[1], default: []].insert(q.fathers[0]) }
+        let often = Set(labelled.filter { $1.count > 1 }.keys)
+        for q in reading.either where often.contains(q.fathers[1]) { for c in q.children where reading.entries[c].father == nil { reading.entries[c].father = q.fathers[0] } }
+        reading.either.removeAll { $0.children.isEmpty || often.contains($0.fathers[1]) }
+        for i in reading.entries.indices where reading.entries[i].sex == nil && !reading.entries[i].isReference {
+            let k = Letters.key(reading.entries[i].name)
+            if KnownNames.isFemale(k) { reading.entries[i].sex = .female; reading.assumedDaughters.insert(reading.entries[i].id) } else if KnownNames.isUnclear(k) { reading.unclearSex.insert(reading.entries[i].id) }
+        }
+    }
+}
+
+private extension ImportEntry {
+    mutating func take(_ k: Token.Kind) {
+        switch k {
+        case .dead: passedAway = true
+        case .born(let d): birth = birth ?? d
+        case .died(let d): death = death ?? d; passedAway = true
+        case .date(let d): if passedAway { death = death ?? d } else { birth = birth ?? d }
+        default: break
+        }
+    }
+}
+
+/// Time stamps, senders and notices of an exported or copied WhatsApp chat.
+enum WhatsApp {
+    enum Head: Equatable { case none, system, message(String, String) }
+
+    static func strip(_ s: String) -> Head {
+        var c = Array(s)[...]
+        while c.first?.isWhitespace == true { c.removeFirst() }
+        guard let f = c.first, f == "[" || (f.isASCII && f.isNumber) else { return .none }
+        let bracket = f == "["; if bracket { c.removeFirst() }
+        // the stamp: digits, signs, AM/PM in our languages
+        var stamp = "", rest: ArraySlice<Character>?
+        while let x = c.first, stamp.count < 40 {
+            if bracket, x == "]" { rest = c.dropFirst(); break }
+            if !bracket, x == "-" || x == "–", stamp.last == " ", hasTime(stamp) { rest = c.dropFirst(); break }
+            stamp.append(x); c.removeFirst()
+        }
+        guard var r = rest, hasTime(stamp), hasDay(stamp), stamp.allSatisfy({ !$0.isLetter || "صمAPMapmÖÖSöös".contains($0) }) else { return .none }
+        while r.first?.isWhitespace == true { r.removeFirst() }
+        guard let k = r.indices.first(where: { r[$0] == ":" && $0 + 1 <= r.endIndex }), k - r.startIndex <= 80 else { return .system }
+        return .message(String(r[..<k]), String(r[(k + 1)...].drop { $0.isWhitespace }))
+    }
+    private static func hasTime(_ s: String) -> Bool { let c = Array(s); return c.indices.contains { $0 > 0 && $0 + 2 < c.count && c[$0] == ":" && c[$0 - 1].isNumber && c[$0 + 1].isNumber && c[$0 + 2].isNumber } }
+    private static func hasDay(_ s: String) -> Bool { s.split { !($0.isNumber || $0 == "/" || $0 == "." || $0 == "-") }.contains { p in let q = p.split { !$0.isNumber }; return q.count == 3 && q.allSatisfy { $0.count <= 4 } } }
+
+    private static let notes: [String] = ["media omitted", "image omitted", "video omitted", "audio omitted", "sticker omitted", "document omitted", "gif omitted", "this message was deleted", "you deleted this message", "messages and calls are end-to-end encrypted",
+        "تم استبعاد الوسائط", "الوسائط مستبعده", "تم حذف هذه الرساله", "لقد حذفت هذه الرساله", "الرسائل والمكالمات مشفره", "medya dahil edilmedi", "goruntu dahil edilmedi", "bu mesaj silindi", "bu mesaji sildiniz", "mesajlar ve aramalar uctan uca sifrelidir", "ses dahil edilmedi", "video dahil edilmedi"]
+        .map { Letters.words($0).joined(separator: " ") }
+    static func isPlaceholder(_ s: String) -> Bool { guard s.count < 300 else { return false }; let w = Letters.words(s).joined(separator: " "); return notes.contains { w.hasPrefix($0) } }
+}

@@ -64,21 +64,28 @@ Str face(const Str& t, const Str& pref) {
     for (auto f : {"Amiri-Bold.ttf", "Amiri-Regular.ttf", "Fondamento-Regular.ttf"}) if (font_covers(t, f)) return f;
     return pref;
 }
-static SkRect box1(const Str& t, const Str& f) { return has_latin(t) && !has_arabic(t) ? pen(t, f).box : shape(t, f).box; }   // ink at 1 mm letter size, as text_path draws it
+static Shaped inked(const Str& t, const Str& f) {   // ink at letter size 1, as text_path draws it; a long pen line is written word by word (a number stays with a word, alone it would run from right to left)
+    if (!has_latin(t) || has_arabic(t)) return shape(t, f); if (t.size() < 34) return pen(t, f); PB q; Shaped z = shape(t, f);
+    for (size_t i = 0; i < t.size();) { size_t j = std::min(t.find(' ', i), t.size()); while (j < t.size()) { size_t k = std::min(t.find(' ', j + 1), t.size()); if (has_latin(t.substr(i, j - i)) && has_latin(t.substr(j, k - j))) break; j = k; } if (j > i) q.addPath(moved(pen(t.substr(i, j - i), f).path, i ? shape(t.substr(0, i), f).advance : 0, 0)); i = j + 1; } z.path = q.detach(); z.box = tight(z.path); return z;
+}
+static SkRect box1(const Str& t, const Str& f) { return inked(t, f).box; }
 double em_for_width(const Str& t, const Str& f, double w) { return t.empty() ? 0 : w / std::max(1e-6f, box1(t, f).width()); }
 std::vector<Line> fit_lines(const Str& t, const Str& f, double em, double mw, int nl, double ms) {
     auto one = [&](const Str& s, double e) { auto b = box1(s, f); return Line{s, e, b.width() * e, b.height() * e}; }; if (t.empty()) return {}; Line a = one(t, em); if (a.w <= mw) return {a}; if (a.w * ms <= mw) return {one(t, em * mw / a.w)};
-    std::vector<Str> W; for (size_t i = 0; i < t.size();) { size_t j = t.find(' ', i); if (j == Str::npos) j = t.size(); if (j > i) W.push_back(t.substr(i, j - i)); i = j + 1; } nl = std::min(nl, int(W.size())); if (nl < 2) return {one(t, em * mw / a.w)};
-    std::vector<Line> best; double bs = 1e300; std::function<void(size_t, int, std::vector<Str>&)> go = [&](size_t i, int k, std::vector<Str>& cur) {   // every way to break the words into at most nl lines
-        if (i < W.size()) { if (k == 0) return; Str q; for (size_t j = i; j < W.size(); j++) { q += (j > i ? " " : "") + W[j]; if (k == 1 && j + 1 < W.size()) continue; cur.push_back(q); go(j + 1, k - 1, cur); cur.pop_back(); } return; }
-        std::vector<Line> L; double m = 0, cost = 0; for (auto& q : cur) { L.push_back(one(q, em)); m = std::max(m, L.back().w); }
-        for (size_t j = 0; j < L.size(); j++) { cost += (m - L[j].w) * .5; if (j) cost += std::max(0.0, L[j].w - L[j - 1].w) * .5; auto& q = L[j].text; if (j + 1 < L.size() && !(q.back() == ',' || q.back() == '.' || (q.size() > 1 && q.compare(q.size() - 2, 2, "،") == 0))) cost += m * .9; }   // break at a comma if there is one, long line first
-        cost += m * 1.5 + std::max(0.0, m * ms - mw) * 50; if (cost < bs) { bs = cost; best = L; }
+    std::vector<Str> W; for (size_t i = 0; i < t.size();) { size_t j = std::min(t.find(' ', i), t.size()); if (j > i) W.push_back(t.substr(i, j - i)); i = j + 1; } const size_t n = W.size(); nl = std::min({nl, 3, int(n)}); if (nl < 2) return {one(t, em * mw / a.w)};
+    const double gap = shape(" ", f).advance * em; Vec at{0}; for (auto& q : W) at.push_back(at.back() + shape(q, f, {}, {}, false).advance * em + gap);   // the search needs only the widths of the words
+    auto width = [&](size_t i, size_t j) { return at[j] - at[i] - gap - .12 * em; }; auto comma = [&](size_t j) { auto& q = W[j - 1]; return q.back() == ',' || q.back() == '.' || (q.size() > 1 && q.compare(q.size() - 2, 2, "،") == 0); };
+    std::vector<size_t> best; double bs = 1e300; auto rate = [&](const std::vector<size_t>& cut) {   // break at a comma if there is one, long line first
+        double m = 0, cost = 0, last = 0; for (size_t k = 0; k + 1 < cut.size(); k++) m = std::max(m, width(cut[k], cut[k + 1]));
+        for (size_t k = 0; k + 1 < cut.size(); k++) { double w = width(cut[k], cut[k + 1]); cost += (m - w) * .5; if (k) cost += std::max(0.0, w - last) * .5; last = w; if (k + 2 < cut.size() && !comma(cut[k + 1])) cost += m * .9; }
+        cost += m * 1.5 + std::max(0.0, m * ms - mw) * 50; if (cost < bs) bs = cost, best = cut;
     };
-    std::vector<Str> cur; if (W.size() > 40) nl = 2; go(0, nl, cur); double m = 0; for (auto& l : best) m = std::max(m, l.w); if (m > mw) for (auto& l : best) l = one(l.text, em * mw / m); return best;
+    rate({0, n}); for (size_t i = 1; i < n; i++) { rate({0, i, n}); if (nl > 2) for (size_t j = i + 1; j < n; j++) rate({0, i, j, n}); }
+    std::vector<Line> o; double m = 0; for (size_t k = 0; k + 1 < best.size(); k++) { Str q; for (size_t i = best[k]; i < best[k + 1]; i++) q += (q.empty() ? "" : " ") + W[i]; o.push_back(one(q, em)); m = std::max(m, o.back().w); }
+    if (m > mw) for (auto& l : o) l = one(l.text, em * mw / m); return o;
 }
 double lines(Rec& c, const std::vector<Line>& L, const Str& f, double x, double y, const Str& col, double step) {
-    double w = 0; for (size_t i = 0; i < L.size(); i++) { TextOpt o; o.size = L[i].em; o.cx = x; o.cy = y + (double(i) - (double(L.size()) - 1) / 2) * L[i].em * step; c.letter(text_path(L[i].text, f, o), col); w = std::max(w, L[i].w); } return w;
+    double w = 0; for (size_t i = 0; i < L.size(); i++) { Shaped z = inked(L[i].text, f); double yy = y + (double(i) - (double(L.size()) - 1) / 2) * L[i].em * step; Mat m = Mat::Translate(SkScalar(x), SkScalar(yy)); m.preScale(SkScalar(L[i].em), SkScalar(L[i].em)); m.preTranslate(-z.box.centerX(), -z.box.centerY()); c.letter(xform(z.path, m), col); w = std::max(w, L[i].w); } return w;
 }
 static const Vec& half_table(double L, double W) {
     static std::mutex mx; static std::map<std::pair<double, double>, Vec> T; std::lock_guard<std::mutex> g(mx); auto k = std::make_pair(round_n(L, 3), round_n(W, 3)); auto i = T.find(k); if (i != T.end()) return i->second;

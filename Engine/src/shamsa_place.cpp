@@ -14,13 +14,10 @@ static Path on_two_lines(const std::string& n, const std::string& font) {   // b
 }
 static Pts hull_of(const Path& t) { Region g; g.r.emplace_back(); for (auto& r : rings(t, 8, 8)) g.r[0].insert(g.r[0].end(), r.begin(), r.end()); return g.r[0].empty() ? Pts{} : g.hull(); }
 static std::pair<double, double> reach_of(const Pts& H) { double br = 1e9, bs = 1e9, bd = 0; for (int i = -6; i <= 6; i++) { double dy = .02 * i, m = 0; for (auto& q : H) m = std::max(m, std::hypot(q.x, q.y - dy)); if (m + std::abs(dy) * .35 < bs) bs = m + std::abs(dy) * .35, br = m, bd = dy; } return {br, bd}; }
-Path Kin::name(int i, bool upright) const {
-    auto& n = f.all[S(i)]->name; TextOpt o; o.size = 1; Path a = text_path(n, font_of[S(i)], o); if (!upright || n.find(' ') == std::string::npos) return a; Path b = on_two_lines(n, font_of[S(i)]); return !b.isEmpty() && reach_of(hull_of(b)).first < reach_of(hull_of(a)).first * .9 ? b : a;
-}
 Kin::Kin(Family& fam, bool latin_) : f(fam), latin(latin_) {
     if (f.size() < 2) throw std::runtime_error("A family tree needs at least two people."); int n = int(f.size()); for (int i = 0; i < n; i++) ix[f.all[S(i)].get()] = i, G = std::max(G, f.all[S(i)]->gen); lv.resize(S(std::max(G, 4) + 1)); for (auto* p : walk(f.root())) lv[S(p->gen)].push_back(p);
     house.assign(S(n), -1); NS = int(f.root()->kids.size()); for (int s = 0; s < NS; s++) for (auto* p : walk(f.root()->kids[S(s)])) house[S(at(p))] = s;
-    for (int i = 0; i < n; i++) { auto& p = *f.all[S(i)]; if (p.name.find_first_not_of(' ') == std::string::npos) throw std::runtime_error("A person has no name."); font_of.push_back(face(p.name, latin)); Path t = name(i, false); auto b = tight(t); h.push_back(b.height()); w.push_back(b.width()); hull.push_back(hull_of(t)); if (hull.back().empty()) throw std::runtime_error("This name cannot be written: " + p.name); auto [r, d] = reach_of(p.name.find(' ') == std::string::npos ? hull.back() : hull_of(name(i, true))); reach.push_back(r); rise.push_back(d); }
+    for (int i = 0; i < n; i++) { auto& p = *f.all[S(i)]; if (p.name.find_first_not_of(' ') == std::string::npos) throw std::runtime_error("A person has no name."); font_of.push_back(face(p.name, latin)); TextOpt o; o.size = 1; Path t = text_path(p.name, font_of.back(), o); auto b = tight(t); h.push_back(b.height()); w.push_back(b.width()); hull.push_back(hull_of(t)); if (hull.back().empty()) throw std::runtime_error("This name cannot be written: " + p.name); auto best = reach_of(hull.back()); Path u = t; Pts H = hull.back(); if (p.name.find(' ') != std::string::npos) { Path q = on_two_lines(p.name, font_of.back()); if (!q.isEmpty()) { auto z = reach_of(hull_of(q)); if (z.first < best.first * .9) best = z, u = q, H = hull_of(q); } } for (auto& v : H) v.x *= NARROW; auto thin = reach_of(H); reach2.push_back(thin.first); rise2.push_back(thin.second); reach.push_back(best.first); rise.push_back(best.second); flat.push_back(t); round.push_back(u); }
 }
 Pts tag_points(const Row& r, double hw, double d) {
     double t = std::tan(rad(hw)), k = 1.25 * d; auto s = [&](double x) { return std::max(.4, x * t - d); }; double w1 = s(r.r1), w2 = s(r.r2), n = std::min(.98, .42 * w1);
@@ -74,7 +71,7 @@ void widths(const Kin& k, Plan& P, const Try& t) {
     Ring& L = P.rings.back(); if (L.two()) for (int s = 0; s < k.NS; s++) { std::vector<Person*> K; for (auto* f : k.lv[S(G - 1)]) if (k.house[S(k.at(f))] == s) K.insert(K.end(), f->kids.begin(), f->kids.end()); double sc[2] = {0, 0}; for (S i = 0; i < K.size(); i++) sc[i % 2] += std::max(0., k.h[S(k.at(K[i]))] - 1.12); S z = sc[0] <= sc[1] ? 0 : 1; for (S i = 0; i < K.size(); i++) A(K[i]).row = i % 2 == z ? 0 : 1; }
     for (int g = 3; g < G; g++) {
         Ring& r = P.rings[S(g - 3)]; auto& K = k.lv[S(g)]; if (!r.tag || K.empty()) continue; int n = int(K.size()); double rm = r.rows[0].r1 * .7 + r.rows[0].r2 * .3;
-        if (r.two()) { for (int i = 0; i < n; i++) A(K[S(i)]).row = i % 2; for (int i = 0; i < n; i++) { double a = r.pitch * 1.3; auto& s = A(K[S(i)]); double o = r.rows[S(s.row)].r1; if (n > 1) for (int d : {1, n - 1}) { auto& q = A(K[S((i + d) % n)]); a = std::min(a, q.row == s.row ? gap(q.ang, s.ang) / 2 - deg(.5 / o) : gap(q.ang, s.ang) - deg(.95 / o)); } if (n > 2) for (int d : {2, n - 2}) a = std::min(a, gap(A(K[S((i + d) % n)]).ang, s.ang) / 2 - deg(.4 / o)); s.hw = a; } continue; }
+        if (r.two()) { for (int i = 0; i < n; i++) A(K[S(i)]).row = i % 2; for (int i = 0; i < n; i++) { double a = r.pitch * 1.3; auto& s = A(K[S(i)]); double o = r.rows[S(s.row)].r1; if (n > 1) for (int d : {1, n - 1}) { auto& q = A(K[S((i + d) % n)]); a = std::min(a, q.row == s.row ? gap(q.ang, s.ang) / 2 - deg(.5 / o) : gap(q.ang, s.ang) - deg((.1 + .5 * (r.line + r.contour())) / o)); } if (n > 2) for (int d : {2, n - 2}) a = std::min(a, gap(A(K[S((i + d) % n)]).ang, s.ang) / 2 - deg(.4 / o)); s.hw = a; } continue; }
         // every cell gets what its own name needs plus half of the free space on that side
         Vec sl; for (int i = 0; i < n; i++) sl.push_back((n == 1 ? 360 : pymod(A(K[S((i + 1) % n)]).pos - A(K[S(i)]).pos, 360)) / 2 - (need(k, r, K[S(i)], t) + need(k, r, K[S((i + 1) % n)], t)) / 4);
         for (int i = 0; i < n; i++) { double q = need(k, r, K[S(i)], t) / 2; A(K[S(i)]).hw = std::min(q + std::min(sl[S(i)], sl[S((i + n - 1) % n)]), std::max(deg((r.cap > 0 ? r.cap : P.dense ? 8.4 : 9.6) / rm), q)) - deg(.75 / rm); }
@@ -82,25 +79,30 @@ void widths(const Kin& k, Plan& P, const Try& t) {
     if (!L.tag) return; std::vector<Person*> near, far; for (auto* p : k.lv[S(G)]) (A(p).row ? far : near).push_back(p); double U = L.pitch;
     auto half = [&](const std::vector<Person*>& I, double cap, double g, double r) { Vec o; for (auto* p : I) { double a = A(p).ang, m = cap; for (auto* q : I) if (q != p) m = std::min(m, gap(a, A(q).ang) * .5); for (double b : P.div) m = std::min(m, gap(a, b) - deg(3 / r)); o.push_back(std::min(m - deg(g / 2 / r), cap)); } return o; };
     if (!L.two()) { double rO = (L.rows[0].r0 + L.rows[0].r1 + L.rows[0].r2 + L.rows[0].r3) / 4; auto o = half(near, deg((L.cap > 0 ? L.cap : 12.4) / rO), P.mode == "rings" ? 1.4 : 2.0, L.rows[0].r1); for (S i = 0; i < near.size(); i++) A(near[i]).hw = o[i]; return; }
-    for (auto* p : near) { double a = A(p).ang, m = U * 1.12; for (auto* q : far) m = std::min(m, gap(a, A(q).ang)); for (auto* q : near) if (q != p) m = std::min(m, gap(a, A(q).ang) / 2 + .1); for (double b : P.div) m = std::min(m, gap(a, b) - (P.mode == "rings" ? .3 : .5)); A(p).hw = m - deg(.95 / (P.mode == "rings" ? L.rows[0].r0 : 218)); }   // the near cell stops short of the stalks that climb to the far row on either side
-    auto o = half(far, U, 1.1, P.mode == "rings" ? L.rows[1].r0 : 275); for (S i = 0; i < far.size(); i++) A(far[i]).hw = o[i];
+    for (auto* p : near) { double a = A(p).ang, m = U * 1.12; for (auto* q : far) m = std::min(m, gap(a, A(q).ang)); for (auto* q : near) if (q != p) m = std::min(m, gap(a, A(q).ang) / 2 + .1); for (double b : P.div) m = std::min(m, gap(a, b) - (P.mode == "rings" ? .3 : .5)); A(p).hw = m - deg((P.mode == "rings" ? .1 + .5 * (L.line + L.contour()) : .95) / (P.mode == "rings" ? L.rows[0].r0 : 218)); }   // the near cell stops short of the stalks that climb to the far row on either side
+    auto o = half(far, U, .2 + L.contour(), P.mode == "rings" ? L.rows[1].r0 : 275); for (S i = 0; i < far.size(); i++) A(far[i]).hw = o[i];
 }
 /// Largest even size and quietest place of a name inside its tag. The tag is convex, so only the hull of the letters matters.
-static void seat(const Pts& H, const Pts& cell, bool flip, double rm, double emax, double emin, double m0, Spot& s) {
+/// foot: how far the letters stay away from the pointed foot, where the bead of the link sits.
+static void seat(const Pts& H, const Pts& cell, bool flip, double rm, double foot, double emax, double emin, double m0, Spot& s) {
     struct Side { V2 n; double c, h; }; std::vector<Side> E; double sg = flip ? -1 : 1, x0 = 1e9, x1 = -1e9; for (S i = 0; i < cell.size(); i++) { V2 a = cell[i], d = (cell[(i + 1) % cell.size()] - a).unit(), n{d.y, -d.x}; double h = -1e9; for (auto& q : H) h = std::max(h, sg * n.dot(q)); E.push_back({n, n.dot(a), h}); x0 = std::min(x0, a.x); x1 = std::max(x1, a.x); }
-    double mid = (x0 + x1) / 2 + rm; auto in = [&](double em, double sx, double dx, double dy, double m) { for (auto& e : E) { double h = e.h; if (sx != 1) { h = -1e9; for (auto& q : H) h = std::max(h, sg * (e.n.x * q.x * sx + e.n.y * q.y)); } if (h * em + e.n.x * (mid + dx) + e.n.y * dy > e.c - m - 1e-9) return false; } return true; };
+    double mid = (x0 + x1) / 2 + rm, low = 1e9; for (auto& q : H) low = std::min(low, sg * q.x); auto in = [&](double em, double sx, double dx, double dy, double m) { if (mid + dx + low * em * sx < x0 + foot) return false; for (auto& e : E) { double h = e.h; if (sx != 1) { h = -1e9; for (auto& q : H) h = std::max(h, sg * (e.n.x * q.x * sx + e.n.y * q.y)); } if (h * em + e.n.x * (mid + dx) + e.n.y * dy > e.c - m - 1e-9) return false; } return true; };
     auto look = [&](double e0, double e1, double m, double sx, double st) { for (double em = e0; em >= e1 - 1e-6; em -= st) for (double dx : {0, 1, 2, 3, -1, 4, 5, -2, 6}) for (double dy : {0., .3, -.3, .6, -.6, .9, -.9}) if (in(em, sx, dx, dy, m)) { s.em = em; s.dx = mid + dx; s.dy = dy; s.sx = sx; return true; } return false; };
     double soft = emax - emin < 4 ? emin + .62 * (emax - emin) : emin + 2;   // first a comfortable margin, then a slightly smaller margin before the letters shrink any further
     if (look(emax, soft, m0, 1, .1) || look(soft + .6, emin + .2, m0 * .62, 1, .1) || look(emin + .6, emin, m0 * .45, 1, .1)) return;
     for (double sx : {.94, .88}) if (look(emin, emin * .9, m0 * .45, sx, .1)) return;   // a long name is written a little narrower, then smaller
     if (!look(emin, .5, m0 * .45, .88, .05)) s.em = .5, s.dx = mid, s.dy = 0, s.sx = 1;
 }
+void seat_round(const Kin& k, int i, double room, double top, Spot& s) {
+    double a = room / k.reach[S(i)], b = std::min(5.4, room / k.reach2[S(i)]); s.sx = 1; s.em = std::min(top, a); s.dy = -k.rise[S(i)] * s.em; if (s.em < 5.4 && b > a) s.sx = NARROW, s.em = std::min(top, b), s.dy = -k.rise2[S(i)] * s.em;
+}
+double son_room(const Plan& P, double& top) { double q = P.s_R / 21.6; top = 18.5 * std::pow(q, .7); return .93 * (P.s_R - 5 * q) - .9 * q; }
 void seat_names(const Kin& k, Plan& P) {
     for (S i = 0; i < P.at.size(); i++) {
         auto* p = k.f.all[i].get(); Spot& s = P.at[i]; s.sx = 1; s.dx = 0; if (p->gen == 1) continue;
-        if (p->gen == 2) { double q = P.s_R / 21.6; s.em = std::min(18.5 * std::pow(q, .7), (.93 * (P.s_R - 5 * q) - .9 * q) / k.reach[i]); s.dy = -k.rise[i] * s.em; continue; }
-        auto& r = P.rings[S(p->gen - 3)]; auto& c = r.rows[S(std::min(s.row, int(r.rows.size()) - 1))]; if (!r.tag) { s.em = std::min(r.emcap, medal_room(c.r1) / k.reach[i]); s.dy = -k.rise[i] * s.em; continue; }
-        seat(k.hull[i], tag_points(c, s.hw), upside(s.ang), r.gen == int(k.lv.size()) - 1 ? .4 : .2, r.emax[S(s.row) % r.emax.size()], r.emin, r.margin, s);
+        if (p->gen == 2) { double top, room = son_room(P, top); seat_round(k, int(i), room, top, s); continue; }
+        auto& r = P.rings[S(p->gen - 3)]; auto& c = r.rows[S(std::min(s.row, int(r.rows.size()) - 1))]; if (!r.tag) { seat_round(k, int(i), medal_room(c.r1), r.emcap, s); continue; }
+        seat(k.hull[i], tag_points(c, s.hw), upside(s.ang), r.gen == int(k.lv.size()) - 1 ? .4 : .2, .25 + 1.12 * r.bead + .3, r.emax[S(s.row) % r.emax.size()], r.emin, r.margin, s);
     }
 }
 std::vector<int> stack_arcs(const Kin& k, Plan& P) {

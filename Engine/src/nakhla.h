@@ -30,10 +30,12 @@ struct Plan {
     std::vector<std::array<double, 3>> obstacles() const;  // trunk, founder's plaque, dates: x, y, r
 };
 struct Report { double cost = 0; int fail = 0; long moves = 0; };
-Report settle(Plan& p, int seed, const Progress& cb, double effort = 1);     // finds the largest lettering that hangs everybody on his own father
+/// Finds the largest lettering that hangs everybody on his own father. judge: faults of the finished drawing, 0 = clean. The number of steps is fixed, so the same seed gives the same sheet.
+Report settle(Plan& p, int seed, const Progress& cb, const std::function<int(const Plan&)>& judge = {}, double effort = 1);
 
 Path toranj(double w, double h);                                              // plaque outline, half sizes
 struct Fit { double L, W, em; }; Fit fit_leaf(const std::string& name, const std::string& font, bool latin);
+Pts skyline(const Pts& p);
 struct Seat { double em, w, h; }; Seat fit_plaque(const std::string& name, const std::string& font, double em, double emin, double h, double wmin, double wmax, double need, double tall = 0);
 void hub_place(const Plan& p, Hub& h); void stem_curve(const Plan& p, Stem& s);
 }  // namespace ar::nakhla
