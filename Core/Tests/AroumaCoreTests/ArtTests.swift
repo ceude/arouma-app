@@ -19,6 +19,11 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(ArtRequest.countLine(founder: "Hamdi Çınar", names: 300, date: at(2026, 12, 15), zone: utc, .tr), "Hamdi Çınar ve soyu, 300 isim. Recep 1448, Aralık 2026")
         XCTAssertTrue(ArtRequest.countLine(founder: "حمد", names: 2, date: at(2026, 12, 15), .ar).contains("فيها اسمان")); XCTAssertTrue(ArtRequest.countLine(founder: "حمد", names: 12, date: at(2026, 12, 15), .ar).contains("١٢ اسمًا"))
     }
+    /// The guide of the palm names the mother only where a daughter's children are fathers or mothers themselves.
+    func testPalmGuide() throws {
+        XCTAssertEqual(try json(ArtRequest(family("Nasuh(Elif♀(Ali(Veli)),Can)", title: "Çınar"), art: .nakhla, app: .tr)).wishes["guide_line"] as? String, Artwork.palmGuideMothers.tr)
+        XCTAssertEqual(try json(ArtRequest(family("Nasuh(Elif♀(Ali),Can(Cem(Ege)))", title: "Çınar"), art: .nakhla, app: .tr)).wishes["guide_line"] as? String, Artwork.palmGuide.tr)
+    }
     func testWishes() throws {
         let r = try json(ArtRequest(t, art: .nakhla, app: .tr, date: at(2026, 12, 15), zone: utc)); XCTAssertEqual(r.wishes["art"] as? String, "nakhla"); XCTAssertEqual(r.wishes["script"] as? String, "latn"); XCTAssertEqual(r.wishes["title"] as? String, "Çınar"); XCTAssertEqual(r.wishes["founder_note"] as? String, "رحمه الله"); XCTAssertEqual(r.wishes["guide_line"] as? String, Artwork.palmGuide.tr); XCTAssertEqual(r.wishes["late_line"] as? String, "")
         XCTAssertEqual(try json(ArtRequest(f.with(.names), art: .najd, app: .ar)).wishes["late_line"] as? String, Artwork.of(.najd).lateLine.ar); XCTAssertEqual(try json(ArtRequest(t, art: .najd, app: .tr)).wishes["guide_line"] as? String, "")

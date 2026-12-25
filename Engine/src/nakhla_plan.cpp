@@ -39,7 +39,7 @@ Fit fit_leaf(const Path& words, bool la, bool tall) {
         double best = 1e300; bool found = false; const int n = 161; double rr[n], r[n];
         for (double em : arange(EM, emin - .01, -.1)) {
             double w = (x1 - x0) * em;
-            for (double W : arange(11.2, wmax + .01, .2)) for (double L : arange(std::max(32.5, w + 2 * mg + 3), lmax + .01, .75)) {
+            for (double W : arange(11.2, wmax + .01, .2)) for (double L : arange(std::max({32.5, w + 2 * mg + 3, tall ? 2.6 * W : 0.}), lmax + .01, .75)) {
                 double c = L * W + (EM - em) * 190 + (W - 11.2) * 34 + std::max(0., L - 44) * 9; if (found && c >= best) continue;
                 double st = L / (n - 1); for (int i = 0; i < n; i++) r[i] = interp(double(i) / (n - 1), XS, RS) * W / 2;
                 for (int i = 0; i < n; i++) { double sl = i == 0 ? (r[1] - r[0]) / st : i == n - 1 ? (r[n - 1] - r[n - 2]) / st : (r[i + 1] - r[i - 1]) / (2 * st); rr[i] = std::max(0., r[i] - mg * std::sqrt(1 + sl * sl)); }
@@ -82,7 +82,7 @@ void Plan::build(const Family& f, bool la) {
     // stems are numbered from right to left round every plaque: that is the order of brothers in Arabic; in Latin letters the eldest stands at the left
     auto& all = trunk.back()->kids; int G = int(all.size()); std::vector<Person*> sons = all; if (la) std::reverse(sons.begin(), sons.end()); struct Cut { Fit f; int word; }; std::map<std::string, Cut> cache; words.clear();
     // a very long name takes two rows as soon as its letters would become much smaller than those of its neighbours
-    auto cut = [&](const Person* p, double sc) { Path one = lettering(p->name, p->note, FN, 8 * sc), two; Fit f = fit_leaf(one, la, !p->note.empty()); if (f.em < 6.6) if (Fit g = fit_leaf(two = lettering(p->name, p->note, FN, 8 * sc, true), la, true); g.em > f.em * 1.12) f = g, one = two; words.push_back(one); return Cut{f, int(words.size()) - 1}; };
+    auto cut = [&](const Person* p, double sc) { Path one = lettering(p->name, p->note, FN, 8 * sc), two; Fit f = fit_leaf(one, la, !p->note.empty()); if (f.em < 6.6) if (Fit g = fit_leaf(two = lettering(p->name, p->note, FN, 8 * sc, true), la, true); g.em > f.em * 1.04) f = g, one = two; words.push_back(one); return Cut{f, int(words.size()) - 1}; };
     auto leaf_at = [&](Person* p, double sc) { std::string key = p->name; if (!p->note.empty()) key += "\n" + p->note + "\n" + std::to_string(int(sc * 1000)); auto i = cache.find(key); if (i == cache.end()) i = cache.emplace(key, cut(p, sc)).first; const Fit& f = i->second.f; Item t; t.p = p; t.word = i->second.word; t.a = t.a0 = f.L; t.b = t.b0 = f.W; t.em = t.em0 = f.em; return t; };
     auto framed = [](const Person* p) { return !p->kids.empty(); }; auto deep = [&](const Person* p) { return std::any_of(p->kids.begin(), p->kids.end(), framed); };
     // level 0: every grandson has his own frond. 1: sons without framed children carry their own frond instead of standing in the crown. 2: grandsons share fronds. 3: longer rows of brothers.
@@ -131,7 +131,9 @@ void Plan::size(double sc) {
     double nh = SCG >= .9 ? 1.2 + 1.3 * SCG : 2.37 * SCG / .9, nk = SC >= .9 ? 1.05 + 1.1 * z : 2.04 * SC / .9;
     // a plaque with a small line is as much higher as the line needs; the name keeps its size
     auto key = [](const Person* p) { return p->note.empty() ? p->name : p->name + "\n" + p->note; }; auto more = [&](const Person* p, double em) { return p->note.empty() ? 0. : (tight(lettering(p->name, p->note, FN, em)).height() - tight(lettering(p->name, "", FN, em)).height()) * em / 2; };
-    auto seat = [&](const Person* p, double em, double low, double least, double h, double wmin, double wm, double need, double tall) { h += more(p, em); const Path t = lettering(p->name, p->note, FN, em); Seat q = fit_plaque(t, em, low, h, wmin, wm, need, tall); if (q.w >= wm - 1e-9 && (tall <= 0 || q.em <= low)) q = fit_plaque(t, low, least, h, wm, wm * 1.35, need); return q; };
+    auto seat = [&](const Person* p, double em, double low, double least, double h, double wmin, double wm, double need, double tall) { h += more(p, em); const Path t = lettering(p->name, p->note, FN, em); Seat q = fit_plaque(t, em, low, h, wmin, wm, need, tall); if (q.w >= wm - 1e-9 && (tall <= 0 || q.em <= low)) q = fit_plaque(t, low, least, h, wm, wm * 1.35, need);
+        if (q.em < em * .78 && p->name.find(' ') != std::string::npos) { const Path two = lettering(p->name, p->note, FN, em, true); const double up = (tight(two).height() - tight(t).height()) * em * .84 / 2; if (Seat z2 = fit_plaque(two, em * .9, em * .7, h + std::max(0., up), wmin, wm * 1.15, need); z2.em > q.em * 1.15) q = z2; }      // two rows in a higher plaque rather than small letters in a long one
+        return q; };
     // a double-rimmed plaque has one size; only a name that would become too small in it makes it wider
     std::map<std::string, std::array<double, 2>> c3; auto wide = [&](const Person* p) { auto i = c3.find(key(p)); if (i != c3.end()) return i->second; double em = 13.2 * k8, nd = 4.3 * std::min(1., SC / .95), low = .66 * em, up = more(p, em); Seat q = fit_plaque(lettering(p->name, p->note, FN, em), low, low - .01, son_h + up, son_w, son_w * 1.5, nd); std::array<double, 2> w{q.w / son_w, up}; c3.emplace(key(p), w); return w; };
     for (auto& s : stems) {

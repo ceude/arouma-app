@@ -97,9 +97,9 @@ Path Grove::label(Plaque& m, double clear) const {
         d0 = best; return em;
     };
     const double full = m.em; const Str note = m.rank == Founder ? Str() : m.p->note; Path t = lettering(m.p->name, note, P.FN, full); m.em = fit(t, full);
-    if (m.em < full * .72 && m.p->name.find(' ') != Str::npos) {   // a very long name reads better in two rows
+    if (m.em < full * .86 && m.p->name.find(' ') != Str::npos) {   // a very long name reads better in two rows
         const double x = bx, y = by, d = d0; Path two = lettering(m.p->name, note, P.FN, full, true);
-        const double e = fit(two, full); if (e > m.em * 1.25) m.em = e, t = two; else bx = x, by = y, d0 = d;
+        const double e = fit(two, full); if (e > m.em * 1.12) m.em = e, t = two; else bx = x, by = y, d0 = d;
     }
     m.clear = d0 - need + clear; Mat a = Mat::Translate(SkScalar(m.x + bx), SkScalar(m.y + by)); a.preScale(SkScalar(m.em), SkScalar(m.em)); return xform(t, a);
 }

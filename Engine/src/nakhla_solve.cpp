@@ -97,6 +97,7 @@ struct Packer {
     double hubpair(int g, int h) const { auto &a = P.hubs[size_t(g)], &b = P.hubs[size_t(h)]; if (!a.p || !b.p || a.stem >= 0 || b.stem >= 0) return 0; double d = rr(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h), n = 7 * sk; return d < n ? (n - d) * 25 : 0; }
     double hubself(int g) const {       // a son's plaque stays in the middle of his fronds
         auto& h = P.hubs[size_t(g)]; if (!h.p || h.stem >= 0) return 0; double a = 1e9, b = -1e9; for (auto& s : P.stems) if (s.hub == g) a = std::min(a, s.th), b = std::max(b, s.th); double d = h.m - (a + b) / 2, c = d * d * .4 + (h.rad - 1) * 30;
+        if (double on = 32 + .3 * h.w - std::fabs(h.x - HX); on > 0 && h.y > HY + 12) c += on * 40;      // beside the trunk, not on it
         if (nsec > 6) for (auto& o : obs) if (o[1] > HY + 40) { double e = rd(o[0], o[1], h.x, h.y, h.w, h.h) - o[2]; if (e < 0) c += -e * 15; } return c; }
     double hubcost() const { double c = 0; for (int g = 1; g < G; g++) { c += hubself(g); for (int h = g + 1; h < G; h++) c += hubpair(g, h); } return c; }
     // ---- leaflets and inner plaques of the fronds in A, all growing outwards together
