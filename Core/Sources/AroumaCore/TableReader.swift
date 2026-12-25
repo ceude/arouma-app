@@ -476,15 +476,15 @@ struct TableReader {
     private func written(_ s0: String) -> String {
         guard let u = units(s0), u.count > 1 else { return s0 }
         let s = Letters.clean(Letters.plain(s0)), join = Letters.hasArabic(s0) ? "بن " : "bin "
-        var o = "", from = s.startIndex, cut = false
+        var o = "", from = s.startIndex
         for (i, n) in u.enumerated() {
             guard let r = s.range(of: n, range: from..<s.endIndex) else { return s0 }
             let k = Letters.key(n), last = i == u.count - 1
             o += s[from..<r.lowerBound]
-            if i > 0, last, families.contains(k) { cut = true } else if i == 0 || last && (isFamily(k) || k.hasPrefix("ابو") || k.hasPrefix("ام ")) { o += n } else { o += join + n }
+            if i == 0 || last && !families.contains(k) && (isFamily(k) || k.hasPrefix("ابو") || k.hasPrefix("ام ")) { o += n } else if !last || !families.contains(k) { o += join + n }
             from = r.upperBound
         }
-        _ = cut; return o + s[from...]
+        return o + s[from...]
     }
 
     // MARK: layouts

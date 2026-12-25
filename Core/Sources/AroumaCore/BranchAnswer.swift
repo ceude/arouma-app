@@ -122,7 +122,7 @@ struct BranchAnswer {
     /// A line without a number that is no name: greetings, a correction, a death. True: it is dealt with.
     private mutating func sentence(_ l: Line) -> Bool {
         let w = BranchAnswer.words(l.raw)
-        if w.allSatisfy({ BranchAnswer.polite.contains($0) || Int($0) != nil }) { return true }
+        if w.allSatisfy({ BranchAnswer.polite.contains($0) || BranchAnswer.remark.contains($0) || Int($0) != nil }) { return true }
         let left = w.filter { !BranchAnswer.polite.contains($0) }
         if BranchAnswer.greeting.contains(w[0]), left.count < 4, !left.contains(where: { BranchAnswer.talk.contains($0) || BranchAnswer.remark.contains($0) || Words.kids[$0] != nil || Words.sonJoin.contains($0) || Words.daughterJoin.contains($0) }), !l.text.contains(where: { ":،,-".contains($0) }) { return true }
         if let c = correction(l.text) { if let o = c.old, let id = only(o) { renamed[id] = c.new } else { unread.append(l.raw) }; return true }

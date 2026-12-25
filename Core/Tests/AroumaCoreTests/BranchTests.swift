@@ -140,7 +140,7 @@ final class BranchTests: XCTestCase {
         check("كله صحيح ما عليه كلام", whole, unread: ["كله صحيح ما عليه كلام"])
         check("وليد بن سعد", whole, unread: ["وليد بن سعد"], whole: true)                                        // which سعد?
         XCTAssertEqual(try answer("1.2.3 وليد\nفيصل ساكن في جدة الحين", whole: true).review.summary(.ar).second, "وفي الرد سطر لم نضفه.")
-        for s in ["شكرا", "تم", "السلام عليكم ورحمة الله وبركاته", "جزاكم الله خير", "ما شاء الله تبارك الله", "السلام عليكم ابو راشد", "تم التعديل", "أخوكم فيصل", "شكرا يا عمي سالم"] { check(s, whole, unread: s.contains("تبارك") ? [s] : [], whole: true) }
+        for s in ["شكرا", "تم", "السلام عليكم ورحمة الله وبركاته", "جزاكم الله خير", "ما شاء الله تبارك الله", "السلام عليكم ابو راشد", "تم التعديل", "أخوكم فيصل", "شكرا يا عمي سالم", "يا هلا، ناقص:"] { check(s, whole, unread: s.contains("تبارك") ? [s] : [], whole: true) }
         check("السلام عليكم، ناقص خالد", whole, unread: ["السلام عليكم، ناقص خالد"], whole: true)                  // a name behind a greeting is not lost
         for s in ["شكرًا لكم", "تم", "السلام عليكم"] { XCTAssertThrowsError(try answer(s), s) }
     }
