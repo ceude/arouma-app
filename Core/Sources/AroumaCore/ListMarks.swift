@@ -7,6 +7,8 @@ struct ListMarks {
     /// `outer`: the mark one step above; `ask`: may as well be a brother. Without `ask` the line is only deeper if nobody stands above the outer one.
     struct Change { var style: Mark.Style?, whole = false, outer: Mark.Style?, ask = false }
     private(set) var changes: [Int: Change] = [:]
+    /// Lines like «🌹 عيال راشد».
+    private var headings: Set<Int> = []
 
     init(_ lines: [String]) {
         var open: [Int: [(line: Int, kind: Character)]] = [:], letters: [Int: (last: Int, Character)] = [:]
@@ -20,6 +22,7 @@ struct ListMarks {
                 // «• سالم / أبناء سالم: / - محمد / • فهد»: the mark from above the heading is back
                 let k = ListMarks.kind(c); if let a = open[m.indent]?.first?.kind, a != k, before[m.indent] == k, ListMarks.isPlain(a), ListMarks.isPlain(k) { close(m.indent); before[m.indent] = k }
                 open[m.indent, default: []].append((n, k))
+                let w = Letters.words(String(s.prefix(60))); if w.count > 1, Words.kids[w[0]]?.form == .construct { headings.insert(n) }
             case .none:
                 // «عياله: …» between two marked names belongs to the name above
                 let w = Letters.words(String(s.prefix(40))).first ?? ""; if let k = Words.kids[w], k.form != .construct { break }
@@ -49,6 +52,8 @@ struct ListMarks {
 
     private mutating func settle(_ b: ArraySlice<(line: Int, kind: Character)>, above: Character?) {
         guard let a = b.first?.kind else { return }
+        // a mark that only the heading has is no step of its own: «عيال سالم:» further down has none
+        if above == nil, headings.contains(b.first!.line), !b.dropFirst().contains(where: { $0.kind == a }) { changes[b.first!.line] = Change(style: Mark.Style.none); settle(b.dropFirst(), above: nil); return }
         func put(_ x: Int, _ c: Change) { var c = c; if c.outer == nil, let o = changes[x]?.outer { c.outer = o; c.ask = changes[x]!.ask }; changes[x] = c }
         let others = b.filter { $0.kind != a }
         if others.isEmpty { for x in b { put(x.line, Change(style: .bullet(a))) }; return }
