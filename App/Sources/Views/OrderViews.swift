@@ -45,7 +45,7 @@ struct ArtworkPage: View {
             Button { if job != nil { large = true } } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).padding(.top, 12).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
             VStack(spacing: 2) { Heading(a.name[l], 32, side: .middle); Para(a.about[l], 16, color: .ink, side: .middle) }
             VStack(spacing: 6) { CloseUp(job: job, fallback: "strip" + T.ofPicture[l]).frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 16)); Para(T.closeUp[l], 14.5, color: .ink, side: .middle) }
-            Spacer(minLength: 4)
+        } foot: {
             VStack(spacing: 10) {
                 if app.shop.owns(art) { HStack(spacing: 8) { IconView(.check, 18, width: 2.4); Text(T.bought[l]).plex(16, .bold) }.foregroundStyle(Color.forest).frame(maxWidth: .infinity) } else if let p = app.shop.price(art) { Beside(alignment: .firstTextBaseline) { Text(Shop.promise[l]).plex(15).foregroundStyle(Color.ink); Spacer(minLength: 4); Text(p).plex(23, .bold).foregroundStyle(Color.ink) } }
                 BigButton(T.chooseArtwork[l]) { app.order.choose(art); if (app.family?.count ?? 0) < 2 { app.alert = .message(T.needNames[l]) } else { app.go(app.order.next(after: .artwork(art))) } }.accessibilityIdentifier("choose-art")
@@ -83,7 +83,7 @@ struct DaughtersPage: View {
             VStack(spacing: 10) { option(.names, "sp_all", now, l); option(.count, "sp_count", now, l); option(.hidden, "sp_sons", now, l) }
             Card(pad: 12, ground: .calm) { Text(T.twoCopies[l]).plex(16.5, .bold).foregroundStyle(Color.ink); Para(T.twoCopiesText[l], 14.5, color: Color(hex: 0x2F3B34)) }
             Para(T.daughtersKept[l], 14.5, color: .ink, weight: .bold)
-            Spacer(minLength: 4)
+        } foot: {
             BigButton((alone ? T.done : T.next)[l], enabled: now != nil) { if alone { app.back() } else { app.go(app.order.next(after: .daughters)) } }.accessibilityIdentifier("next")
         }
     }
@@ -124,7 +124,7 @@ struct PhrasePage: View {
             case .none: Para(T.phraseNone[l], 16, color: .ink)
             case .poem: EmptyView()
             }
-            Spacer(minLength: 4)
+        } foot: {
             BigButton(T.next[l]) { keepPoem(); app.go(app.order.next(after: .phrase)) }.accessibilityIdentifier("next")
         }
         .onAppear { owner = app.family?.id; if p.kind == .poem { first = p.first; second = p.second; poet = p.poet } }
@@ -175,7 +175,7 @@ struct OrnamentsPage: View {
                     SwitchRow(o.title[l], Binding(get: { on.contains(o.id) }, set: { v in app.edit { $0.setOrnament(o.id, of: a.id, on: v) } }), size: 14.5, knob: 40, height: 46).padding(.horizontal, 12).background(Color.surface, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("ornament-\(o.id)")
                 }
             }
-            Spacer(minLength: 4)
+        } foot: {
             BigButton(T.tryOnWall[l]) { app.go(app.order.next(after: .ornaments)) }.accessibilityIdentifier("next")
         }
         .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, title: T.artworkLabel(a.name, l)) } }
@@ -320,7 +320,7 @@ struct CheckPage: View {
                     RowButton(T.checkElders[l], T.checkEldersText[l], icon: .chat, height: 60, last: true) { elders(job, f, l) }
                 }
             }
-            Spacer(minLength: 4)
+        } foot: {
             BigButton(T.checkedGoOn[l]) { if app.shop.owns(o.art) { app.files.art = o.art; app.home(.files) } else { app.go(.buy) } }.accessibilityIdentifier("next")
         }
         .task(id: o.previewJob?.layoutKey) { await o.measure() }
@@ -360,7 +360,7 @@ struct BuyPage: View {
             .frame(height: 316).padding(.horizontal, -24)
             VStack(spacing: 2) { Heading(T.buyTitle[l], 31, color: .gold, side: .middle); Para([a.name[l], f.title, Grammar.count(f.count, .name, l)].filter { !$0.isEmpty }.joined(separator: " · "), 15.5, color: pale, side: .middle) }.padding(.top, 4)
             VStack(alignment: .leading, spacing: 7) { promise(T.buySizes[l]); promise((app.order.steps.first == .daughters ? T.buyCopies : T.buyPictures)[l]); promise(T.buyLater[l]) }
-            Spacer(minLength: 4)
+        } foot: {
             VStack(spacing: 8) {
                 Para(Shop.digitalOnly[l], 14.5, color: .light, weight: .medium).padding(.horizontal, 16).padding(.vertical, 11).background(Color(hex: 0x1B4636), in: RoundedRectangle(cornerRadius: 14))
                 if let m = shop.message { Para(m[l], 15, color: .gold, weight: .bold, side: .middle) }

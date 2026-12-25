@@ -10,14 +10,15 @@ struct WelcomePage: View {
     @State private var trees: [FamilyStore.Entry] = []
     var body: some View {
         let l = app.language
-        ZStack(alignment: .topLeading) {
+        // the picture gives way on a small phone, so that the words and the buttons fit below it
+        GeometryReader { s in ZStack(alignment: .topLeading) {
             Page(ground: .night, spacing: 8, side: 26, bottom: 8) { EmptyView() } content: {
-                Image("welcome" + T.ofPicture[l]).resizable().scaledToFill().frame(height: 440, alignment: .top).clipped()
+                Image("welcome" + T.ofPicture[l]).resizable().scaledToFill().frame(height: min(440, max(250, s.size.height + s.safeAreaInsets.top - 340 - 56 * CGFloat(min(trees.count, 3)))), alignment: .top).clipped()
                     .overlay(alignment: .bottom) { LinearGradient(colors: [Color.night.opacity(0), .night], startPoint: .top, endPoint: .bottom).frame(height: 72) }
                     .padding(.horizontal, -26).accessibilityLabel(Text(T.welcomePicture[l]))
                 Heading(T.welcomeTitle[l], l == .ar ? 46 : 38, color: .gold, lineHeight: 1.3, side: .middle).padding(.top, 10)
                 Para(T.welcomeText[l], 17, color: Color(hex: 0xE9E6DA), side: .middle)
-                Spacer(minLength: 12)
+            } foot: {
                 VStack(spacing: 2) {
                     ForEach(trees.prefix(3)) { e in BigButton(e.title.isEmpty ? T.otherTrees[l] : e.title, .outline, size: 16, height: 48, color: .gold) { app.open(e.id) }.padding(.bottom, 8) }
                     BigButton(T.welcomeStart[l], .gold) { app.go(.start) }.accessibilityIdentifier("start")
@@ -44,7 +45,7 @@ struct WelcomePage: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8)
-        }
+        } }
         .background(Color.night.ignoresSafeArea())
         .onAppear { trees = app.others }
         .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r, in: app) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
@@ -75,7 +76,7 @@ struct StartPage: View {
                 Field(T.addAncestor[l], $older, hint: T.addAncestorHint[l], height: 56, ground: .surface)
             }
             if l != .ar { scriptChoice(l) }
-            Spacer(minLength: 4)
+        } foot: {
             if editing && !empty { BigButton(T.save[l]) { save() } } else {
                 VStack(spacing: 8) {
                     BigButton(T.startTree[l]) { if ready { start() }; if ready, let r = app.family?.rootID { app.path = [.addNames(r)] } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
@@ -332,7 +333,7 @@ struct ScriptPage: View {
                     }
                 }
             }
-            Spacer(minLength: 4)
+        } foot: {
             BigButton((clear.isEmpty ? T.done : T.confirm)[l]) {
                 app.edit { e in var all: [Person.ID: String] = [:]; for i in clear { let s = written[i.id] ?? i.proposals.first ?? ""; if !s.isEmpty { all.merge(i.confirmed(s)) { a, _ in a } } }; e.confirmSpellings(all) }
                 if two.isEmpty { app.back() }

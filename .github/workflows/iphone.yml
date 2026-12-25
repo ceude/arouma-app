@@ -63,6 +63,17 @@ jobs:
           set -o pipefail; id=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([v['udid'] for l in json.load(sys.stdin)['devices'].values() for v in l][0])")
           mkdir -p out/screens; xcodebuild test-without-building -project Arouma.xcodeproj -scheme Arouma -destination "id=$id" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|Executed|\*\* TEST" | tee out/screens/walk.txt || r=$?
           cp /tmp/arouma-walk/* out/screens/ 2>/dev/null || true; exit ${r:-0}
+      - name: The smallest iPhone, and very large letters
+        if: ${{ github.event_name == 'push' || inputs.screens }}
+        continue-on-error: true
+        timeout-minutes: 35
+        run: |
+          xcrun simctl shutdown all || true
+          id=$(xcrun simctl create small "iPhone SE (3rd generation)" || xcrun simctl create small "iPhone 13 mini"); app=build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+          SIM=$id PAGES="welcome start first add paste import names person-card person-edit relation branches branch-in branch-review collection artwork-nakhla phrase ornaments wall check buy files settings" ./scripts/screens.sh $app out/screens/small
+          SIM=$id LANGS=ar PAGES="daughters" ./scripts/screens.sh $app out/screens/small
+          xcrun simctl ui "$id" content_size accessibility-large
+          SIM=$id LANGS="ar tr" PAGES="welcome start add names person-card relation collection artwork-nakhla phrase ornaments wall check buy" ./scripts/screens.sh $app out/screens/large
       - name: Lay the pictures into the branch "ci-results"
         if: always()
         run: |
@@ -71,5 +82,6 @@ jobs:
           # full size only for the pictures of the App Store
           for f in *-all.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           for f in *.png; do sips -Z 1400 "$f" > /dev/null; done
+          for f in small/*.png large/*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           git init -q -b ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results

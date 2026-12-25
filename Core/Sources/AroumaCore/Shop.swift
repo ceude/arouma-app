@@ -37,7 +37,7 @@ public enum Shop {
         return art(of: product).map { a in let w = Artwork.of(a).name; return (Text3(ar: "لوحة \(w.ar)", tr: a == .mahtut ? "Tezhipli tablo" : "\(w.tr) tablosu", en: "\(w.en) artwork")[l], Text3(ar: "ملف رقمي للطباعة، مهما كثرت الأسماء.", tr: "Baskı için dijital dosya, isim sınırı yok.", en: "A digital print file, any number of names.")[l]) }
     }
     /// «دفعة واحدة، مهما كثرت الأسماء»
-    public static let promise = Text3(ar: "دفعة واحدة، مهما كثرت الأسماء", tr: "Tek ödeme, isim sınırı yok", en: "One payment, any number of names")
+    public static let promise = Text3(ar: "دفعة واحدة، مهما كثرت الأسماء", tr: "Tek ödeme, isim sınırı yok", en: "One payment, no name limit")
     public static let freeAgain = Text3(ar: "صحّح اسمًا وأصدر الملف من جديد: مجانًا، في أي وقت", tr: "İsim düzelt, dosyayı yenile: ücretsiz, istediğiniz zaman", en: "Correct a name and make the file again: free, at any time")
     public static let digitalOnly = Text3(ar: "هذا ملف رقمي، ولا نرسل لوحةً مطبوعة. يمكنكم طباعة الملف لدى أي مطبعة.", tr: "Bu dijital dosyadır, basılı tablo gönderilmez. Dosyayı baskı yapılan yerlerde bastırabilirsiniz.", en: "This is a digital file; no printed picture is sent. Any print shop can print it.")
 

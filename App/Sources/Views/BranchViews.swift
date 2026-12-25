@@ -13,9 +13,11 @@ struct BranchesPage: View {
             Heading(T.branchHead[l], 31); Para(T.branchText[l], 15.5, color: .ink)
             if rows.isEmpty { Para(T.branchNone[l], 16, color: .ink).padding(.top, 16) }
             VStack(spacing: 0) { ForEach(rows) { r in row(r, l, last: r.id == rows.last?.id) } }
-            Spacer(minLength: 4)
-            Para(T.branchSafe[l], 14.5, color: .ink)
-            if let next { BigButton(T.sendBranchOf(app.family?[next.id]?.name ?? "", l)) { ask(next.id) }.accessibilityIdentifier("send-branch") }
+        } foot: {
+            VStack(alignment: .leading, spacing: 8) {
+                Para(T.branchSafe[l], 14.5, color: .ink)
+                if let next { BigButton(T.sendBranchOf(app.family?[next.id]?.name ?? "", l)) { ask(next.id) }.accessibilityIdentifier("send-branch") }
+            }
         }
         .lowSheet($asking) { question(l) }
     }
@@ -84,7 +86,7 @@ struct BranchInPage: View {
                     }
                 }
                 Button { app.go(.addNames(root)) } label: { HStack(spacing: 12) { IconView(.plus, 22); Text(T.addChildTo(Lineage.firstName(of: f[root]?.name ?? "", title: f.title), l)).plex(16, .bold).multilineTextAlignment(.leading) }.foregroundStyle(Color.forest).frame(minHeight: 52) }.buttonStyle(Pressed())
-                Spacer(minLength: 4)
+            } foot: {
                 VStack(spacing: 10) { Para(T.onlyThisBranch[l], 14.5, color: .ink, side: .middle); BigButton(T.sendBackTo[l], icon: .chat) { naming = true }.accessibilityIdentifier("send-back") }
             }
             .lowSheet($naming) {
@@ -119,9 +121,9 @@ struct BranchReviewPage: View {
                         if !all && m.review.changes.count > 5 { RowButton(T.allChanges[l] + " (\(m.review.changes.count))", last: true, tint: .forest) { withAnimation { all = true } } }
                     }
                 }
-                Spacer(minLength: 4)
-                VStack(spacing: 4) { BigButton(T.approveBranch[l]) { if m.approve(in: app) { app.back() } }.accessibilityIdentifier("approve"); LinkButton(T.backWithNote[l], icon: .chat) { noting = true } }
             }
+        } foot: {
+            if let m = model { VStack(spacing: 4) { BigButton(T.approveBranch[l]) { if m.approve(in: app) { app.back() } }.accessibilityIdentifier("approve"); LinkButton(T.backWithNote[l], icon: .chat) { noting = true } } }
         }
         .onAppear { if model == nil { model = app.family.flatMap { Reviewing(share, in: $0) }; if model == nil { app.alert = .message(BranchProblem.unknownBranch.text(app.language)) } } }
         // a newer answer was opened while the older one was being read

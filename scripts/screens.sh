@@ -1,5 +1,6 @@
 #!/bin/bash
 # screens.sh <Arouma.app> <folder> : pictures of every page from the iPhone simulator, in Arabic, Turkish and English. Needs a Mac.
+# SIM: another simulator, LANGS: only these languages, PAGES: only these pages (the first one waits for the drawing).
 set -e
 APP=$1; OUT=$2; mkdir -p "$OUT"; ID=com.arouma.app
 SIM=${SIM:-$(xcrun simctl list devices available -j | python3 -c "
@@ -15,6 +16,10 @@ shot() {   # language, page, seconds, shop
   xcrun simctl launch "$SIM" $ID -test-language $1 -test-page $2 -test-shop ${4:-none} ${FAMILY:+-test-family "$FAMILY"} > /dev/null
   sleep $3; xcrun simctl io "$SIM" screenshot --type=png "$OUT/$1-$2${4:+-$4}.png" > /dev/null 2>&1 || echo "no picture: $1 $2"
 }
+if [ -n "$PAGES" ]; then
+  for l in ${LANGS:-ar tr en}; do shot $l tree 40; for p in $PAGES; do case $p in artwork-*|ornaments|wall|check|relation|collection|buy|person-card) shot $l $p 10;; *) shot $l $p 4;; esac; done; done
+  ls "$OUT" | wc -l; exit 0
+fi
 for l in ${LANGS:-ar tr en}; do
   # the first pages that draw take longer; later ones find the drawing ready
   shot $l tree 45

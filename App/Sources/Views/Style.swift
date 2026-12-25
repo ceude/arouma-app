@@ -302,18 +302,34 @@ extension Header where Right == NoButton { init(_ title: String = "", sub: Strin
 struct NoButton: View { var body: some View { Color.clear.frame(width: 48, height: 48).accessibilityHidden(true) } }
 
 /// A page that fills the screen: what stands after a `Spacer` stays at the bottom, and everything scrolls when the letters are large.
-struct Page<Top: View, Content: View>: View {
-    let ground: Color, spacing: CGFloat, side: CGFloat, bottom: CGFloat; @ViewBuilder let top: Top; @ViewBuilder let content: Content
-    init(ground: Color = .page, spacing: CGFloat = 14, side: CGFloat = 22, bottom: CGFloat = 12, @ViewBuilder top: () -> Top, @ViewBuilder content: () -> Content) { self.ground = ground; self.spacing = spacing; self.side = side; self.bottom = bottom; self.top = top(); self.content = content() }
+/// The `foot` (the button that leads on) stays in sight below them, also on a small phone; while something is typed, or with very large letters, it goes to the end of the page and leaves the room to the rest.
+struct Page<Top: View, Content: View, Foot: View>: View {
+    let ground: Color, spacing: CGFloat, side: CGFloat, bottom: CGFloat; @ViewBuilder let top: Top; @ViewBuilder let content: Content; @ViewBuilder let foot: Foot
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var typing = false
+    init(ground: Color = .page, spacing: CGFloat = 14, side: CGFloat = 22, bottom: CGFloat = 12, @ViewBuilder top: () -> Top, @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot) { self.ground = ground; self.spacing = spacing; self.side = side; self.bottom = bottom; self.top = top(); self.content = content(); self.foot = foot() }
     var body: some View {
+        let has = Foot.self != EmptyView.self, still = has && !typing && !type.isAccessibilitySize
         VStack(spacing: 0) {
             top
             GeometryReader { g in
-                ScrollView { VStack(alignment: .leading, spacing: spacing) { content }.padding(.horizontal, side).padding(.bottom, bottom).frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .top) }.scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: spacing) { content; if has && !still { Spacer(minLength: 4); foot } }
+                        .padding(.horizontal, side).padding(.bottom, still ? 14 : bottom).frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .top)
+                }
+                .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
             }
+            // what is scrolled fades out above the button
+            .overlay(alignment: .bottom) { if still { LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false) } }
+            if still { foot.padding(.horizontal, side).padding(.top, 4).padding(.bottom, bottom) }
         }
         .background(ground.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
+}
+extension Page where Foot == EmptyView {
+    init(ground: Color = .page, spacing: CGFloat = 14, side: CGFloat = 22, bottom: CGFloat = 12, @ViewBuilder top: () -> Top, @ViewBuilder content: () -> Content) { self.init(ground: ground, spacing: spacing, side: side, bottom: bottom, top: top, content: content) { EmptyView() } }
 }
 /// The white sheet that covers the lower part of a page.
 struct Shelf<Content: View>: View {

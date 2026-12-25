@@ -45,7 +45,7 @@ struct PastePage: View {
                 PasteButton(payloadType: String.self) { s in Task { @MainActor in put(s.joined(separator: "\n")) } }.tint(Color.forest).labelStyle(.titleAndIcon).frame(maxWidth: .infinity)
             }
             if let m = model, !text.isEmpty { result(m, l) }
-            Spacer(minLength: 4)
+        } foot: {
             VStack(spacing: 0) {
                 BigButton(T.pasteAdd[l], enabled: model?.canAdd == true || isBranchText) { add() }.accessibilityIdentifier("paste-add")
                 LinkButton(T.haveExcel[l], icon: .sheet) { choosing = true }
@@ -132,7 +132,7 @@ struct ImportPage: View {
                 }
                 if !m.proposal.assumedDaughters.isEmpty { Para(T.takenAsDaughters[l] + Grammar.list(Array(m.proposal.assumedDaughters.prefix(12)), l), 14, color: .ink) }
                 if !m.proposal.skipped.isEmpty { Skipped(lines: m.proposal.skipped) }
-                Spacer(minLength: 4)
+            } foot: {
                 VStack(spacing: 8) {
                     if !m.questions.isEmpty { Para(T.answerLater[l], 14.5, color: .ink, side: .middle) }
                     BigButton(T.addCount(m.proposal.additions.count, l), enabled: m.canAdd) { if m.apply(in: app) { app.importing = nil; app.home() } }.accessibilityIdentifier("import-add")
