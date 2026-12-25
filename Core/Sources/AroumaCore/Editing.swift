@@ -86,6 +86,20 @@ public struct FamilyEditor: Sendable {
         family.meta = back ? s.oldMeta : s.newMeta
         family.changed = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
     }
+    /// Several commands that were given with one touch are taken back with one touch.
+    public mutating func together<R>(_ work: (inout FamilyEditor) throws -> R) rethrows -> R {
+        let earlier = done; done = []
+        defer {
+            if done.count > 1, let a = done.first, let z = done.last {
+                var people = a.people
+                for s in done.dropFirst() { for (id, v) in s.people { people[id] = (people[id].map { $0.old } ?? v.old, v.new) } }
+                let n = done.map(\.note), added = n.allSatisfy { $0.kind == .add }
+                done = [Step(note: added ? EditNote(kind: .add, name: a.note.name, sex: a.note.sex, others: n.count - 1) : n.last { $0.kind != .settings } ?? z.note, people: people.filter { $0.value.old != $0.value.new }, oldMeta: a.oldMeta, newMeta: z.newMeta)]
+            }
+            done = Array((earlier + done).suffix(FamilyEditor.maxSteps))
+        }
+        return try work(&self)
+    }
     @discardableResult public mutating func undo() -> EditNote? { guard let s = done.popLast() else { return nil }; play(s, back: true); undone.append(s); return s.note }
     @discardableResult public mutating func redo() -> EditNote? { guard let s = undone.popLast() else { return nil }; play(s, back: false); done.append(s); return s.note }
 

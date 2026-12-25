@@ -3,7 +3,10 @@ import SwiftUI
 
 // MARK: 5 sending a branch to somebody who knows it
 struct BranchesPage: View {
+    /// The branch the sheet opens with, when the way here began at a name.
+    var first: Person.ID?
     @Environment(AppModel.self) private var app
+    @State private var begun = false
     @State private var picked: Person.ID?
     @State private var asking = false
     @State private var relative = ""
@@ -20,6 +23,7 @@ struct BranchesPage: View {
             }
         }
         .lowSheet($asking) { question(l) }
+        .task { if !begun { begun = true; if let first, app.family?.contains(first) == true { _ = await Share.nothingAbove(within: 1.5); ask(first) } } }
     }
     private func ask(_ id: Person.ID) { picked = id; relative = app.family?.share(of: id)?.to ?? ""; asking = true }
     private func row(_ r: BranchRow, _ l: Language, last: Bool) -> some View {
@@ -53,9 +57,11 @@ struct BranchesPage: View {
     private func send(_ id: Person.ID, asText: Bool) {
         let to = relative.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let p = app.edit({ try $0.sendBranch(id, to: to) }) else { return }
-        asking = false
-        if asText { Share.show([BranchText.write(p)]); return }
-        do { let u = try app.temporary(p.fileName()); try p.data().write(to: u, options: .atomic); Share.show([T.branchFileNote[app.language], u]) } catch { app.alert = .message(FileProblem.cannotWrite.text(app.language)) }
+        asking = false; let now = app.edition
+        // the share sheet was closed again: the branch was not sent and does not wait for an answer
+        let done: (Bool) -> Void = { sent in if !sent, app.edition == now { app.undo() } }
+        if asText { Share.show([BranchText.write(p)], done: done); return }
+        do { let u = try app.temporary(p.fileName()); try p.data().write(to: u, options: .atomic); Share.show([T.branchFileNote[app.language], u], done: done) } catch { app.alert = .message(FileProblem.cannotWrite.text(app.language)) }
     }
 }
 
@@ -80,7 +86,8 @@ struct BranchInPage: View {
                             }
                             .foregroundStyle(Color.ink)
                             Spacer(minLength: 4)
-                            if n == 1 { Chip((p.sex == .male ? T.addHisKids : T.addHerKids)[l]) { app.go(.addNames(p.id)) } } else { IconButton(.pen, T.edit[l] + " " + p.name, size: 20) { app.go(.names(p.id)) } }
+                            if n == 1 { Chip((p.sex == .male ? T.addHisKids : T.addHerKids)[l]) { app.go(.addNames(p.id)) } } else { IconButton(.plus, T.addKidsOf(p.name, l), size: 21) { app.go(.addNames(p.id)) } }
+                            IconButton(.pen, T.edit[l] + " " + p.name, size: 20) { app.go(n == 1 ? .editPerson(p.id) : .names(p.id)) }
                         }
                         .frame(minHeight: 62).overlay(alignment: .bottom) { if p.id != f.children(of: root).last?.id { Rule() } }
                     }

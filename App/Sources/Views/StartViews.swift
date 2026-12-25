@@ -7,6 +7,7 @@ struct WelcomePage: View {
     @Environment(AppModel.self) private var app
     @State private var menu = false
     @State private var opening = false
+    @State private var explaining = false
     @State private var trees: [FamilyStore.Entry] = []
     var body: some View {
         let l = app.language
@@ -22,7 +23,7 @@ struct WelcomePage: View {
                 VStack(spacing: 2) {
                     ForEach(trees.prefix(3)) { e in BigButton(e.title.isEmpty ? T.otherTrees[l] : e.title, .outline, size: 16, height: 48, color: .gold) { app.open(e.id) }.padding(.bottom, 8) }
                     BigButton(T.welcomeStart[l], .gold) { app.go(.start) }.accessibilityIdentifier("start")
-                    BigButton(T.welcomeBranch[l], .plain, size: 16, height: 48, color: .gold) { opening = true }
+                    BigButton(T.welcomeBranch[l], .plain, size: 16, height: 48, color: .gold) { explaining = true }.accessibilityIdentifier("welcome-branch")
                     BigButton(T.welcomeBackup[l], .plain, size: 15, height: 46, color: Color(hex: 0xE9E6DA)) { opening = true }
                     Para(T.welcomeFree[l], 13.5, color: Color(hex: 0xB9C4BB), side: .middle)
                 }
@@ -48,7 +49,23 @@ struct WelcomePage: View {
         } }
         .background(Color.night.ignoresSafeArea())
         .onAppear { trees = app.others }
+        .lowSheet($explaining) { HowToOpen { explaining = false; Task { @MainActor in _ = await Share.nothingAbove(within: 1.5); opening = true } } }
         .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r, in: app) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
+    }
+}
+/// A relative was sent a file and does not know what to do with it.
+private struct HowToOpen: View {
+    let choose: () -> Void
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        let l = app.language
+        Heading(T.howToOpen[l], 27)
+        step(1, T.howToOpen1[l]); step(2, T.howToOpen2[l])
+        Para(T.howToOpen3[l], 15.5, color: .ink).padding(.top, 8)
+        BigButton(T.howToOpenSaved[l], .outline, icon: .file, size: 16, action: choose)
+    }
+    private func step(_ n: Int, _ t: String) -> some View {
+        HStack(alignment: .top, spacing: 12) { Text("\(n)").plex(15, .bold).foregroundStyle(Color.light).frame(width: 28, height: 28).background(Color.forest, in: Circle()); Text(t).plex(16.5, loose: true).foregroundStyle(Color.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
     }
 }
 enum LanguageName { static let all: [(Language, String)] = [(.ar, "العربية"), (.tr, "Türkçe"), (.en, "English")] }
@@ -61,7 +78,10 @@ struct StartPage: View {
     @State private var founder = ""
     @State private var script = Script.latn
     @State private var older = ""
+    /// The oldest ancestor has passed away. Ticked for a new tree, because it is nearly always so, but in sight and never without being seen.
+    @State private var late = true
     @State private var loaded = false
+    @State private var began = false
     var body: some View {
         let l = app.language, empty = app.family?.count == 0
         Page(spacing: l == .ar ? 18 : 12) { Header(back: editing && app.path.isEmpty ? { app.closeFamily() } : nil) } content: {
@@ -72,36 +92,52 @@ struct StartPage: View {
             }
             Field(T.familyName[l], $title, sample: T.familyNameSample[l], hint: T.familyNameHint[l], height: 56, ground: .surface).accessibilityIdentifier("family")
             Field(T.founder[l], $founder, sample: T.founderSample[l], hint: editing && !empty ? nil : T.founderHint[l], height: 56, ground: .surface).accessibilityIdentifier("founder")
+            LateBox(on: $late, sex: .male, wide: true)
             if editing && !empty {
                 Field(T.addAncestor[l], $older, hint: T.addAncestorHint[l], height: 56, ground: .surface)
             }
             if l != .ar { scriptChoice(l) }
         } foot: {
-            if editing && !empty { BigButton(T.save[l]) { save() } } else {
+            if editing && !empty { BigButton(T.save[l]) { if save() { app.back() } }.accessibilityIdentifier("save") } else {
                 VStack(spacing: 8) {
                     BigButton(T.startTree[l]) { if ready { start() }; if ready, let r = app.family?.rootID { app.path = [.addNames(r)] } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
                     BigButton(T.haveList[l], .outline, size: 16) { start(); app.path = [.paste(nil)] }
                 }
             }
         }
-        .onAppear { if !loaded { loaded = true; if editing, let f = app.family { title = f.title; founder = f.founder; script = f.script } } }
+        .onAppear {
+            guard !loaded else { return }; loaded = true
+            if editing, let f = app.family { title = f.title; founder = f.founder; script = f.script; late = f.root?.passedAway ?? true } else { let b = app.begun; title = b.title; founder = b.founder; late = b.late; if let s = b.script { script = s } }
+        }
+        // left with the arrow or a swipe: what was typed is kept, and a line offers to take it back
+        .onDisappear { if editing { save(leaving: true) } else if !began { app.begun = (title, founder, late, script) } }
     }
     private var ready: Bool { !Letters.clean(title).isEmpty && !Letters.clean(founder).isEmpty }
     private func start() {
-        if app.family?.count == 0 { let t = title, f = founder, s = script, l = app.language; app.edit { e in e.setTitle(t); e.setFounder(f); if l != .ar { e.setScript(s) } }; if app.family?.rootID != nil || f.isEmpty { return } }
-        app.begin(title: title, founder: founder, script: app.language == .ar ? nil : script)
+        began = true; app.begun = ("", "", true, nil)
+        if app.family?.count == 0 { let t = title, f = founder, s = script, l = app.language; app.edit { e in e.setTitle(t); e.setFounder(f); if l != .ar { e.setScript(s) } }; if app.family?.rootID != nil || f.isEmpty { return setLate() } }
+        app.begin(title: title, founder: founder, script: app.language == .ar ? nil : script); setLate()
     }
-    private func save() {
-        let t = title, f = founder, s = script, o = older.trimmingCharacters(in: .whitespacesAndNewlines), l = app.language
-        let ok: Void? = app.edit { e in if e.family.title != t { e.setTitle(t) }; if e.family.founder != f, !f.isEmpty { e.setFounder(f) }; if l != .ar, e.family.script != s { e.setScript(s) }; if !o.isEmpty { try e.addAncestor(o) } }
-        if ok != nil { app.back() }
+    private func setLate() { let on = late; if let r = app.family?.root, r.passedAway != on { app.edit { try $0.setPassedAway(r.id, on) } } }
+    /// Keeps what was changed on this page. `leaving`: without the button "save", so a line says it and offers to take it back.
+    @discardableResult private func save(leaving: Bool = false) -> Bool {
+        guard let was = app.family, was.count > 0 else { return true }
+        let t = Letters.clean(title), f = Letters.clean(founder), s = script, o = Letters.clean(older), l = app.language, on = late
+        guard (!t.isEmpty && t != was.title) || (!f.isEmpty && f != was.founder) || !o.isEmpty || (l != .ar && s != was.script) || on != was.root?.passedAway else { return true }
+        let ok: Void? = app.edit(announce: leaving) { e in
+            if let r = e.family.root, r.passedAway != on { try e.setPassedAway(r.id, on) }
+            if !t.isEmpty, e.family.title != t { e.setTitle(t) }; if !f.isEmpty, e.family.founder != f { e.setFounder(f) }; if l != .ar, e.family.script != s { e.setScript(s) }
+            if !o.isEmpty { try e.addAncestor(o) }
+        }
+        if ok != nil, let n = app.family { title = n.title; founder = n.founder; older = ""; late = n.root?.passedAway ?? on }
+        return ok != nil
     }
     @ViewBuilder private func scriptChoice(_ l: Language) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(T.whichScript[l]).plex(15, .bold, loose: true).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) { letters(.latn, l == .en ? "script_latn_en" : "script_latn", T.scriptLatin[l]); letters(.arab, l == .en ? "script_arab_en" : "script_arab", T.scriptArabic[l]) }
             if script == .arab, editing, let f = app.family, f.count > 0 {
-                Button { save(); app.go(.script) } label: { HStack(spacing: 10) { Text(T.scriptNote[l]).plex(14.5, .bold).multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.forest).frame(minHeight: 44) }.buttonStyle(Pressed())
+                Button { if save() { app.go(.script) } } label: { HStack(spacing: 10) { Text(T.scriptNote[l]).plex(14.5, .bold).multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.forest).frame(minHeight: 44) }.buttonStyle(Pressed())
             } else if script == .arab { Para(T.spellText[l], 14, color: .ink) }
         }
     }
@@ -139,7 +175,7 @@ struct AddNamesPage: View {
     @FocusState private var typing: Bool
     init(app: AppModel, father: Person.ID) { _model = State(initialValue: Adding(app, father: father)) }
     var body: some View {
-        let l = app.language, f = app.family, kids = model.children, father = f?[model.father]
+        let l = app.language, f = app.family, kids = model.children, father = f?[model.father], next = model.next.flatMap { n in f.map { Lineage.childrenHeading(of: n.id, in: $0, l) } }
         VStack(spacing: 0) {
             if kids.isEmpty {
                 Header(T.treeOf(f?.title ?? "", l), back: leave)
@@ -155,9 +191,13 @@ struct AddNamesPage: View {
                         entry(l, first: kids.isEmpty)
                         if let a = model.apart { LinkButton(T.apart(a.count, l), height: 40) { model.setApart() }.accessibilityIdentifier("apart") }
                         kind(l)
-                        if kids.isEmpty { ways(l).padding(.top, 24) } else { list(kids, l) }
-                        if !kids.isEmpty, let n = model.next, let f { LinkButton(T.nextKids(Lineage.childrenHeading(of: n.id, in: f, l), l), height: 44) { if model.canAdd { model.add() }; app.swap(.addNames(n.id)) }.accessibilityIdentifier("next-father") }
-                        if !kids.isEmpty { ways(l).padding(.top, 6) }
+                        // directly below the field: at the end of a long list it would lie under the keyboard
+                        if !kids.isEmpty, let next { LinkButton(T.nextKids(next, l), height: 44) { goOn() }.accessibilityIdentifier("next-father") }
+                        if kids.isEmpty {
+                            // a father without children is no dead end, and he is not asked about again
+                            if model.father != f?.rootID { LinkButton(father?.sex == .female ? T.noKidsF(next, l) : T.noKids(next, l), height: 44) { model.setNoChildren(); goOn() }.accessibilityIdentifier("no-children") }
+                            ways(l).padding(.top, 16)
+                        } else { list(kids, l); ways(l).padding(.top, 6) }
                     }
                     .padding(.horizontal, 20).padding(.top, kids.isEmpty ? 20 : 14).padding(.bottom, 16)
                 }
@@ -166,27 +206,22 @@ struct AddNamesPage: View {
         }
         .background(Color.page.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         .onAppear { if !kids.isEmpty { typing = true } }
-        .lowSheet($speaking) { VoiceSheet { n in model.add(n) } }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n) { app.go(.importFile) } } }
+        .onDisappear { model.add(leaving: true) }                           // also after a swipe, and before a list is pasted
+        .lowSheet($speaking) { VoiceSheet(sex: model.sex) { n, s in model.add(n, s) } }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: FileKinds.lists) { r in FileKinds.read(r, in: app) { d, n in if app.startImport(d, name: n, father: model.father) { app.go(.importFile) } } }
     }
-    private func leave() { if model.canAdd { model.add() }; app.back() }
+    private func leave() { model.add(leaving: true); app.back() }
+    private func goOn() { model.add(); if let n = model.next { app.swap(.addNames(n.id)) } else { app.back() } }
     private func entry(_ l: Language, first: Bool) -> some View {
         HStack(spacing: 8) {
-            NameField((first ? T.eldestField : T.nextField)[l], $model.text, label: T.writeName[l], strong: typing) { model.add(); typing = true }.focused($typing).submitLabel(.next).accessibilityIdentifier("name")
+            NameField((model.sex == .female ? T.nextDaughterField : first ? T.eldestField : T.nextField)[l], $model.text, label: T.writeName[l], strong: typing) { model.add(); typing = true }.focused($typing).submitLabel(.next).accessibilityIdentifier("name")
             Button { model.add(); typing = true } label: { Text(T.addName[l]).plex(16, .bold).foregroundStyle(Color.light).frame(minWidth: 86, minHeight: 54).background(Color.forest, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()).accessibilityIdentifier("add")
         }
     }
     private func kind(_ l: Language) -> some View {
         Beside {
             Segments([(Sex.male, T.son[l]), (Sex.female, T.daughter[l])], $model.sex, label: T.sonOrDaughter[l])
-            Button { model.late.toggle() } label: {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(model.late ? Color(hex: 0xA98A4C) : Color.softBorder, lineWidth: 1.5).frame(width: 20, height: 20).overlay { if model.late { IconView(.check, 15, width: 2.6).foregroundStyle(Color(hex: 0x6B471A)) } }
-                    Text((model.sex == .male ? T.lateM : T.lateF)[l]).plex(15, .bold).foregroundStyle(Color.ink)
-                }
-                .padding(.horizontal, 12).frame(minWidth: 116, minHeight: 50).background(model.late ? Color.question : Color.clear, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(model.late ? Color(hex: 0xA98A4C) : Color.softBorder, lineWidth: 1.5) }
-            }
-            .buttonStyle(.plain).accessibilityAddTraits(model.late ? .isSelected : [])
+            LateBox(on: $model.late, sex: model.sex)
         }
     }
     private func ways(_ l: Language) -> some View {
@@ -218,9 +253,27 @@ struct AddNamesPage: View {
         model.moved(from: IndexSet(integer: from), to: i > from ? i + 1 : i); return true
     }
 }
+/// «متوفّى»: the box to tick for somebody who has passed away.
+struct LateBox: View {
+    @Binding var on: Bool
+    let sex: Sex; var wide = false
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        Button { on.toggle() } label: {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(on ? Color(hex: 0xA98A4C) : Color.softBorder, lineWidth: 1.5).frame(width: 20, height: 20).overlay { if on { IconView(.check, 15, width: 2.6).foregroundStyle(Color(hex: 0x6B471A)) } }
+                Text((sex == .male ? T.lateM : T.lateF)[app.language]).plex(15, .bold).foregroundStyle(Color.ink)
+            }
+            .padding(.horizontal, wide ? 16 : 12).frame(minWidth: 116, maxWidth: wide ? .infinity : nil, minHeight: 50, alignment: wide ? .leading : .center).background(on ? Color.question : Color.clear, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color(hex: 0xA98A4C) : Color.softBorder, lineWidth: 1.5) }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("late")
+    }
+}
 /// The names that are spoken appear one after the other.
 struct VoiceSheet: View {
-    let take: ([String]) -> Void
+    @State var sex: Sex
+    let take: ([String], Sex) -> Void
+    init(sex: Sex, take: @escaping ([String], Sex) -> Void) { _sex = State(initialValue: sex); self.take = take }
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var voice = Voice()
@@ -232,9 +285,10 @@ struct VoiceSheet: View {
         case .notHere: Para(T.voiceNotHere[l], 16, color: .ink); BigButton(T.close[l]) { dismiss() }
         default:
             Para((voice.names.isEmpty ? T.speakNow : T.heard)[l], 16, color: .ink)
+            Segments([(Sex.male, T.sons[l]), (Sex.female, T.daughters[l])], $sex, label: T.voiceWho[l])
             if voice.state == .listening { HStack(spacing: 8) { Circle().fill(Color.danger).frame(width: 10, height: 10); Text(T.voiceListening[l]).plex(15, .bold).foregroundStyle(Color.ink) } }
             Flow { ForEach(Array(voice.names.enumerated()), id: \.offset) { i, n in Chip(action: { voice.stop(); voice.remove(i) }) { Text(n).amiri(20) }.accessibilityHint(Text(T.delete[l])) } }
-            BigButton(voice.names.isEmpty ? T.voiceStop[l] : T.addCount(voice.names.count, l)) { let n = voice.names; voice.stop(); if !n.isEmpty { take(n) }; dismiss() }
+            BigButton(voice.names.isEmpty ? T.voiceStop[l] : T.addCount(voice.names.count, l)) { let n = voice.names; voice.stop(); if !n.isEmpty { take(n, sex) }; dismiss() }
         }
         Color.clear.frame(height: 0).task { await voice.start(l) }.onDisappear { voice.stop() }
     }
@@ -315,8 +369,8 @@ struct ScriptPage: View {
             ForEach(two.prefix(3)) { i in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(T.spellAsk(i.name, l)).plex(15, .bold).foregroundStyle(Color.ink)
-                    HStack(spacing: 8) { ForEach(i.proposals.prefix(3), id: \.self) { s in Chip(wide: true, action: { app.edit { $0.confirmSpellings(i.confirmed(s)) } }) { Text(s).amiri(22) } } }
-                    NameField("", Binding(get: { written[i.id] ?? "" }, set: { written[i.id] = $0 }), label: i.name + ", " + T.inArabic[l], size: 22, height: 46) { if let s = written[i.id], Letters.hasArabic(s) { app.edit { $0.confirmSpellings(i.confirmed(s)) } } }.environment(\.layoutDirection, .rightToLeft)
+                    HStack(spacing: 8) { ForEach(Array(zip(i.proposals, l == .ar ? i.proposals.map { _ in nil } : SpellingSound.hints(i.proposals, for: i.name))).prefix(3), id: \.0) { s, sound in Chip(wide: true, action: { app.edit { $0.confirmSpellings(i.confirmed(s)) } }) { VStack(spacing: 0) { Text(s).amiri(22); if let sound { Text(sound).plex(14) } } } } }
+                    NameField("", Binding(get: { written[i.id] ?? "" }, set: { written[i.id] = $0 }), label: i.name + ", " + T.inArabic[l], size: 22, height: 46) { take(i) }.environment(\.layoutDirection, .rightToLeft)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 13).background(Color.question, in: RoundedRectangle(cornerRadius: 16))
             }
@@ -337,8 +391,13 @@ struct ScriptPage: View {
         } foot: {
             BigButton((clear.isEmpty ? T.done : T.confirm)[l]) {
                 app.edit { e in var all: [Person.ID: String] = [:]; for i in clear { let s = written[i.id] ?? i.proposals.first ?? ""; if !s.isEmpty { all.merge(i.confirmed(s)) { a, _ in a } } }; e.confirmSpellings(all) }
-                if two.isEmpty { app.back() }
+                if two.isEmpty || clear.isEmpty { app.back() }         // names with two spellings may stay open
             }
         }
+    }
+    /// Typed in Latin letters: the spelling in Arabic letters is put into the field, to be looked at and confirmed.
+    private func take(_ i: SpellingItem) {
+        guard let s = written[i.id].map(Letters.clean), !s.isEmpty else { return }
+        if Letters.hasArabic(s) { app.edit { $0.confirmSpellings(i.confirmed(s)) } } else if let a = ArabicSpelling.propose(s, app.language).first { written[i.id] = a }
     }
 }

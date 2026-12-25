@@ -6,6 +6,7 @@ import UIKit
 struct TreePage: View {
     @Environment(AppModel.self) private var app
     @State private var shelf: CGFloat = 220
+    @State private var older = false
     var body: some View {
         let l = app.language, m = app.tree, f = app.present
         ZStack(alignment: .top) {
@@ -27,17 +28,19 @@ struct TreePage: View {
                 Shelf { Fitting { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) } }.layoutPriority(1).background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in if abs(h - shelf) > 0.5 { shelf = h } } } }
             }
         }
+        .lowSheet($older) { OlderSheet { older = false } }
         .onAppear { m.refresh() }.onChange(of: app.edition) { m.refresh() }.onChange(of: app.shop.purchased) { m.refresh() }
     }
     private func bar(_ f: Family, _ l: Language) -> some View {
         HStack(spacing: 8) {
             Button { app.go(.editTitle) } label: {
-                VStack(alignment: .leading, spacing: 0) { Text(T.treeOf(f.title.isEmpty ? f.founder : f.title, l)).plex(16, .bold).foregroundStyle(Color.ink).lineLimit(1); Text(NameList.headline(f, l)).plex(13.5).foregroundStyle(Color.muted).lineLimit(1) }
-                    .minimumScaleFactor(0.7).padding(.horizontal, 16).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).background(Color.surface, in: RoundedRectangle(cornerRadius: 16)).lifted()
+                VStack(alignment: .leading, spacing: 0) { Text(T.treeOf(f.title.isEmpty ? f.founder : f.title, l)).plex(16, .bold).foregroundStyle(Color.ink).lineLimit(1); HStack(spacing: 5) { Text(NameList.headline(f, l)).plex(13.5).lineLimit(1); IconView(.pen, 12) }.foregroundStyle(Color.muted) }
+                    .minimumScaleFactor(0.7).padding(.horizontal, 14).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).background(Color.surface, in: RoundedRectangle(cornerRadius: 16)).lifted()
             }
             .buttonStyle(Pressed()).accessibilityHint(Text(T.editTitle[l]))
             square(.list, T.nameList[l], .surface, .forest, 2) { app.go(.names(nil)) }.accessibilityIdentifier("names")
             square(.search, T.searchLabel[l], .forest, .light, 1.7) { app.go(.search(.browse)) }.accessibilityIdentifier("search")
+            square(.gear, T.settings[l], .surface, .forest, 1.7) { app.go(.settings) }.accessibilityIdentifier("settings")
         }
         .padding(.horizontal, 14).padding(.top, 8).dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
@@ -45,22 +48,53 @@ struct TreePage: View {
         Button(action: go) { IconView(i, 23, width: w).foregroundStyle(c).frame(width: 50, height: 50).background(ground, in: RoundedRectangle(cornerRadius: 16)).lifted() }.buttonStyle(Pressed()).accessibilityLabel(Text(t))
     }
     @ViewBuilder private func card(_ f: Family, _ l: Language) -> some View {
-        if let id = app.tree.selected, let p = f[id] { PersonCard(person: p, family: f) } else if f.count == 1 {
-            VStack(alignment: .leading, spacing: 12) { Heading(Lineage.childrenHeading(of: f.rootID!, in: f, l), 27); Para(T.eldestHint[l], 15.5, color: .ink); BigButton(T.continueNames[l]) { app.go(.addNames(f.rootID!)) }; LinkButton(T.haveList[l], icon: .sheet) { app.go(.paste(nil)) } }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if !f.pending.isEmpty { Button { app.importing = Importing(pendingOf: f); app.go(.pending) } label: { HStack { Text(T.pendingNames(f.pending.filter { !$0.isReference }.count, l)).plex(15, .bold).multilineTextAlignment(.leading); Spacer(); IconView(.fwd, 18) }.foregroundStyle(Color.ink).padding(.horizontal, 14).frame(minHeight: 48).background(Color.question, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()) }
-                if f.me == nil {
+        VStack(alignment: .leading, spacing: 12) {
+            if app.tree.selected == nil { Waiting(count: f.waitingNames) }
+            if let id = app.tree.selected, let p = f[id] { PersonCard(person: p, family: f) { older = true } } else if f.count == 1 {
+                Heading(Lineage.childrenHeading(of: f.rootID!, in: f, l), 27); Para(T.eldestHint[l], 15.5, color: .ink); BigButton(T.continueNames[l]) { app.go(.addNames(f.rootID!)) }; LinkButton(T.haveList[l], icon: .sheet) { app.go(.paste(nil)) }
+            } else {
+                if app.asksWho {
                     VStack(alignment: .leading, spacing: 2) { Heading(T.whoAreYou[l], 27); Para(T.whoAreYouText[l], 15.5, color: .ink) }
-                    BigButton(T.chooseMe[l]) { app.go(.search(.me)) }.accessibilityIdentifier("choose-me")
-                    LinkButton(T.keepCopy[l], icon: .file, height: 46) { app.keepBackup() }
-                } else {
-                    VStack(alignment: .leading, spacing: 2) { Heading(T.tapName[l], 25); Para(T.nextStep[l], 15.5, color: .ink) }
-                    HStack(spacing: 8) { ActionTile(T.continueNames[l], .plus) { app.go(.addNames(app.lastFather)) }; ActionTile(T.branchTitle[l], .share) { app.go(.branches) }; ActionTile(T.keepCopy[l], .file) { app.keepBackup() } }.fixedSize(horizontal: false, vertical: true)      // all as tall as the tallest
+                    VStack(spacing: 0) { BigButton(T.chooseMe[l], height: 50) { app.go(.search(.me)) }.accessibilityIdentifier("choose-me"); LinkButton(T.whoLater[l], size: 14.5, height: 42) { withAnimation { app.askWhoLater() } }.accessibilityIdentifier("who-later") }
+                } else { VStack(alignment: .leading, spacing: 2) { Heading(T.tapName[l], 25); Para(app.nextFather == nil ? T.nobodyLeft[l] : T.nextStep[l], 15.5, color: .ink) } }
+                // the way on is always there, whoever has chosen his name or not
+                Tiles {
+                    if let n = app.nextFather { ActionTile(T.continueNames[l], .plus) { app.go(.addNames(n)) }.accessibilityIdentifier("continue") }
+                    ActionTile(T.branchTitle[l], .share) { app.go(.branches) }; ActionTile(T.keepCopy[l], .file) { app.keepBackup() }
                 }
             }
         }
     }
+}
+/// Names of a list that wait for an answer: seen on every page that speaks of all names.
+struct Waiting: View {
+    let count: Int
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        if count > 0 {
+            Button { if let f = app.family { app.importing = Importing(pendingOf: f); app.go(.pending) } } label: { HStack { Text(T.pendingNames(count, app.language)).plex(15, .bold).multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 48).background(Color.question, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()).accessibilityIdentifier("waiting")
+        }
+    }
+}
+/// A forefather who became known later: he is put above the oldest ancestor.
+struct OlderSheet: View {
+    let done: () -> Void
+    @Environment(AppModel.self) private var app
+    @State private var name = ""
+    @State private var late = true
+    var body: some View {
+        let l = app.language
+        Heading(app.family.map { $0.founder.isEmpty ? T.addHisFather[l] : T.addHisFather[l] + ": " + $0.founder } ?? "", 26)
+        Field(T.fatherName[l], $name, hint: T.addAncestorHint[l]); LateBox(on: $late, sex: .male, wide: true)
+        BigButton(T.addName[l], enabled: Letters.hasLetter(name)) { let n = name, on = late; if app.edit(announce: true, { try $0.addAncestor(n, passedAway: on) }) != nil { done() } }.accessibilityIdentifier("add-father")
+    }
+}
+/// Two or three tiles in a row, all as tall as the tallest; with very large letters one below the other, so that no word is broken.
+struct Tiles<Content: View>: View {
+    @ViewBuilder let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View { if type.isAccessibilitySize { VStack(spacing: 8) { content } } else { HStack(spacing: 8) { content }.fixedSize(horizontal: false, vertical: true) } }
 }
 struct ActionTile: View {
     let title: String, icon: Icon, action: () -> Void; init(_ t: String, _ i: Icon, action: @escaping () -> Void) { title = t; icon = i; self.action = action }
@@ -68,22 +102,29 @@ struct ActionTile: View {
 }
 /// The card of the name that was touched.
 private struct PersonCard: View {
-    let person: Person, family: Family
+    let person: Person, family: Family, older: () -> Void
     @Environment(AppModel.self) private var app
     var body: some View {
         let l = app.language, him = person.sex == .male, k = family.me.flatMap { Kinship($0, person.id, in: family) }
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Beside(spacing: 10, alignment: .top) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 6) {
+                    Heading(Lineage.text(person.id, in: family, l, names: 2), 27)
+                    IconButton(.close, T.closeCard[l], size: 19, color: .muted) { withAnimation(.easeOut(duration: 0.2)) { app.tree.selected = nil } }.padding(.top, -8).accessibilityIdentifier("close-card")
+                }
+                Beside(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Heading(Lineage.text(person.id, in: family, l, names: 2), 27)
                         if person.id == family.me { Text(T.thisIsMeAlready[l]).plex(16.5, .bold).foregroundStyle(Color.bronze) } else if let k { Text(k.detailed(l)).plex(16.5, .bold).foregroundStyle(Color.bronze).fixedSize(horizontal: false, vertical: true) }
+                        Text(TreeModel.cardLine(person.id, in: family, l)).plex(15.5).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if person.id != family.me { Button { if family.me == nil { app.go(.search(.me)) } else { app.go(.relation(person.id)) } } label: { Text((him ? T.relationTo : T.relationToHer)[l]).plex(14.5, .bold).foregroundStyle(Color.bronze).padding(.horizontal, 14).frame(minHeight: 44).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.bronze, lineWidth: 1.5) } }.buttonStyle(Pressed()).accessibilityIdentifier("relation") }
                 }
-                Text(TreeModel.cardLine(person.id, in: family, l)).plex(15.5).foregroundStyle(Color.ink)
             }
-            HStack(spacing: 8) { ActionTile(T.addKids[l], .plus) { app.go(.addNames(person.id)) }.accessibilityIdentifier("add-kids"); ActionTile((him ? T.hisPage : T.herPage)[l], .pen) { app.go(.person(person.id)) }.accessibilityIdentifier("page"); ActionTile((him ? T.sendHisBranch : T.sendHerBranch)[l], .share) { app.go(.branches) } }.fixedSize(horizontal: false, vertical: true)
+            Tiles {
+                ActionTile(T.addKids[l], .plus) { app.go(.addNames(person.id)) }.accessibilityIdentifier("add-kids"); ActionTile((him ? T.hisPage : T.herPage)[l], .pen) { app.go(.person(person.id)) }.accessibilityIdentifier("page")
+                if person.id == family.rootID { ActionTile(T.addHisFather[l], .up, action: older).accessibilityIdentifier("older") } else { ActionTile((him ? T.sendHisBranch : T.sendHerBranch)[l], .share) { app.go(.sendBranch(person.id)) }.accessibilityIdentifier("send-his-branch") }
+            }
         }
     }
 }
@@ -211,23 +252,29 @@ final class TreeSurface: UIScrollView, UIScrollViewDelegate {
 }
 
 // MARK: names, branch by branch
+/// Every name of the tree stands here once: the oldest ancestor with his children first, then branch after branch.
 struct NamesPage: View {
     let start: Person.ID?
     @Environment(AppModel.self) private var app
+    /// Nil: the oldest ancestor and his children.
     @State private var branch: Person.ID?
     @State private var checked: Set<Person.ID> = []
+    @State private var begun = false
     var body: some View {
-        let l = app.language, f = app.present, heads = f.rootID.map { f.children(of: $0).filter { !f.childIDs(of: $0.id).isEmpty } } ?? [], now = branch.flatMap { b in heads.first { $0.id == b } } ?? heads.first
+        let l = app.language, f = app.present, root = f.rootID ?? 0, heads = f.children(of: root).filter { !f.childIDs(of: $0.id).isEmpty }, now = heads.first { $0.id == branch }, parts = [root] + heads.map(\.id), here = now?.id ?? root
         VStack(spacing: 0) {
             Header(T.nameList[l])
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) { Heading(now.map { NameList.branchHeadline($0.id, in: f, l) } ?? NameList.headline(f, l), 29); Para(T.tapToCorrect[l], 15.5, color: .ink) }
-                if heads.count > 1 {
+                Waiting(count: f.waitingNames)
+                if !heads.isEmpty {
                     ScrollViewReader { r in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) { ForEach(heads) { h in let on = h.id == now?.id; Button { branch = h.id } label: { Text(h.name).plex(15, .bold).foregroundStyle(on ? Color.light : Color.ink).padding(.horizontal, 14).frame(minWidth: 62, minHeight: 44).background(on ? Color.forest : Color.groove, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : []).id(h.id) } }
+                            HStack(spacing: 6) { chip(T.founderAndKids[l], root, on: here == root); ForEach(heads) { h in chip(h.name, h.id, on: h.id == here) } }
                         }
-                        .onChange(of: branch) { _, b in withAnimation { r.scrollTo(b, anchor: .center) } }
+                        // from right to left the row does not begin at its first name by itself
+                        .task { try? await Task.sleep(nanoseconds: 60_000_000); r.scrollTo(here, anchor: .center) }
+                        .onChange(of: here) { _, b in withAnimation { r.scrollTo(b, anchor: .center) } }
                     }
                     .accessibilityElement(children: .contain).accessibilityLabel(Text(T.branches[l]))
                 }
@@ -235,27 +282,36 @@ struct NamesPage: View {
             .padding(.horizontal, 22).padding(.bottom, 12)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(NameList.sections(f, branch: now?.id, l)) { s in
-                        VStack(alignment: .leading, spacing: 8) { Text(s.title).amiri(20, bold: true).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader); Flow { ForEach(s.people) { p in name(p, f, l) } } }.padding(.top, 12).padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Rule() }
-                    }
+                    if let p = f[here] { part((now == nil ? T.headOfTree : T.headOfBranch)[l], [p], f, l) }
+                    ForEach(now == nil ? Array(NameList.sections(f, l).prefix(1)) : NameList.sections(f, branch: here, l)) { s in part(s.title, s.people, below: s.id, f, l) }
                     ForEach(DuplicatePair.find(in: f, limit: 6)) { d in
                         Button { app.go(.editPerson(d.first)) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text(T.duplicates[l]).plex(14, .bold); Text(d.text(in: f, l)).plex(15) }.multilineTextAlignment(.leading); Spacer(minLength: 4); IconView(.fwd, 18) }.foregroundStyle(Color.ink).padding(14).background(Color.question, in: RoundedRectangle(cornerRadius: 16)) }.buttonStyle(Pressed()).padding(.top, 12)
                     }
                 }
                 .padding(.horizontal, 22).padding(.bottom, 12)
             }
-            .id(now?.id)                    // the next branch begins at the top
+            .id(here)                    // the next branch begins at the top
             VStack(spacing: 2) {
-                if let now {
-                    let left = heads.filter { !checked.contains($0.id) && $0.id != now.id }
-                    BigButton(left.isEmpty ? T.allChecked[l] : T.checkedBranch(now.name, l)) { checked.insert(now.id); if let n = left.first { branch = n.id } else { app.back() } }.accessibilityIdentifier("checked")
-                }
+                let left = parts.filter { !checked.contains($0) && $0 != here }
+                BigButton(left.isEmpty ? T.allChecked[l] : now.map { T.checkedBranch($0.name, l) } ?? T.checkedNext[l]) { checked.insert(here); if let n = left.first { branch = n } else { app.back() } }.accessibilityIdentifier("checked")
                 LinkButton(T.sendToElders[l], icon: .chat, height: 46) { Share.show([NameList.message(f, l)]) }
             }
             .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 4).background { Color.surface.ignoresSafeArea(edges: .bottom).overlay(alignment: .top) { Rule() } }
         }
         .background(Color.page.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
-        .onAppear { if branch == nil { branch = start } }
+        .onAppear { if !begun { begun = true; branch = start } }
+    }
+    private func chip(_ t: String, _ id: Person.ID, on: Bool) -> some View { Button { branch = id } label: { Text(t).plex(15, .bold).foregroundStyle(on ? Color.light : Color.ink).padding(.horizontal, 14).frame(minWidth: 62, minHeight: 44).background(on ? Color.forest : Color.groove, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : []).id(id) }
+    /// A father with his children; the plus at the end adds one that is missing.
+    private func part(_ title: String, _ people: [Person], below: Person.ID? = nil, _ f: Family, _ l: Language) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).amiri(20, bold: true).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+            Flow {
+                ForEach(people) { p in name(p, f, l) }
+                if let below { Button { app.go(.addNames(below)) } label: { IconView(.plus, 20).foregroundStyle(Color.forest).frame(width: 48, height: 44).background(Color.action, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Pressed()).accessibilityLabel(Text(T.addKidsOf(f[below]?.name ?? "", l))).accessibilityIdentifier("add-below-\(below)") }
+            }
+        }
+        .padding(.top, 12).padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Rule() }
     }
     private func name(_ p: Person, _ f: Family, _ l: Language) -> some View {
         let me = p.id == f.me

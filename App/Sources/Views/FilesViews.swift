@@ -41,29 +41,31 @@ struct FilesPage: View {
         }
     }
     @ViewBuilder private func full(_ a: ArtID, _ m: FilesModel, _ l: Language) -> some View {
-        let owned = app.shop.owned, p = app.family?.artworks[a]?.paper.map(Paper.of) ?? .majlis, wall = p.id == "wall", shown = p.width < 400 ? Paper.majlis : p
+        let owned = app.shop.owned, shown = app.family?.artworks[a]?.paper.map(Paper.of) ?? .majlis, wall = shown.id == "wall", home = shown.width < 400
         HStack(alignment: .top, spacing: 8) { Heading(T.filesReady[l], 25); Gear() }.padding(.top, 11)
         if owned.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(owned, id: \.self) { x in Chip(Artwork.of(x).name[l], on: x == a) { m.art = x } } } }.accessibilityElement(children: .contain).accessibilityLabel(Text(T.otherArtworks[l])) }
         if m.hasTwoCopies {
             VStack(alignment: .leading, spacing: 5) { Segments([(ArtRequest.Copy.majlis, ArtRequest.Copy.majlis.title[l]), (.home, ArtRequest.Copy.home.title[l])], Binding(get: { m.copy }, set: { m.copy = $0 }), label: T.whichCopy[l], size: 15.5); Para((m.copy == .majlis ? T.copyMajlisText : T.copyHomeText)[l], 14.5, color: .ink).padding(.horizontal, 4) }
         }
         Card {
-            RowButton(T.filePrint[l], wall ? T.filePrintTextWall[l] : T.filePrintText("\u{2066}" + shown.title(l) + "\u{2069}", l), icon: .print, end: .share, height: 56, tint: .forest) { choosing = .large; asking = true }.accessibilityIdentifier("file-print")
+            RowButton(T.filePrint[l], wall ? T.filePrintTextWall[l] : home ? T.filePrintTextSmall(shown.title(l), l) : T.filePrintText("\u{2066}" + shown.title(l) + "\u{2069}", l), icon: .print, end: .share, height: 56, tint: .forest) { choosing = .large; asking = true }.accessibilityIdentifier("file-print")
             RowButton(T.fileSmall[l], T.fileSmallText[l], icon: .file, end: .share, height: 56, tint: .forest) { choosing = .small; asking = true }.accessibilityIdentifier("file-small")
             RowButton(T.fileChat[l], T.fileChatText[l], icon: .chat, end: .share, height: 56, tint: .forest) { send(.chat) }.accessibilityIdentifier("file-chat")
             RowButton(T.fileWallpaper[l], T.fileWallpaperText[l], icon: .phone, end: .share, height: 56, tint: .forest) { send(.wallpaper) }.accessibilityIdentifier("file-wallpaper")
-            RowButton(T.fileAgain[l], T.fileAgainText[l], icon: .pen, height: 56, last: true, tint: .forest) { app.go(.names(nil)) }
+            RowButton(T.fileAgain[l], T.fileAgainText[l], icon: .plus, height: 56, tint: .forest) { app.go(.names(nil)) }.accessibilityIdentifier("file-again")
+            RowButton((l == .ar && app.family?.hasDaughters == true ? T.fileChangeAr : T.fileChange)[l], icon: .pen, height: 56, last: true, tint: .forest) { app.order.choose(a); app.go(app.order.steps[0]) }.accessibilityIdentifier("file-change")
         }
         Spacer(minLength: 4)
         VStack(alignment: .leading, spacing: 8) {
             Heading(T.shopMessage[l], 21, color: .gold, lineHeight: 1.3); Para(m.message(m.order(shown)), 15, color: .light)
+            Button { choosing = .shop; asking = true } label: { HStack(spacing: 8) { Text(T.paperNow(home || wall ? shown.title(l) : "\u{2066}" + shown.title(l) + "\u{2069}", l)).plex(15, .bold); Text(T.change[l]).plex(15, .bold).underline().foregroundStyle(Color.gold) }.foregroundStyle(Color.light).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Pressed()).accessibilityIdentifier("file-size")
             Button { send(.page(shown), message: true) } label: { HStack(spacing: 10) { IconView(.share, 20); Text((!m.hasTwoCopies ? T.sendShop : m.copy == .majlis ? T.sendMajlis : T.sendHome)[l]).plex(16.5, .bold).multilineTextAlignment(.center) }.foregroundStyle(Color.ink).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 50).background(Color.gold, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Pressed()).accessibilityIdentifier("send-shop")
         }
         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 16).background(Color.forest, in: RoundedRectangle(cornerRadius: 20))
     }
     @ViewBuilder private func sizes(_ l: Language) -> some View {
         Heading(T.whichSize[l], 27)
-        ForEach(choosing == .small ? FilesModel.small : FilesModel.large) { p in RowButton(p.id == "wall" || p.width < 400 ? p.title(l) : "\u{2066}" + p.title(l) + "\u{2069}", p.place[l], icon: .print, end: .share, height: 58, tint: .forest) { asking = false; send(.page(p)) } }
+        ForEach(choosing == .small ? FilesModel.small : choosing == .large ? FilesModel.large : FilesModel.large + FilesModel.small) { p in RowButton(p.id == "wall" || p.width < 400 ? p.title(l) : "\u{2066}" + p.title(l) + "\u{2069}", p.place[l], icon: .print, end: choosing == .shop ? .fwd : .share, height: 58, tint: .forest) { asking = false; if choosing == .shop { if let a = app.files.shownArt { app.edit { $0.setPaper(p.id, of: a) } } } else { send(.page(p)) } } }
     }
     private func working(_ f: Double, _ l: Language) -> some View {
         ZStack {
@@ -108,8 +110,12 @@ struct SettingsPage: View {
                     if history.count > 1 { RowButton(T.earlier[l], height: 58, last: true) { earlier = true } }
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(T.fontSize[l]).plex(15, .bold).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
+                Segments([(LetterSize.phone, T.fontNormal[l]), (.large, T.fontLarge[l]), (.largest, T.fontLargest[l])], Binding(get: { app.letters }, set: { app.setLetters($0) }), label: T.fontSize[l])
+            }
             Card {
-                RowButton(T.fontSize[l], T.fontSizeText[l], height: 58) { Share.openSettings() }
+                if let c = app.lastChange { RowButton(T.lastChange[l], c, end: .undo, height: 58, tint: .forest) { app.undo() }.accessibilityIdentifier("undo-last") }
                 RowButton(T.restore[l], app.shop.message?[l] ?? bought(l), height: 58, last: true) { Task { await app.shop.restore() } }.accessibilityIdentifier("restore")
             }
             if !app.others.isEmpty || app.family != nil {

@@ -16,7 +16,7 @@ import Observation
     @ObservationIgnored private var read = ""
     @ObservationIgnored private var asked: [ImportQuestion.ID: ImportQuestion] = [:]
 
-    init(_ p: ImportProposal, fileName: String) { proposal = p; source = .file(fileName); context = nil; family = p.family }
+    init(_ p: ImportProposal, fileName: String) { proposal = p; source = .file(fileName); context = p.context; family = p.family }
     init(textInto f: Family, childrenOf id: Person.ID?) { proposal = ImportProposal(text: "", into: f, childrenOf: id); source = .text; context = id; family = f }
     init(pendingOf f: Family) { proposal = ImportProposal(pendingOf: f); source = .pending; context = nil; family = f }
 
@@ -63,9 +63,14 @@ import Observation
 @MainActor @Observable final class Adding {
     let father: Person.ID
     var text = ""
-    /// What the person pressed: son or daughter. Until then a name that only women carry puts the switch on "daughter" by itself.
+    /// What was pressed for the name in the field: son or daughter. Until then a name that only women or only men carry moves the switch by itself.
     var chosenSex: Sex?
-    var sex: Sex { get { if let c = chosenSex { return c }; let n = names; return !n.isEmpty && n.allSatisfy { $0.sex == .female } ? .female : .male } set { chosenSex = newValue } }
+    /// What was pressed last. Whoever enters his daughters presses once and not after every name.
+    private var lastSex = Sex.male
+    var sex: Sex {
+        get { if let c = chosenSex { return c }; let n = names; for s in [Sex.female, .male] where !n.isEmpty && n.allSatisfy({ $0.sex == s }) { return s }; return lastSex }
+        set { chosenSex = newValue; lastSex = newValue }
+    }
     var late = false
     @ObservationIgnored private unowned let app: AppModel
     init(_ app: AppModel, father: Person.ID) { self.app = app; self.father = father }
@@ -80,16 +85,18 @@ import Observation
     func setApart() { if let a = apart { text = a.joined(separator: Letters.hasArabic(text) ? "، " : ", ") } }
     var canAdd: Bool { Letters.clean(text).contains(where: \.isLetter) }
 
-    @discardableResult func add() -> Bool {
+    /// `leaving`: the page is closed with a name in the field. It is kept, and a line says so.
+    @discardableResult func add(leaving: Bool = false) -> Bool {
+        guard canAdd, app.family?.contains(father) == true else { return false }
         let n = names; guard !n.isEmpty else { return false }
-        let ok = add(n); if ok { text = ""; late = false; chosenSex = nil }
+        let ok = add(n, chosenSex, announce: leaving); if ok { text = ""; late = false; chosenSex = nil }
         return ok
     }
-    /// Names that were spoken.
-    @discardableResult func add(_ spoken: [String]) -> Bool { guard let g = app.family else { return false }; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }) }
-    private func add(_ names: [TypedName]) -> Bool {
-        let s = chosenSex, l = late, f = father
-        let done: Void? = app.edit { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? .male, passedAway: l, to: f) }; e = t }
+    /// Names that were spoken. `sex`: said on the sheet; a name that only women or only men carry goes before it.
+    @discardableResult func add(_ spoken: [String], _ sex: Sex = .male) -> Bool { guard let g = app.family else { return false }; lastSex = sex; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }, nil, announce: false) }
+    private func add(_ names: [TypedName], _ s: Sex?, announce: Bool) -> Bool {
+        let l = late, f = father, other = lastSex
+        let done: Void? = app.edit(announce: announce) { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? other, passedAway: l, to: f) }; e = t }
         return done != nil
     }
     func moved(from: IndexSet, to: Int) {
@@ -146,6 +153,8 @@ struct PersonDraft: Equatable {
     private static func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.parse(t).map { .some($0) } }
     var birthIsWrong: Bool { PersonDraft.date(birth) == nil }
     var deathIsWrong: Bool { late && PersonDraft.date(death) == nil }
+    /// What cannot be read goes back to what it was; the rest can be kept. For leaving the page without pressing "save".
+    func readable(_ was: PersonDraft) -> PersonDraft { var d = self; if birthIsWrong { d.birth = was.birth }; if deathIsWrong { d.death = was.death }; if name.trimmingCharacters(in: .whitespaces).isEmpty { d.name = was.name }; return d }
     var canSave: Bool { !birthIsWrong && !deathIsWrong && !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// Changes only what is different; the name first, because it may be refused.

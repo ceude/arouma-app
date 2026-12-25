@@ -12,8 +12,9 @@ struct RootView: View {
             FirstPage().background(SwipeBack().frame(width: 0, height: 0)).toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { RoutePage(route: $0).background(SwipeBack().frame(width: 0, height: 0)) }
         }
         .id(app.language)
-        .overlay(alignment: .bottom) { NoticeBar() }
+        .overlay(alignment: .top) { NoticeBar() }               // at the top: at the bottom it would cover the button that is wanted next
         .modifier(Questions())
+        .modifier(LargerLetters(size: app.letters))
         .environment(app).environment(\.layoutDirection, app.language == .ar ? .rightToLeft : .leftToRight).environment(\.locale, Locale(identifier: app.language == .ar ? "ar@numbers=latn" : app.language.rawValue))
         .tint(Color.forest).preferredColorScheme(app.isOnDark ? .dark : .light)        // the colours are the same, only the clock at the top turns white
         .onOpenURL { open($0) }
@@ -58,6 +59,7 @@ private struct RoutePage: View {
         case .importFile: ImportPage()
         case .pending: ImportPage()
         case .branches: BranchesPage()
+        case .sendBranch(let id): BranchesPage(first: id)
         case .branchReview(let id): BranchReviewPage(share: id)
         case .names(let id): NamesPage(start: id)
         case .search(let use): SearchPage(use: use)
@@ -93,7 +95,13 @@ struct TabBar: View {
     }
 }
 
-/// «نُقل فهد ومعه 3 أسماء · تراجع»: stays for a few seconds.
+/// The letters of the app can be made larger than the phone asks for, never smaller.
+private struct LargerLetters: ViewModifier {
+    let size: LetterSize
+    func body(content: Content) -> some View { switch size { case .phone: content; case .large: content.dynamicTypeSize(DynamicTypeSize.xxLarge...); case .largest: content.dynamicTypeSize(DynamicTypeSize.accessibility1...) } }
+}
+
+/// «نُقل فهد ومعه 3 أسماء · تراجع»: stays for a few seconds; after deleting several names for a minute.
 struct NoticeBar: View {
     @Environment(AppModel.self) private var app
     var body: some View {
@@ -102,10 +110,11 @@ struct NoticeBar: View {
                 HStack(spacing: 12) {
                     Text(n.text).plex(15.5).foregroundStyle(Color.light).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 8)
                     if n.canUndo { Button { app.undo() } label: { Text(T.undo[app.language]).plex(16, .bold).foregroundStyle(Color.gold).frame(minWidth: 60, minHeight: 48) }.accessibilityIdentifier("undo") }
+                    if n.stays { Button { app.dismissNotice(n.id) } label: { IconView(.close, 17).foregroundStyle(Color.light).frame(width: 34, height: 48) }.accessibilityLabel(Text(T.close[app.language])) }
                 }
-                .padding(.horizontal, 20).frame(minHeight: 58).background(Color.forest, in: RoundedRectangle(cornerRadius: 16)).lifted().padding(.horizontal, 22).padding(.bottom, app.path.isEmpty ? 74 : 20)
-                .transition(.move(edge: .bottom).combined(with: .opacity)).accessibilityElement(children: .contain)
-                .task(id: n.id) { UIAccessibility.post(notification: .announcement, argument: n.text); try? await Task.sleep(nanoseconds: UIAccessibility.isVoiceOverRunning ? 30_000_000_000 : 7_000_000_000); if !Task.isCancelled { app.dismissNotice(n.id) } }
+                .padding(.horizontal, 20).frame(minHeight: 58).background(Color.forest, in: RoundedRectangle(cornerRadius: 16)).lifted().padding(.horizontal, 14).padding(.top, app.path.isEmpty ? 70 : 54)
+                .transition(.move(edge: .top).combined(with: .opacity)).accessibilityElement(children: .contain)
+                .task(id: n.id) { UIAccessibility.post(notification: .announcement, argument: n.text); try? await Task.sleep(nanoseconds: n.stays ? 60_000_000_000 : UIAccessibility.isVoiceOverRunning ? 30_000_000_000 : 9_000_000_000); if !Task.isCancelled { app.dismissNotice(n.id) } }
             }
         }
         .animation(.easeOut(duration: 0.25), value: app.notice)

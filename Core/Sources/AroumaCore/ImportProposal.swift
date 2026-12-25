@@ -169,10 +169,11 @@ public struct ImportProposal: Sendable {
     /// Reads names from a message, a note, a list.
     public init(text: String, into family: Family, childrenOf context: Person.ID? = nil) { self.init(source: .text(text), reading: TextReader.read(text, family: family), family: family, context: context) }
     /// Reads names from an .xlsx, .csv or .tsv file.
-    public init(file data: Data, name: String, into family: Family) throws {
-        if let t = try Table.message(data, name: name) { self.init(text: t, into: family) } else { try self.init(table: Table(data: data, name: name), into: family) }
+    /// `context`: the file was opened on the page of this person; whoever has no father in it belongs below him.
+    public init(file data: Data, name: String, into family: Family, childrenOf context: Person.ID? = nil) throws {
+        if let t = try Table.message(data, name: name) { self.init(text: t, into: family, childrenOf: context) } else { try self.init(table: Table(data: data, name: name), into: family, childrenOf: context) }
     }
-    public init(table: Table, into family: Family) { self.init(source: .table(table), reading: TableReader.read(table, family: family), family: family, context: nil) }
+    public init(table: Table, into family: Family, childrenOf context: Person.ID? = nil) { self.init(source: .table(table), reading: TableReader.read(table, family: family), family: family, context: context) }
     /// The questions that were left open earlier.
     public init(pendingOf family: Family) { var r = ImportReading(); r.entries = family.pending; var f = family; f.pending = []; self.init(source: .entries, reading: r, family: f, context: nil) }
 

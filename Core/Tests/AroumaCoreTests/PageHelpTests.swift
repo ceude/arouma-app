@@ -1,0 +1,22 @@
+import XCTest
+@testable import AroumaCore
+
+/// Small helpers the pages rely on.
+final class PageHelpTests: XCTestCase {
+    func testSoundOfSpellings() {
+        for (a, n, s) in [("راشد", "Raşit", "Râşid"), ("رشيد", "Raşit", "Raşîd"), ("حامد", "Hamit", "Hâmid"), ("حميد", "Hamit", "Hamîd"), ("أسعد", "Esat", "Es’ad"), ("أسد", "Esat", "Esad"), ("محمد", "Muhammed", "Muhammed"), ("علي", "Ali", "Alî"), ("فاطمة", "Fatma", "Fâtma"), ("عثمان", "Osman", "Osmân"), ("يوسف", "Yusuf", "Yûsuf"), ("نور الدين", "Nur Eddin", nil)] as [(String, String, String?)] {
+            XCTAssertEqual(SpellingSound.hint(a, for: n), s, n)
+        }
+        XCTAssertEqual(SpellingSound.hints(["راشد", "رشيد"], for: "Raşit"), ["Râşid", "Raşîd"])
+        XCTAssertNil(SpellingSound.hint("خالد", for: "Mert"))
+    }
+    /// Several names of one touch are one step for "undo".
+    func testOneTouchIsOneStep() throws {
+        var e = FamilyEditor(Family(title: "آل وارف", founder: "حمد", language: .ar)); let r = try XCTUnwrap(e.family.rootID)
+        try e.together { e in for n in ["ناصر", "علي", "عمر"] { try e.add(TypedName(name: n), sex: .male, passedAway: false, to: r) } }
+        XCTAssertEqual(e.family.count, 4); XCTAssertEqual(e.lastNote?.kind, .add); XCTAssertEqual(e.lastNote?.others, 2)
+        e.undo(); XCTAssertEqual(e.family.count, 1)
+        // one single change stays what it was
+        try e.together { e in try e.setPassedAway(r, false) }; XCTAssertTrue(e.canUndo); e.undo(); XCTAssertEqual(e.family.root?.passedAway, true)
+    }
+}

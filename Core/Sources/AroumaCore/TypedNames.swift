@@ -3,7 +3,7 @@ import Foundation
 /// One name out of the field on the page "add names".
 public struct TypedName: Hashable, Sendable {
     public var name: String
-    /// Said («بنت», "kızı") or certain from the name; nil: nothing known.
+    /// Said («بنت», "kızı") or certain from the name, for men too; nil: nothing known.
     public var sex: Sex?
     public var passedAway = false, birth: LifeDate?, death: LifeDate?, mother: String?, note = ""
 }
@@ -47,7 +47,7 @@ public enum TypedNames {
         case .nothing: return nil
         }
         n.name = Letters.cased(n.name, f.language); guard Letters.hasLetter(n.name) else { return nil }
-        if n.sex == nil, KnownNames.isFemale(Letters.key(n.name)) { n.sex = .female }
+        if n.sex == nil { let k = Letters.key(n.name), first = k.split(separator: " ").first.map(String.init) ?? k; if KnownNames.isFemale(k) { n.sex = .female } else if !KnownNames.isUnclear(k), KnownNames.isKnown(k) || KnownNames.isKnown(first) { n.sex = .male } }
         return n
     }
     /// «راشد، رحمه الله»: said about the name before.
