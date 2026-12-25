@@ -50,9 +50,11 @@ public enum Letters {
 
     /// A name as it is kept: no invisible marks, no stretching strokes, no doubled blanks. Letters and vowel marks stay as written.
     public static func clean(_ s: String) -> String {
-        var o = String.UnicodeScalarView(); var gap = false
-        for c in s.unicodeScalars {
-            let u = c.value
+        var o = String.UnicodeScalarView(); var gap = false; let all = s.unicodeScalars
+        for i in all.indices {
+            let c = all[i], u = c.value
+            // «1372هـ» keeps its stroke: there it is the sign for the calendar
+            if u == 0x0640, o.last?.value == 0x0647, o.dropLast().last(where: { $0 != " " }).flatMap({ digit($0.value) }) != nil, all[all.index(after: i)...].first.map({ !isArabicLetter($0.value) && $0.value != 0x0640 }) ?? true { o.append(c); continue }
             if isInvisible(u) || u == 0x0640 { continue }
             if c.properties.isWhitespace || c.properties.generalCategory == .control { gap = !o.isEmpty; continue }
             if gap { o.append(" "); gap = false }
@@ -135,6 +137,7 @@ public enum Letters {
         var o: [String] = []; var i = 0
         while i < words.count {
             var w = String(words[i])
+            if w == "ابي", i + 1 < words.count { w = "ابو" }          // «أبناء أبي فهد» is about أبو فهد
             while (w == "عبد" || w == "ابو" || w == "ابي" || w == "ام" || w == "ذو") && i + 1 < words.count { i += 1; w += words[i]; if !w.hasSuffix("عبد") { break } }
             if i + 1 < words.count, words[i + 1] == "الدين" || words[i + 1] == "الله" || words[i + 1] == "الاسلام" { i += 1; w += words[i] }
             o.append(w); i += 1

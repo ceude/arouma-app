@@ -113,37 +113,62 @@ public struct FamilyEditor: Sendable {
     /// Adds without a step of its own.
     @discardableResult mutating func insert(_ p: Person, under father: Person.ID, at place: Int? = nil) -> Person.ID {
         var p = p; var ids = family.childIDs(of: father); p.father = father
+        if var f = family[father], f.childless { f.childless = false; put(f) }
         if let i = place, i < ids.count { ids.insert(p.id, at: max(0, i)); p.order = Int.max / 2; put(p); number(ids) } else { p.order = (ids.last.flatMap { family[$0]?.order } ?? -1) + 1; put(p) }
         return p.id
     }
     /// A forefather who became known later is put above the oldest ancestor. `fullName` is what stands on his plate: «راشد بن سعود».
-    @discardableResult public mutating func addAncestor(_ fullName: String, passedAway: Bool = true) throws -> Person.ID {
-        let full = try proper(fullName), n = Lineage.firstName(of: full, title: family.title)
-        return try perform({ _ in EditNote(kind: .add, name: n, sex: .male, others: 0) }) { e in
-            let id = e.family.newID(); let old = e.family.root
-            e.put(Person(id: id, name: n, passedAway: passedAway))
-            if var r = old { r.father = id; r.order = 0; e.put(r) }
-            e.family.rootID = id; e.family.founder = full; e.family.founderSpelling = nil
+    /// The fathers that stood on the plate until now come between the two: the plate goes, the names stay. `passedAway`: nil is true above somebody else, otherwise what the text says.
+    @discardableResult public mutating func addAncestor(_ fullName: String, passedAway: Bool? = nil) throws -> Person.ID {
+        let old = family.root, was = FounderName(family.founder, title: family.title), its = old.map { Letters.key(was.name) == Letters.key($0.name) } ?? false
+        var full = FounderName(try proper(fullName), title: family.title, family.language), between = its ? was.fathers : []
+        // «محمد بن سعود» above محمد says who his father is
+        if let r = old, between.isEmpty, !full.fathers.isEmpty, Letters.key(full.name) == Letters.key(r.name) { full = full.father(title: family.title) }
+        if let i = between.firstIndex(where: { Letters.key($0) == Letters.key(full.name) }) { between.removeSubrange(i...) }
+        let n = full.name; guard Letters.hasLetter(n) else { throw EditProblem.emptyName }
+        let late = passedAway ?? (old != nil)
+        return try perform({ [k = between.count] _ in EditNote(kind: .add, name: n, sex: full.sex, others: k) }) { e in
+            let id = e.family.newID(); e.put(full.person(id, passedAway: late)); var up = id
+            for b in between.reversed() { let i = e.family.newID(); e.put(Person(id: i, name: b, father: up, passedAway: late)); up = i }
+            if var r = old { r.father = up; r.order = 0; if its, !was.title.isEmpty, !r.name.hasPrefix(was.title) { r.name = was.title + " " + r.name }; e.put(r) }          // «الشيخ» stood on the plate
+            e.family.rootID = id; e.family.founder = full.plate; e.family.founderSpelling = nil
             return id
         }
     }
+    /// Another name. A full name that is typed («خالد بن محمد العتيبي» below محمد) is understood as on the page "add names"; for the oldest ancestor it goes on his plate.
     public mutating func rename(_ id: Person.ID, to name: String, spelling: String? = nil) throws {
-        let n = try proper(name), old = try need(id)
-        try perform({ _ in EditNote(kind: .rename, name: n, sex: old.sex, others: 0) }) { e in
+        var n = try proper(name); let old = try need(id); var said: TypedName?, plate: String?, late = false
+        if n != old.name {
+            if id == family.rootID { let r = FounderName.renamed(family.founder, from: old.name, to: n, title: family.title); if Letters.hasLetter(r.name) { n = r.name; plate = r.plate; late = r.passedAway } }
+            else if let f = old.father, n.contains(" ") { let t = TypedNames.read(n, below: f, in: family); if t.count == 1 { said = t[0]; n = try proper(t[0].name) } }
+        }
+        try perform({ [n] _ in EditNote(kind: .rename, name: n, sex: old.sex, others: 0) }) { e in
             var p = old; p.name = n; if let s = spelling { p.spelling = Letters.clean(s) } else if Letters.key(n) != Letters.key(old.name) { p.spelling = nil }
+            if late || said?.passedAway == true { p.passedAway = true }
+            if let t = said { p.birth = p.birth ?? t.birth; p.death = p.death ?? t.death; p.mother = p.mother ?? t.mother; if !t.note.isEmpty, !p.note.contains(t.note) { p.note += (p.note.isEmpty ? "" : "\n") + t.note } }
             e.put(p)
             // the plate of the oldest ancestor follows his name: «حمد بن راشد» → «محمد بن راشد»
-            if id == e.family.rootID, n != old.name { let f = e.family.founder; if f == old.name || f.hasPrefix(old.name + " ") { e.family.founder = n + f.dropFirst(old.name.count) } else if f.isEmpty { e.family.founder = n } }
+            if let f = plate, f != e.family.founder { e.family.founder = f; e.family.founderSpelling = nil } else { e.settlePlate(old, p) }
         }
+    }
+    /// A plate in Arabic letters that was written with the old spelling of his name follows the new one.
+    private mutating func settlePlate(_ old: Person, _ new: Person) {
+        guard new.id == family.rootID, let s = new.spelling, !s.isEmpty, s != old.spelling, let t = family.founderSpelling, !t.isEmpty else { return }
+        let w = t.split(separator: " ").map(String.init), wanted = s.split(separator: " ").map(String.init)
+        func place(_ x: [String]) -> Int? { x.isEmpty ? nil : w.indices.first { $0 + x.count <= w.count && Array(w[$0..<($0 + x.count)]) == x } }
+        guard place(wanted) == nil else { return }
+        for x in [old.spelling].compactMap({ $0 }) + ArabicSpelling.propose(new.name, family.language) { let o = x.split(separator: " ").map(String.init); if let i = place(o) { family.founderSpelling = (w[..<i] + wanted + w[(i + o.count)...]).joined(separator: " "); return } }
     }
     /// Everything about one person except the place in the tree. The page "edit" saves through this in one step.
     public mutating func change(_ id: Person.ID, _ edit: (inout Person) -> Void) throws {
         let old = try need(id); var p = old; edit(&p); p.name = try proper(p.name); p.father = old.father; p.order = old.order
         p.spelling = p.spelling.map(Letters.clean).flatMap { $0.isEmpty ? nil : $0 }; p.mother = p.mother.map(Letters.clean).flatMap { $0.isEmpty ? nil : $0 }
-        try perform({ [q = p] _ in EditNote(kind: q.name != old.name ? .rename : .change, name: q.name, sex: q.sex, others: 0) }) { $0.put(p) }
+        try perform({ [q = p] _ in EditNote(kind: q.name != old.name ? .rename : .change, name: q.name, sex: q.sex, others: 0) }) { $0.put(p); $0.settlePlate(old, p) }
     }
     public mutating func setPassedAway(_ id: Person.ID, _ on: Bool, death: LifeDate? = nil) throws { try change(id) { $0.passedAway = on; $0.death = on ? death ?? $0.death : nil } }
     public mutating func setSpelling(_ id: Person.ID, _ s: String?) throws { try change(id) { $0.spelling = s } }
+    /// «ليس له أبناء»: `NameList.next` and `NameList.open` do not propose him again. Whoever gets a child later is asked for like everybody else.
+    public mutating func setChildless(_ id: Person.ID, _ on: Bool = true) throws { try change(id) { $0.childless = on } }
 
     /// Moves a person with everybody below to another father. Never below himself.
     public mutating func move(_ id: Person.ID, to father: Person.ID, at place: Int? = nil) throws {
@@ -216,14 +241,17 @@ public struct FamilyEditor: Sendable {
 
     // MARK: the family
     private mutating func settings(_ edit: (inout Family) -> Void) { let t = family.title; _ = try? perform({ (_: Void) in EditNote(kind: .settings, name: t, sex: .male, others: 0) }) { edit(&$0.family) } }
-    public mutating func setTitle(_ t: String, spelling: String? = nil) { settings { $0.title = Letters.cased(Letters.clean(t), $0.language); $0.titleSpelling = spelling.map(Letters.clean) } }
-    /// Full name on the plate of the oldest ancestor. His own name in the tree follows.
-    public mutating func setFounder(_ full: String, spelling: String? = nil) {
-        let f = Letters.cased(Letters.clean(full), family.language); guard !f.isEmpty else { return }
-        let n = Lineage.firstName(of: f, title: family.title)
-        _ = try? perform({ (_: Void) in EditNote(kind: .rename, name: f, sex: .male, others: 0) }) { e in
-            e.family.founder = f; e.family.founderSpelling = spelling.map(Letters.clean)
-            if var r = e.family.root { if r.name != n { r.name = n; r.spelling = nil; e.put(r) } } else { let id = e.family.newID(); e.put(Person(id: id, name: n, passedAway: true)); e.family.rootID = id }
+    public mutating func setTitle(_ t: String, spelling: String? = nil) { settings { let n = Letters.cased(Letters.clean(t), $0.language); if spelling != nil || n != $0.title { $0.titleSpelling = spelling.map(Letters.clean) }; $0.title = n } }
+    /// Full name on the plate of the oldest ancestor. His own name in the tree follows. `passedAway`: what was ticked; nil leaves him as he is, and a new one is alive unless the text says otherwise.
+    public mutating func setFounder(_ full: String, spelling: String? = nil, passedAway: Bool? = nil) {
+        let t = FounderName(Letters.cased(Letters.clean(full), family.language), title: family.title, family.language); guard !t.name.isEmpty else { return }
+        _ = try? perform({ (_: Void) in EditNote(kind: .rename, name: t.plate, sex: t.sex, others: 0) }) { e in
+            if spelling != nil || e.family.founder != t.plate { e.family.founderSpelling = spelling.map(Letters.clean) }; e.family.founder = t.plate
+            guard var r = e.family.root else { let id = e.family.newID(); e.put(t.person(id, passedAway: passedAway ?? false)); e.family.rootID = id; return }
+            // «محمد علي العتيبي»: whoever corrected his name to محمد علي before keeps it
+            let own = Letters.words(r.name), kept = own.count > Letters.words(t.name).count && Letters.words(t.plate).dropFirst(t.before.count).starts(with: own)
+            if r.name != t.name, !kept { r.name = t.name; r.spelling = nil }
+            r.passedAway = passedAway ?? r.passedAway || t.passedAway; r.birth = r.birth ?? t.birth; r.death = r.death ?? t.death; e.put(r)
         }
     }
     public mutating func setLanguage(_ l: Language) { settings { $0.language = l } }
@@ -235,9 +263,13 @@ public struct FamilyEditor: Sendable {
     public mutating func setOrnament(_ id: String, of art: ArtID, on: Bool) { settings { if on { $0.artworks[art, default: ArtSettings()].off.remove(id) } else { $0.artworks[art, default: ArtSettings()].off.insert(id) } } }
     public mutating func setPreset(_ p: OrnamentPreset, of art: ArtID) { settings { $0.artworks[art, default: ArtSettings()].off = Set(Artwork.of(art).ornaments.map(\.id)).subtracting(p.on) } }
     public mutating func setPaper(_ id: String?, of art: ArtID) { settings { $0.artworks[art, default: ArtSettings()].paper = id } }
-    /// Confirms spellings in Arabic letters for many people in one step.
+    /// Confirms spellings in Arabic letters for many people in one step. The plate of the oldest ancestor and the name of the family are among them, see `SpellingItem.Place`.
     public mutating func confirmSpellings(_ s: [Person.ID: String]) {
-        _ = try? perform({ (_: Void) in EditNote(kind: .settings, name: "", sex: .male, others: 0) }) { e in for (id, t) in s { if var p = e.family[id] { let c = Letters.clean(t); p.spelling = c.isEmpty ? nil : c; e.put(p) } } }
+        _ = try? perform({ (_: Void) in EditNote(kind: .settings, name: "", sex: .male, others: 0) }) { e in
+            if let t = s[SpellingItem.Place.title] { let c = Letters.clean(t); e.family.titleSpelling = c.isEmpty ? nil : c }
+            if let t = s[SpellingItem.Place.plate] { let c = Letters.clean(t); e.family.founderSpelling = c.isEmpty ? nil : c }
+            for (id, t) in s { if let old = e.family[id] { var p = old; let c = Letters.clean(t); p.spelling = c.isEmpty ? nil : c; e.put(p); e.settlePlate(old, p) } }
+        }
     }
     // used by import and by the branches
     mutating func setBranches(_ b: [BranchShare]) { settings { $0.branches = b } }

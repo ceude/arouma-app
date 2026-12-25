@@ -29,9 +29,28 @@ public enum NameList {
         return o.joined(separator: "\n")
     }
     /// The person whose children are asked for next: the next brother, then the next generation. Nil when everybody has been asked.
-    public static func next(after id: Person.ID, in f: Family) -> Person? {
-        let a = f.allPeople; guard let i = a.firstIndex(where: { $0.id == id }) else { return nil }
-        return a[(i + 1)...].first { $0.sex == .male && f.childIDs(of: $0.id).isEmpty }
+    /// `app`: language of the app, nil the one of the family. In Arabic only the sons lead on; elsewhere the daughters of a generation follow its sons, because their children belong to the tree as well.
+    public static func next(after id: Person.ID, in f: Family, app: Language? = nil) -> Person? {
+        let a = row(f, app); guard let i = a.firstIndex(where: { $0.id == id }) else { return nil }
+        return a[(i + 1)...].first { asks($0, f, app) }
+    }
+    /// Where entering names goes on ("continue"): the first father of an older generation who still has no children and of whom nobody said so. Nil: everybody was asked; the page then opens the oldest ancestor.
+    public static func open(in f: Family, app: Language? = nil) -> Person? {
+        guard let r = f.rootID else { return nil }; let last = f.generations, a = f.walk(r).filter { asks($0, f, app) && f.generation(of: $0.id) < last }
+        return a.first { $0.sex == .male } ?? a.first
+    }
+    /// Is this person still to be asked for children? No: he has some, «ليس له أبناء» was pressed (`FamilyEditor.setChildless`), or his note says so («مات صغيرًا»).
+    private static func asks(_ p: Person, _ f: Family, _ app: Language?) -> Bool {
+        guard !p.childless, p.sex == .male || (app ?? f.language) != .ar, f.childIDs(of: p.id).isEmpty else { return false }
+        if p.note.isEmpty { return true }
+        let w = Letters.words(p.note); return !Words.childless.contains { c in w.indices.contains { $0 + c.count <= w.count && Array(w[$0..<($0 + c.count)]) == c } }
+    }
+    /// Everybody, generation by generation; outside Arabic the sons of a generation before its daughters.
+    private static func row(_ f: Family, _ app: Language?) -> [Person] {
+        guard (app ?? f.language) != .ar, let r = f.root else { return f.allPeople }
+        var o: [Person] = [], level = [r]
+        while !level.isEmpty { o += level.filter { $0.sex == .male } + level.filter { $0.sex == .female }; level = level.flatMap { f.children(of: $0.id) } }
+        return o
     }
 
     /// The columns of the exported file, in the three languages. `TableReader` knows all of them.
@@ -81,12 +100,20 @@ public struct SpellingItem: Identifiable, Hashable, Sendable {
     /// Present in the dictionary; otherwise only built by rule and worth a closer look.
     public let isKnown: Bool
     public let people: [Person.ID]
+    /// The two largest writings on the wall are confirmed like a name. They stand in `people` under these numbers, which no person ever has.
+    public enum Place { public static let title = -1_000_001, plate = -1_000_002 }
 
+    /// First the name of the family and the plate of the oldest ancestor, then every name. A plate that is nothing but his name needs no line of its own.
     public static func open(in f: Family) -> [SpellingItem] {
         guard f.script == .arab else { return [] }
+        func latin(_ s: String, _ spelled: String?) -> Bool { Letters.hasLetter(s) && !Letters.hasArabic(s) && (spelled ?? "").isEmpty }
+        var o: [SpellingItem] = []
+        if latin(f.title, f.titleSpelling) { o.append(SpellingItem(id: "title", name: f.title, proposals: [ArabicSpelling.proposeFull(f.title, f.language)], isKnown: ArabicSpelling.isKnown(f.title), people: [Place.title])) }
+        if latin(f.founder, f.founderSpelling), Letters.clean(f.founder) != f.root?.name { o.append(SpellingItem(id: "plate", name: f.founder, proposals: [ArabicSpelling.plate(of: f)], isKnown: ArabicSpelling.isKnown(f.founder), people: [Place.plate])) }
+        // «Hacı Mehmet» and «Mehmet» are two lines
         var order: [String] = [], people: [String: [Person.ID]] = [:], name: [String: String] = [:]
-        for p in f.allPeople where !Letters.hasArabic(p.name) && (p.spelling ?? "").isEmpty { let k = Letters.key(p.name); if people[k] == nil { order.append(k); name[k] = p.name }; people[k, default: []].append(p.id) }
-        return order.map { SpellingItem(id: $0, name: name[$0]!, proposals: ArabicSpelling.propose(name[$0]!, f.language), isKnown: ArabicSpelling.isKnown(name[$0]!), people: people[$0]!) }
+        for p in f.allPeople where latin(p.name, p.spelling) { let k = Letters.words(p.name).prefix { Letters.titles.contains($0) }.joined(separator: " ") + " " + Letters.key(p.name); if people[k] == nil { order.append(k); name[k] = p.name }; people[k, default: []].append(p.id) }
+        return o + order.map { SpellingItem(id: $0, name: name[$0]!, proposals: ArabicSpelling.propose(name[$0]!, f.language), isKnown: ArabicSpelling.isKnown(name[$0]!), people: people[$0]!) }
     }
     /// What to hand to `FamilyEditor.confirmSpellings` when the user agrees with a spelling.
     public func confirmed(_ s: String) -> [Person.ID: String] { Dictionary(uniqueKeysWithValues: people.map { ($0, s) }) }
