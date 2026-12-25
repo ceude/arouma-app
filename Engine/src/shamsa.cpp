@@ -124,10 +124,16 @@ struct Sheetwork : Hand {
         }
     }
     // ---- founder
+    /// A line of the founder's name. The Madina faces leave out the points of a last yeh: such a line is set word by word.
+    static Path written(const std::string& t, const std::string& font, const TextOpt& o) {
+        Path p = text_path(t, font, o); if (font.find("Madina") == std::string::npos) return p; std::vector<S> cut{0}; for (S i = 0; i < t.size(); i++) if (t[i] == ' ') cut.push_back(i + 1); bool dots = false; PB a, b;
+        for (S i = 0; i < cut.size(); i++) { S e = i + 1 < cut.size() ? cut[i + 1] - 1 : t.size(); std::string w = t.substr(cut[i], e - cut[i]); if (w.empty()) continue; double x = e < t.size() ? shape(t.substr(e), font).advance : 0; Path bare = moved(shape(w, font).path, x, 0), full = moved(kit::naskh_word(w, font, false), x, 0); dots |= full.countVerbs() != bare.countVerbs(); a.addPath(bare); b.addPath(full); }
+        if (!dots) return p; auto s = tight(a.detach()), d = tight(p); double k = double(d.height()) / s.height(); return moved(xform(b.detach(), Mat::Scale(SkScalar(k), SkScalar(k))), d.centerX() - k * s.centerX(), d.centerY() - k * s.centerY());
+    }
     struct Word { std::string t, font; double w, h, y; };
     std::vector<Word> founder_lines() const {
         std::string n = w.founder.empty() ? k.f.root()->name : w.founder; bool la = has_latin(n) && !has_arabic(n); std::string F = la ? "Fondamento-Italic.ttf" : AMB; if (la) { if (!font_covers(n, F)) F = AMB; } else for (auto f : {"OldMadina.otf", "NewMadina.otf"}) if (font_covers(n, f)) { F = f; break; }
-        std::vector<std::string> u; std::string cur; for (char ch : n) { if (ch == ' ') { if (!cur.empty()) u.push_back(cur); cur.clear(); } else cur += ch; } if (!cur.empty()) u.push_back(cur); auto join = [&](S a, S b) { std::string s; for (S i = a; i < b; i++) s += (i > a ? " " : "") + u[i]; return s; }; auto width = [&](const std::string& s) { TextOpt o; o.size = 1; return double(tight(text_path(s, F, o)).width()); };
+        std::vector<std::string> u; std::string cur; for (char ch : n) { if (ch == ' ') { if (!cur.empty()) u.push_back(cur); cur.clear(); } else cur += ch; } if (!cur.empty()) u.push_back(cur); auto join = [&](S a, S b) { std::string s; for (S i = a; i < b; i++) s += (i > a ? " " : "") + u[i]; return s; }; auto width = [&](const std::string& s) { TextOpt o; o.size = 1; return double(tight(written(s, F, o)).width()); };
         std::vector<std::string> L; S m = u.size(); if (m <= 1) L = {n}; else { S cut = 0; for (S i = 1; i < m && !cut; i++) if (u[i] == "بن" || u[i] == "ابن" || u[i] == "بنت") cut = i; if (!cut) { double b = 1e9; for (S i = 1; i < m; i++) { double q = std::max(width(join(0, i)), width(join(i, m))); if (q < b - 1e-6) b = q, cut = i; } } L = {join(0, cut), join(cut, m)}; if (m - cut > 3) { S c2 = 0; for (S i = cut + 1; i < m; i++) if (u[i] == "بن") { c2 = i; break; } if (c2) L = {join(0, cut), join(cut, c2), join(c2, m)}; } }
         double up = w.founder_note.empty() ? 4.2 : 0; std::vector<Word> o; if (L.size() == 1) o.push_back({L[0], F, 41, la ? 19. : 18., -2.5 + up}); else if (L.size() == 2) o = {{L[0], F, la ? 37. : 30., la ? 17.5 : 15.5, (la ? -9.4 : -9.6) + up}, {L[1], F, la ? 33. : 31., la ? 17.5 : 15.5, (la ? 5.2 : 5.0) + up}}; else o = {{L[0], F, 27, 11.5, -14 + up}, {L[1], F, 37, 10.5, -2.8 + up}, {L[2], F, 38, 10.5, 7.6 + up}};
         if (!w.founder_note.empty()) o.push_back({w.founder_note, has_latin(w.founder_note) && !has_arabic(w.founder_note) ? "Fondamento-Regular.ttf" : AMB, 19.5, 10, 18.2}); return o;
@@ -135,8 +141,8 @@ struct Sheetwork : Hand {
     void founder() {
         double q = P.r_c / 38, R = P.r_c, rr = R - 1.9 * q; const Person* p = k.f.root(); if (log) log->cell[p] = Path::Circle(CX, CY, SkScalar(R)); disc(R + .6, GREEND); circ(CX, CY, R, tan(leaf_gold())); disc(R - 1.2 * q, NIGHT); auto xy = round_band(CX, CY, rr); triangles([=](double s, double o) { return xy(s, -o); }, 2 * M_PI * rr, 4.6 * q, 2 * M_PI * rr / 40, SAND2, .1, 1, .86);   // Najdi row, teeth toward the name
         Path b = scallop(CX, CY, R - 7.2 * q, 10, .06, rad(18)); put(b, pen_line(NIGHT, 1.0)); Ink g = leaf_gold(0, .25); g.dab = 16; put(b, g); put(scallop(CX, CY, R - 8.5 * q, 10, .06, rad(18)), pen_line(UMBERL, .3));
-        double room = .94 * (R - 8.5 * q) - .8 * q; for (auto& t : founder_lines()) { TextOpt o; o.width = t.w * q; o.height = t.h * q; o.cx = CX; o.cy = CY + t.y * q; if (double h = tight(text_path(t.t, t.font, o)).height(); h < .5 * o.height) o.width = 54 * q, o.height *= .5;   // a very long name may use the whole circle
-            for (int i = 0; i < 24; i++) { Path u = text_path(t.t, t.font, o); double m = 0; for (auto& c_ : rings(u, 6, 6)) for (auto& v : c_) m = std::max(m, std::hypot(v.x - CX, v.y - CY)); if (m <= room || i == 23) { letters(u, INK, p); break; } o.width *= .96; o.height *= .96; } }
+        double room = .94 * (R - 8.5 * q) - .8 * q; for (auto& t : founder_lines()) { TextOpt o; o.width = t.w * q; o.height = t.h * q; o.cx = CX; o.cy = CY + t.y * q; if (double h = tight(written(t.t, t.font, o)).height(); h < .5 * o.height) o.width = 54 * q, o.height *= .5;   // a very long name may use the whole circle
+            for (int i = 0; i < 24; i++) { Path u = written(t.t, t.font, o); double m = 0; for (auto& c_ : rings(u, 6, 6)) for (auto& v : c_) m = std::max(m, std::hypot(v.x - CX, v.y - CY)); if (m <= room || i == 23) { letters(u, INK, p); break; } o.width *= .96; o.height *= .96; } }
     }
     // ---- title, foot, frame
     static Path box(double l, double t, double r_, double b) { return Path::Rect(SkRect::MakeLTRB(SkScalar(l), SkScalar(t), SkScalar(r_), SkScalar(b))); }
@@ -148,7 +154,7 @@ struct Sheetwork : Hand {
         if (has_latin(w.title) && !has_arabic(w.title)) { TextOpt o; o.size = size * .81765; o.width = maxw; o.height = size * 1.15; o.cx = x; o.cy = y; return text_path(w.title, "Fondamento-Regular.ttf", o); }
         std::string F = font_covers(w.title, "NewMadina.otf") ? "NewMadina.otf" : AMB; std::vector<std::string> u; std::string cur; for (char ch : w.title + " ") { if (ch == ' ') { if (!cur.empty()) u.push_back(cur); cur.clear(); } else cur += ch; }
         double gap = .30; for (int i = 0; i < 2; i++) {
-            PB b; double at = 0; for (S j = 0; j < u.size(); j++) { int n = 0; for (char ch : u[j]) n += (ch & 0xC0) != 0x80; Feats ft; if (j + 1 == u.size() && F != AMB) ft.push_back({"cv01", {n - 1, n}, 5}); Path q = xform(shape(u[j], F, ft).path, Mat::Scale(SkScalar(size), SkScalar(size))); auto t = tight(q); b.addPath(moved(q, at - t.right(), 0)); at -= t.width() + gap * size; }
+            PB b; double at = 0; for (S j = 0; j < u.size(); j++) { Path q = xform(F == AMB ? shape(u[j], F).path : kit::naskh_word(u[j], F, j + 1 == u.size()), Mat::Scale(SkScalar(size), SkScalar(size))); auto t = tight(q); b.addPath(moved(q, at - t.right(), 0)); at -= t.width() + gap * size; }
             Path q = b.detach(); auto t = tight(q); double z = std::min(maxw / t.width(), size * 1.32 / t.height()); if (z < 1 && !i) { size *= z; lw *= std::max(.7, z); continue; } q = moved(q, x - (t.left() + t.right()) / 2, y - (t.top() + t.bottom()) / 2); SkPaint s; s.setStyle(SkPaint::kStroke_Style); s.setStrokeWidth(SkScalar(lw)); s.setStrokeJoin(SkPaint::kRound_Join); auto v = op(q, outline(q, s), kUnion_SkPathOp); return v ? *v : q;
         } return {};
     }

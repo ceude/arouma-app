@@ -64,6 +64,15 @@ Str face(const Str& t, const Str& pref) {
     for (auto f : {"Amiri-Bold.ttf", "Amiri-Regular.ttf", "Fondamento-Regular.ttf"}) if (font_covers(t, f)) return f;
     return pref;
 }
+/// The two points the Madina faces leave out under a last yeh.
+static Path yeh_dots(const Str& font) {
+    Region d; double best = 1e300; for (auto& g : Region::from(shape("ب", font).path).parts()) if (g.area() < best) best = g.area(), d = g; V2 c = d.centroid(); double w = d.bounds().w(); return unite({d.moved(-c.x - w * .47, -c.y - w * .08).path(), d.moved(-c.x + w * .47, -c.y + w * .08).path()});
+}
+Path naskh_word(const Str& word, const Str& font, bool sweep) {
+    static const std::u32string LONG = U"بتثفقنسشصضيىك"; auto w = code_points(word); if (w.empty()) return Path(); auto mark = [](uint32_t c) { return (c >= 0x64B && c <= 0x65F) || c == 0x670 || c == 0x640; }; int i = int(w.size()) - 1; while (i > 0 && mark(w[size_t(i)])) i--; char32_t z = w[size_t(i)]; bool s = sweep && LONG.find(z) != std::u32string::npos; Feats f; if (s) f.push_back({"cv01", {i, i + 1}, 5}); Path p = shape(word, font, f).path; if (z != U'ي') return p;
+    Path d = yeh_dots(font); auto b = tight(p); auto db = tight(d); double cx = b.left() + (s ? .44 : .25), half = db.width() / 2 + .02, low = -1e9; Region r = Region::from(p); for (double x : linspace(cx - half, cx + half, 9)) for (auto& g : r.r) for (size_t k = 0; k < g.size(); k++) { V2 a = g[k], e = g[(k + 1) % g.size()]; if ((a.x > x) != (e.x > x)) low = std::max(low, a.y + (e.y - a.y) * (x - a.x) / (e.x - a.x)); }
+    if (low < -1e8) return p; PB q(p); q.addPath(moved(d, cx, low + .045 + db.height() / 2)); return q.detach();
+}
 Str phrase_face(const Str& t) { return face(t, has_arabic(t) ? "Amiri-Bold.ttf" : "Fondamento-Regular.ttf"); }
 static Shaped inked(const Str& t, const Str& f) {   // ink at letter size 1, as text_path draws it; a long pen line is written word by word (a number stays with a word, alone it would run from right to left)
     if (!has_latin(t) || has_arabic(t)) return shape(t, f); if (t.size() < 34) return pen(t, f); PB q; Shaped z = shape(t, f);

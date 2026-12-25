@@ -7,20 +7,12 @@ static U32 u32(const Str& s) { U32 o; for (size_t i = 0; i < s.size();) { uint8_
 static Str u8(const U32& c) { Str s; for (char32_t u : c) { if (u < 0x80) s += char(u); else if (u < 0x800) { s += char(0xC0 | (u >> 6)); s += char(0x80 | (u & 63)); } else if (u < 0x10000) { s += char(0xE0 | (u >> 12)); s += char(0x80 | ((u >> 6) & 63)); s += char(0x80 | (u & 63)); } else { s += char(0xF0 | (u >> 18)); s += char(0x80 | ((u >> 12) & 63)); s += char(0x80 | ((u >> 6) & 63)); s += char(0x80 | (u & 63)); } } return s; }
 static std::vector<U32> words(const Str& t) { std::vector<U32> o; U32 c; for (char32_t u : u32(t)) if (u == ' ' || u == 0xA0) { if (!c.empty()) o.push_back(c); c.clear(); } else c += u; if (!c.empty()) o.push_back(c); return o; }
 static bool mark(char32_t c) { return (c >= 0x64B && c <= 0x65F) || c == 0x670 || c == 0x640; }
-static int last_letter(const U32& w) { int i = int(w.size()) - 1; while (i > 0 && mark(w[size_t(i)])) i--; return i; }
 static Path centred(const Path& p, double x, double y) { auto b = tight(p); return moved(p, x - (b.left() + b.right()) / 2, y - (b.top() + b.bottom()) / 2); }
 static double fitted(const SkRect& ink, const TitleBox& b, double refw) {   // letter size for ink measured at size 1
     double e = b.em; if (ink.width() * e < refw) e = std::min(b.em * b.grow, refw / ink.width()); return std::min({e, b.w / ink.width(), b.h / ink.height()});
 }
 // ---- Naskh
-static Path yeh_dots() {   // the two points this face leaves out under a last yeh
-    Region d; double best = 1e300; for (auto& g : Region::from(shape("ب", NM).path).parts()) if (g.area() < best) best = g.area(), d = g; V2 c = d.centroid(); double w = d.bounds().w(); return unite({d.moved(-c.x - w * .47, -c.y - w * .08).path(), d.moved(-c.x + w * .47, -c.y + w * .08).path()});
-}
-static Path word(const U32& w, bool sweep) {
-    static const U32 LONG = U"بتثفقنسشصضيىك"; int i = last_letter(w); char32_t z = w[size_t(i)]; bool s = sweep && LONG.find(z) != U32::npos; Feats f; if (s) f.push_back({"cv01", {i, i + 1}, 5}); Path p = shape(u8(w), NM, f).path; if (z != U'ي') return p;
-    Path d = yeh_dots(); auto b = tight(p); auto db = tight(d); double cx = b.left() + (s ? .44 : .25), half = db.width() / 2 + .02, low = -1e9; Region r = Region::from(p); for (double x : linspace(cx - half, cx + half, 9)) for (auto& g : r.r) for (size_t k = 0; k < g.size(); k++) { V2 a = g[k], e = g[(k + 1) % g.size()]; if ((a.x > x) != (e.x > x)) low = std::max(low, a.y + (e.y - a.y) * (x - a.x) / (e.x - a.x)); }
-    if (low < -1e8) return p; PB q(p); q.addPath(moved(d, cx, low + .045 + db.height() / 2)); return q.detach();
-}
+static Path word(const U32& w, bool sweep) { return naskh_word(u8(w), NM, sweep); }
 static Path line_of(const std::vector<U32>& W, bool sweep) { PB q; double cur = 0; for (size_t i = 0; i < W.size(); i++) { Path p = word(W[i], sweep && i + 1 == W.size()); auto b = tight(p); q.addPath(moved(p, cur - b.right(), 0)); cur -= b.width() + .30; } return q.detach(); }
 static Path plain(const Str& t, double x, double y, const TitleBox& b, const Str& font) { TextOpt o; o.size = 1; auto k = tight(text_path(t, font, o)); o.size = std::min({b.em, b.w / k.width(), b.h / k.height()}); o.cx = x; o.cy = y; return text_path(t, font, o); }
 Path brush_title(const Str& t, double x, double y, const TitleBox& b, double weight, double latin_em) {

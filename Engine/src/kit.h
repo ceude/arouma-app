@@ -54,6 +54,7 @@ Path bold(const Path& p, double w);
 
 // ---- lettering
 Str face(const Str& text, const Str& preferred);                     // the preferred font if it has every letter, else one that does
+Path naskh_word(const Str& word, const Str& font, bool sweep);       // one word of a title at size 1 in a Madina face, with the two points of a last yeh, which these faces leave out; sweep: long last stroke
 /// One or two lines of text, shrunk or broken so that they stay inside a width.
 struct Line { Str text; double em, w, h; };
 Str phrase_face(const Str& text);                                 // of the prayer or poem at the foot
