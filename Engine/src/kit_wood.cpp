@@ -62,17 +62,25 @@ static Region shape_of(const Person& p, double g) {
     return Region::ellipse(p.pos(), p.w + g, p.r + g, 16);
 }
 struct Grown { Pts pos; std::vector<int> par; std::vector<std::vector<int>> kids; Vec tips; int root = 0; Region names; };
-struct GrowOpt { double pt = 8.6, step = 3.6, kill = 6.2, infl = 70, gap = 2.6; int iters = 260; uint64_t seed = 7; };
+struct GrowOpt { double pt = 8.6, step = 3.6, kill = 6.2, infl = 70, gap = 2.6; int iters = 260; uint64_t seed = 7; bool buds = true; };
 static Grown grow(const std::vector<Person*>& A, const std::vector<Limb>& br, const Pts& crown, const GrowOpt& O) {   // thin branches grow out of the real limbs into every empty part of the crown
     NpRandom rnd(O.seed); Grown G; std::vector<Region> v; for (auto* p : A) if (p->gen > 1) v.push_back(shape_of(*p, O.gap)); G.names = Region::unite(v); Inside PN(G.names); Region dome = Region::from(crown); Inside PD(dome.buffer(-3)); v.clear(); for (auto& b : br) if (maxv(b.r) > 5) v.push_back(Region::line(b.C, median(b.r) + 1.5, true, 16)); Inside PB_(Region::unite(v)); Box q = dome.bounds();
     Vec xs = arange(q.x0, q.x1, O.pt), ys = arange(q.y0, q.y1, O.pt * .87); Pts att; for (size_t j = 0; j < ys.size(); j++) for (double x : xs) { V2 p{x + (j % 2 ? O.pt / 2 : 0), ys[j]}; p.x += rnd.uniform(-.38, .38) * O.pt; p.y += rnd.uniform(-.38, .38) * O.pt; if (PD(p) && !PN(p) && !PB_(p)) att.push_back(p); }
-    for (auto& b : br) { if (!b.p->med()) continue; auto [C, L] = resample(b.C, std::max(5, int(line_len(b.C) / 3.2))); Vec u = linspace(0, 1, int(C.size())); for (size_t i = 0; i < C.size(); i++) { if (b.p->gen == 2 && u[i] < .55) continue; G.pos.push_back(C[i]); G.par.push_back(-1); } }
+    Pts lead; NpRandom bud(O.seed + 90); struct Tip { int at; V2 dir; }; std::vector<Tip> tips;
+    for (auto& b : br) {
+        if (!b.p->med()) continue; auto [C, L] = resample(b.C, std::max(5, int(line_len(b.C) / 3.2))); Vec u = linspace(0, 1, int(C.size())); const bool bare = b.p->name.empty();
+        if (!O.buds) { for (size_t i = 0; i < C.size(); i++) { if (b.p->gen == 2 && u[i] < .55) continue; G.pos.push_back(C[i]); G.par.push_back(-1); } continue; }
+        const Pts D = gradient(C), N = normals(C, 1); const Vec U = linspace(0, 1, int(b.r.size())); int side = bud.random() < .5 ? 1 : -1; double run = 0, next = bud.uniform(1, 7);   // buds stand unevenly and change sides; a twig leaves its bough forwards, never as the tooth of a comb
+        for (size_t i = 1; i + 1 < C.size(); i++) { run += (C[i] - C[i - 1]).len(); if (run < next || (b.p->gen == 2 && u[i] < .55)) continue; const double r = interp(u[i], U, b.r); next = run + bud.uniform(4, 12) * (r > 7 ? 2.2 : 1); side = bud.random() < .8 ? -side : side; V2 t = D[i] / (D[i].len() + 1e-9), n = N[i] * side; G.pos.push_back(C[i] + n * (r * .7)); G.par.push_back(-1); V2 q = t * .74 + n * .67 + V2{0, -.18}; lead.push_back(q / (q.len() + 1e-9)); }
+        if (bare) { V2 t = C.back() - C[C.size() - 3]; t = t / (t.len() + 1e-9); G.pos.push_back(C.back()); G.par.push_back(-1); lead.push_back(t); tips.push_back({int(G.pos.size()) - 1, t}); }
+    }
     G.root = int(G.pos.size()); std::vector<char> alive(att.size(), 1);
+    for (auto& t : tips) { int j = t.at; for (int k = 0; k < 4; k++) { V2 d = t.dir + V2{bud.normal(0, .10), bud.normal(0, .10)}, p = G.pos[size_t(j)] + d * O.step; if (PN(p) || !PD(p)) break; G.pos.push_back(p); G.par.push_back(j); j = int(G.pos.size()) - 1; } }   // a bough goes on in its own direction until it is a twig
     if (G.root) for (int it = 0; it < O.iters; it++) {
         KDTree T(G.pos); std::vector<std::pair<int, V2>> nw; std::map<int, size_t> at; bool any = false;
         for (size_t a = 0; a < att.size(); a++) if (alive[a]) { any = true; auto [j, d] = T.nearest(att[a]); if (d >= O.infl) continue; V2 w = (att[a] - G.pos[size_t(j)]) / std::max(d, 1e-9); auto f = at.find(j); if (f == at.end()) { at[j] = nw.size(); nw.push_back({j, w}); } else nw[f->second].second += w; } if (!any) break; bool add = false;
         for (auto& [j, s] : nw) {
-            V2 w = s; w.x += rnd.normal(0, .12); w.y += rnd.normal(0, .12); V2 P = G.pos[size_t(j)]; if (G.par[size_t(j)] >= 0) { V2 u = P - G.pos[size_t(G.par[size_t(j)])]; w = w / (w.len() + 1e-6) + u * .55 / (u.len() + 1e-6); } w = w / (w.len() + 1e-6); V2 p = P + w * O.step;
+            V2 w = s; w.x += rnd.normal(0, O.buds ? .26 : .12); w.y += rnd.normal(0, O.buds ? .26 : .12); V2 P = G.pos[size_t(j)]; if (G.par[size_t(j)] >= 0) { V2 u = P - G.pos[size_t(G.par[size_t(j)])]; w = w / (w.len() + 1e-6) + u * (O.buds ? .75 : .55) / (u.len() + 1e-6); } else if (O.buds) w = w / (w.len() + 1e-6) + lead[size_t(j)] * 1.6; if (O.buds) { if (w.y > 0) w.x += (P.x < q.mid().x ? -.4 : .4) * w.y; w.y -= .14; }  /* toward the light; what must hang spreads outwards */ w = w / (w.len() + 1e-6); V2 p = P + w * O.step;
             if (PN(p)) { bool ok = false; for (double a : {.7, -.7, 1.3, -1.3}) { double ca = std::cos(a), sa = std::sin(a); p = P + V2{ca * w.x - sa * w.y, sa * w.x + ca * w.y} * O.step; if (!PN(p)) { ok = true; break; } } if (!ok) continue; }
             if (T.nearest(p).second < O.step * .45) continue; G.pos.push_back(p); G.par.push_back(j); add = true;
         }
@@ -81,7 +89,7 @@ static Grown grow(const std::vector<Person*>& A, const std::vector<Limb>& br, co
     int n = int(G.pos.size()); G.kids.resize(size_t(n)); for (int i = G.root; i < n; i++) G.kids[size_t(G.par[size_t(i)])].push_back(i); G.tips.assign(size_t(n), 0); for (int i = n; i-- > 0;) { double s = 0; for (int k : G.kids[size_t(i)]) s += G.tips[size_t(k)]; G.tips[size_t(i)] = i >= G.root ? std::max(1.0, s) : s; } return G;
 }
 int foliage(Rec& c, const std::vector<Person*>& A, const std::vector<Limb>& br, const Pts& crown, const Str& c0, const Str& c1, const Str& stem, const LeafFn& leaf) {
-    const bool big = A.size() > 150; const double size = big ? .86 : A.size() > 70 ? 1.0 : 1.15, rmax = big ? .7 : 1.5; GrowOpt O; if (big) O.pt = 7.4, O.step = 3, O.kill = 5.4, O.gap = 1.5, O.infl = 24;   // many names: small sprigs in the gaps; few: whole boughs, so the crown is as full
+    const bool big = A.size() > 150; const double size = big ? .86 : A.size() > 70 ? 1.0 : 1.15, rmax = big ? .7 : 1.5; GrowOpt O; if (big) O.pt = 7.4, O.step = 3, O.kill = 5.4, O.gap = 1.5, O.infl = 24, O.buds = false;   // many names: small sprigs in the gaps; few: whole boughs, so the crown is as full
     Grown G = grow(A, br, crown, O); auto& pos = G.pos; NpRandom rnd(O.seed); Inside PN(G.names.buffer(-1.2)); auto W = [&](int i) { return std::min(rmax, .42 * std::pow(G.tips[size_t(i)], .42)); };
     std::vector<Region> v; for (auto& b : br) if (b.p->med()) for (size_t j = 0; j + 2 < b.C.size(); j += 2) v.push_back(Region::line(Pts(b.C.begin() + long(j), b.C.begin() + long(j) + 3), std::max(.1, std::min({b.r[j], b.r[j + 1], b.r[j + 2]}) - .5), false, 16)); Region LB = Region::unite(v); Inside pb(LB.buffer(.9));
     const double L0 = 11.5 * size; const int n = int(pos.size()), root = G.root; struct T_ { double x, y, b, L; }; std::vector<T_> T; std::map<int, int> sd; std::vector<char> live(size_t(n), 0);

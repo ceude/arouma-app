@@ -65,8 +65,15 @@ struct TreeArt final : Artwork {
     void plates(Rec& c, const Str& late_body, const Str& late_ink, const Str& son, const Str& other, const Str& ink, const Str& line) const {
         for (auto* p : A) { if (p == f.root() || !p->med()) continue; bool g2 = p->gen == 2; Str fn = face(p->name, F.name); if (p->late && w.on("late")) latecart(c, *p, fn, late_body, late_ink, g2 ? son : Str(), line); else hcart(c, *p, fn, g2 ? son : other, .15, ink, line); }
     }
+    /// Outline of the foliage: the crown, and where a name stands at its edge or beyond it a hem of leaves round that name, on every side alike. It never reaches the frame.
+    Pts green() const {
+        if (A.size() > 100) return t.can.P; constexpr double HEM = 17; std::vector<Region> v{Region::from(t.can.P)}; const double low = plate.y - plate_h - 24;
+        for (auto* p : A) { if (p == f.root()) continue; const V2 h = polar(p->ang, p->L / 2); bool out = false; for (V2 q : p->leaf() ? Pts{p->pos() - h, p->pos(), p->pos() + h} : Pts{p->pos() - V2{p->w, 0}, p->pos(), p->pos() + V2{p->w, 0}, p->pos() - V2{0, p->r}, p->pos() + V2{0, p->r}}) out |= t.can.d(q.x, q.y) > -HEM * .5; if (out) v.push_back(p->leaf() ? Region::line({p->pos() - h * .8, p->pos() + h * .8}, p->W / 2 + HEM * .8) : Region::ellipse(p->pos(), p->w + HEM, p->r + HEM)); }
+        if (v.size() == 1) return t.can.P; const Region room = layl ? (Region::from(field(17)) & Region::rect(0, 0, W, low)).moved(0, -up) : mahtut ? (Region::circle({350, 446}, 279, 48) + Region::from(t.can.P)) & Region::rect(0, 0, W, low) : Region::rect(najd ? 58 : 36, najd ? 172 : 40, W - (najd ? 58 : 36), low);
+        const Region g = ((Region::unite(v).buffer(12).buffer(-12)) & room).largest(); return g.empty() ? t.can.P : g.simplified(.4).r[0];
+    }
     void twigs(Rec& c, const Str& a, const Str& b, const Str& stem, const std::function<Str(const Str&)>& line) const {
-        if (!w.on("twigs")) return; std::vector<Limb> br = t.br; br.insert(br.end(), spare.begin(), spare.end()); foliage(c, A, br, t.can.P, a, b, stem, [&](double x, double y, double g, double L, double Wd, const Str& col) { LeafLook k; k.strokes = false; k.veins = 0; k.seed = int64_t(x * 13 + y * 7); k.line = line(col); hleaf(c, x, y, g, L, Wd, col, k); });
+        if (!w.on("twigs")) return; std::vector<Limb> br = t.br; br.insert(br.end(), spare.begin(), spare.end()); foliage(c, A, br, green(), a, b, stem, [&](double x, double y, double g, double L, double Wd, const Str& col) { LeafLook k; k.strokes = false; k.veins = 0; k.seed = int64_t(x * 13 + y * 7); k.line = line(col); hleaf(c, x, y, g, L, Wd, col, k); });
     }
     void wood(Rec& c, const std::vector<Wood>& rt, WoodLook k, double root_bright) const {
         std::vector<Wood> b; if (w.on("twigs")) for (auto& q : spare) b.push_back(wood_of(q)); for (auto& q : t.br) b.push_back(wood_of(q)); hwood(c, b, k); if (rt.empty()) return; k.seed = 5; k.bright = root_bright; k.gold.clear(); hwood(c, rt, k);
