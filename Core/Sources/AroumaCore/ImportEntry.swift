@@ -81,5 +81,6 @@ public struct ImportReading: Sendable {
     var restated: Set<Int> = []
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
     var either: [Either] = []
-    struct Either: Sendable { var children: [Int], fathers: [Int] }
+    /// `open`: nothing else in the list can tell, so it is always asked.
+    struct Either: Sendable { var children: [Int], fathers: [Int], open = false }
 }
