@@ -3,16 +3,17 @@ import XCTest
 
 /// Lists in which a name comes twice: grandsons are called like their grandfathers. Who is meant follows from the order of the text, and if it does not, it is asked.
 final class SameNameTests: XCTestCase {
-    /// `page`: pasted on the page of the oldest ancestor. Whatever is asked: once every question has its first answer, all names are in the tree.
+    /// `page`: pasted on the page of the oldest ancestor. Whatever is asked: once every question is answered, all names are in the tree, with the first answers and with the second ones.
     func check(_ text: String, _ wanted: String, into founder: String? = nil, page: Bool = false, questions: Int = 0, skipped: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
-        let f = founder.map { family($0) } ?? empty(); var p = ImportProposal(text: text, into: f, childrenOf: page ? f.rootID : nil), e = FamilyEditor(f)
+        let f = founder.map { family($0) } ?? empty(); let p = ImportProposal(text: text, into: f, childrenOf: page ? f.rootID : nil); var e = FamilyEditor(f)
         XCTAssertNoThrow(try p.apply(to: &e), file: file, line: line); XCTAssertEqual(shape(e.family), wanted, text, file: file, line: line)
         XCTAssertEqual(p.questions.count, questions, "\(p.questions.map { $0.names })", file: file, line: line); XCTAssertEqual(p.skipped.count, skipped, "\(p.skipped.map(\.text))", file: file, line: line)
-        complete(&p, f, text, file: file, line: line)
+        for k in 0...1 { complete(p, f, k, text, file: file, line: line) }
     }
-    @discardableResult func complete(_ p: inout ImportProposal, _ f: Family, _ text: String, file: StaticString = #filePath, line: UInt = #line) -> Family {
-        var n = 0, e = FamilyEditor(f)
-        while let q = p.questions.first, let a = q.choices.first?.answer, n < 20 { p.answer(q.id, a); n += 1 }
+    @discardableResult func complete(_ start: ImportProposal, _ f: Family, _ k: Int, _ text: String, file: StaticString = #filePath, line: UInt = #line) -> Family {
+        var p = start, n = 0, e = FamilyEditor(f)
+        while let q = p.questions.first, case let c = q.choices.filter({ $0.answer != .leaveOut }), !c.isEmpty, n < 20 { p.answer(q.id, c[min(k, c.count - 1)].answer); n += 1 }
+        XCTAssertEqual(p.questions.count, 0, text, file: file, line: line)
         XCTAssertNoThrow(try p.apply(to: &e), file: file, line: line); let there = Set(e.family.allPeople.map { Letters.key($0.name) })
         for x in p.reading.entries where !x.isReference { XCTAssertTrue(there.contains(Letters.key(x.name)) || there.contains { $0.hasPrefix(Letters.key(x.name) + " ") || Letters.key(x.name).hasPrefix($0 + " ") }, "\(x.name) is lost: \(text)", file: file, line: line) }
         return e.family
@@ -113,10 +114,16 @@ final class SameNameTests: XCTestCase {
     }
     func testRightAnswerIsAmongTheChoices() {
         XCTAssertEqual(choices("Mehmet'in oğulları: Ahmet, Mustafa\nAhmet'in oğlu Mehmet\nMustafa'nın oğlu Mehmet\nMehmet'in oğlu Can", ["Can"]), ["Mehmet", "Mehmet oğlu Ahmet oğlu Mehmet", "Mehmet oğlu Mustafa oğlu Mehmet"])
-        XCTAssertEqual(choices("Ali'nin çocukları: Ahmet, Rıza\nAhmet'in çocukları: Eren", ["Ali"], into: "Ahmet").count, 3)
+        XCTAssertEqual(choices("Ali'nin çocukları: Ahmet, Rıza\nAhmet'in çocukları: Eren", ["Ahmet", "Rıza"], into: "Ahmet"), ["Ahmet", "Ahmet üstünde"])
+        XCTAssertEqual(choices("Ahmet'in babası Ali\nAhmet'in çocukları Eren, Can", ["Ahmet"], into: "Ahmet"), ["Ahmet üstünde", "Ahmet"])
         XCTAssertEqual(choices("راشد بن محمد\nسالم\nفهد", ["سالم", "فهد"]).prefix(2), ["راشد بن محمد", "محمد"])
         XCTAssertEqual(choices("محمد: راشد\nسعيد: خالد", ["راشد"], into: "راشد").first, "راشد")
         XCTAssertEqual(choices("سعد بن مساعد\nمساعد بن سعد\nخالد بن مساعد\nمساعد بن خالد\nعلي بن مساعد", ["علي"]).count, 3)
+    }
+    /// Two lists without a father: whatever is answered, nobody is lost and nothing is asked twice.
+    func testAnswersKeepAllNames() {
+        for t in ["مبارك\nجاسم\nخالد", "Mehmet Kaya\nAli\nVeli", "1) Nuri\na) Vedat\nb) Sedat\n2) Kadri\na) Suna", "عيال محمد: خالد وعلي\nعيال خالد: محمد وسعد\nالتوأم محمد وسعد", "راشد بن محمد\nسالم بن محمد\nفهد"] { for k in 0...1 { complete(ImportProposal(text: t, into: empty()), empty(), k, t) } }
+        for t in ["Ali'nin çocukları: Ahmet, Rıza\nAhmet'in çocukları: Eren", "Ahmet'in babası Ali\nAhmet'in çocukları Eren, Can", "Ali oğlu Ahmet\nAli oğlu Veli"] { for k in 0...1 { complete(ImportProposal(text: t, into: family("Ahmet")), family("Ahmet"), k, t) } }
     }
     func testDatesOfAListedMan() {
         let f = read("Mustafa: Hüseyin, Ali\nAli 1999'da vefat etti\nHüseyin 1935 doğumlu").family, ali = f.allPeople.first { $0.name == "Ali" }

@@ -72,7 +72,7 @@ struct Solver {
             for c in e.indices where up[c] == i { let n = copy(i, for: c); up[c] = n }
         }
         for (c, f) in fathers { if let i = at[c], let k = at[f] { up[i] = k } }
-        for q in either { if case .entry(let id)? = answers["f\(q.children[0])"], q.fathers.contains(id), let f = at[id] { for c in q.children { if let i = at[c], up[i] < 0 { up[i] = f } } } }
+        for q in either { if case .entry(let id)? = q.children.compactMap({ answers["f\($0)"] }).first, q.fathers.contains(id), let f = at[id] { for c in q.children { if let i = at[c], up[i] < 0 { up[i] = f } } } }
         // rings in the list (his own grandfather) are cut open
         var state = Array(repeating: UInt8(0), count: e.count)
         for s in e.indices where state[s] == 0 {
@@ -270,7 +270,7 @@ struct Solver {
     private mutating func tieFounder() {
         guard let r = family.rootID, let k = personKey[r], answers["above"] != .childOf(r) else { return }
         let first = e.indices.first(where: listed)
-        for i in nodesByName[k] ?? [] where bound[i] == nil && father(i) >= 0 {
+        for i in nodesByName[k] ?? [] where rep[i] == i && bound[i] == nil && father(i) >= 0 {
             // the father's name occurs below as well: this may be somebody else, see `mayBeFounder`
             let f = key[father(i)]; if !(byName[f] ?? []).isEmpty || (nodesByName[f] ?? []).contains(where: listed) { continue }
             var a = father(i), x = 0
@@ -665,11 +665,11 @@ struct Solver {
         // brothers of one marked list share the question about their father, also those with children
         if context == nil {
             var lists: [Int: [Int]] = [:]
-            for t in tops where bound[t] == nil && !unclear[t] && e[t].grandfather == nil && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
+            for t in tops where bound[t] == nil && !unclear[t] && e[t].grandfather == nil && e[t].id != oldest && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
             for l in lists.keys.sorted() { let g = lists[l]!; if g.count > 1 { gather(g) } }
         }
         if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), size(t) > 1 || tops.count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
-            start(t, .root); take([t]); bare = bare.filter { $0 != [t] }; begun = t
+            start(t, .root); take([t]); bare = bare.map { $0.filter { $0 != t } }.filter { !$0.isEmpty }; begun = t
         }
         for q in either { let g = tops.filter { q.children.contains(e[$0].id) }; if !g.isEmpty { gather(g) } }
         for t in tops where bound[t] != nil { align(t, bound[t]!) }
@@ -794,7 +794,9 @@ struct Solver {
             if let (x, r) = founderBelow(t) {
                 if !founderExtra.isEmpty, agreesWithPlate(x) { above = father(x); rootLinks = [:]; olderAsked = (t, x, r); alignFounder(x, r); return }
                 if let c = context, overlap(x, r, 6) == 0 || e.indices.contains(where: { $0 != t && rep[$0] == $0 && father($0) < 0 && key[$0] != key[t] && !absorbed.contains($0) }) { child(t, of: c); return }
-                ask(question(t, .fatherMissing, id, [], extra: founderChoice + [.init(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)]), [t]); return
+                // "Ramazan'ın babası Bekir": nobody else is his child
+                let up = ImportQuestion.Choice(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)
+                ask(question(t, .fatherMissing, id, [], extra: kids[t] == [x] && !listed(t) && size(x) > 1 ? [up] + founderChoice : founderChoice + [up]), [t]); return
             }
             if let c = context { child(t, of: c); return }
             ask(question(t, .fatherMissing, id, [], extra: founderChoice + oldestChoice()), [t]); return
