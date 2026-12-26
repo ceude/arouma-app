@@ -17,6 +17,7 @@ enum SpokenWords {
     // MARK: small words
     static let behind = set("بس وبس فقط طبعا كمان برضو برضه يعني حاليا الحين sadece yalnızca only"), before = set("كان كانت وكان وكانت صار أيضا وأيضا كذلك وكذلك قد"), front = set("sadece yalnızca ayrıca sonra only also then just طبعا أيضا وأيضا كذلك وكذلك بعدين وبعدين")
     static let these = set("هذولا هذول هذولي هاذولا هاذول ذولا ذولي هذيلا هدول هدولي هاذولي هذيل دول")
+    static let theirFather = set("ابوهم وابوهم أبوهن والدهم ووالدهم babaları"), theirMother = set("امهم وامهم والدتهم ووالدتهم anneleri")
     static let correction = set("تصحيح للتصحيح التصحيح تعديل للتعديل عفوا العفو معذرة المعذرة اعذروني آسف آسفة اسف سوري نسيت ناسي ناسين نسينا فاتني düzeltme düzeltiyorum pardon unuttum unutmuşum unutmuşuz unutuldu correction sorry oops forgot"), withCorrection = set("أضيف اضيف أذكر انا أنا لكم الاسم özür dilerim kusura bakmayın bakma i to add")
 
     // MARK: talk

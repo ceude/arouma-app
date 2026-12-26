@@ -56,7 +56,7 @@ struct TextReader {
 
     // MARK: 1. lines
     private mutating func run(_ text: String) {
-        let lines = TextReader.withApostrophes(Letters.plain(Grammar.beforeNoun(text.precomposedStringWithCanonicalMapping))).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let lines = TextReader.withApostrophes(TextReader.withoutBrackets(Letters.plain(Grammar.beforeNoun(text.precomposedStringWithCanonicalMapping)))).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         allOnes = !lines.prefix(TextReader.maxLines).contains { l in let m = Mark(String(l.prefix(24))); return m.path.count == 1 && m.path[0] > 1 }
         var heads = lines.prefix(TextReader.maxLines).map { $0.count > TextReader.maxLength ? WhatsApp.Head.none : WhatsApp.strip(String($0)) }
         listen(lines, &heads)
@@ -302,7 +302,7 @@ struct TextReader {
     }
     mutating func tell(_ t: [Token], _ m: Mark, _ s: String) {
         for t in everyday(t, m, s) { rememberWife(t); for t in spoken(TextReader.oneArrow(fatherInBrackets(t)), m, s) { read(t, m, s) } }
-
+        sonsBetween()
         if let n = announced, let l = stack.last, l.open { stack[stack.count - 1].limit = n }; announced = nil
     }
     mutating func read(_ raw: [Token], _ m: Mark, _ s: String) {
@@ -505,7 +505,7 @@ struct TextReader {
     /// The next line that is not empty.
     var below: String?
     /// See EverydayLines.swift: somebody speaks of himself, relatives stand as labels, the wives of one man.
-    var speaks = false, sheeted = false, wed = Wed(), sons = Sons(), eldest: (line: Int, head: [Token])?, remarking = false, told = 0, lone = 0, fromHer = false, brood: [Int] = []
+    var speaks = false, sheeted = false, wed = Wed(), sons = Sons(), eldest: (line: Int, head: [Token])?, remarking = false, told = 0, lone = 0, fromHer = false, brood: [Int] = [], held: Token?, marked: [(after: String, name: [Token])] = []
     /// See KinLines.swift.
     var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], ownKin: Set<Int> = [], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
     /// See TurkishLines.swift: names of the line before, number of children a line has announced.
