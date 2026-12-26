@@ -42,7 +42,8 @@ public struct Table: Sendable {
     /// A workbook with a password is packed in the old container and has a stream with this name.
     private static func isLockedWorkbook(_ d: Data) -> Bool { d.range(of: Data("EncryptedPackage".utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })) != nil }
 
-    static func clean(_ s: String) -> String { Letters.clean(String(s.prefix(maxCell))) }
+    /// The lines of a cell stay apart: names below each other are several people.
+    static func clean(_ s: String) -> String { let t = String(s.prefix(maxCell)); return t.contains(where: \.isNewline) ? t.split(whereSeparator: \.isNewline).map { Letters.clean(String($0)) }.filter { !$0.isEmpty }.joined(separator: "\n") : Letters.clean(t) }
 
     // MARK: separated values
     /// Text of a file in UTF-8, UTF-16, Windows-1254 (Turkish) or Windows-1256 (Arabic).
@@ -79,7 +80,7 @@ public struct Table: Sendable {
             let c = text[i]
             if quoted {
                 if c == "\"" { if i + 1 < text.count, text[i + 1] == "\"" { cell.append(c); i += 1 } else { quoted = false } }
-                else { if c == "\n" { line += 1 }; if size < maxCell { cell.append(c == "\n" || c == "\r" ? " " : c); size += 1 } }
+                else { if c == "\n" { line += 1 }; if size < maxCell { cell.append(c); size += 1 } }
             // a single sign in its cell is a ditto mark («كما فوق») and opens nothing
             } else if c == "\"", cell.allSatisfy({ $0 == " " }), sep != nil, i + 1 < text.count, text[i + 1] != sep, text[i + 1] != "\n", text[i + 1] != "\r" { quoted = true; cell = String.UnicodeScalarView() }
             else if c == sep { endCell() }
