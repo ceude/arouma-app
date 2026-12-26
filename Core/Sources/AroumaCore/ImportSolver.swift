@@ -127,8 +127,9 @@ struct Solver {
         var short: [Int: (first: String, last: String)] = [:], often: [String: Int] = [:]
         for (k, n) in name { if let c = n.lastIndex(of: " ") { short[k] = (String(n[..<c]), String(n[n.index(after: c)...])) } }
         guard !short.isEmpty else { return }
-        for (_, n) in short { often[n.last, default: 0] += 1 }
-        let title = Set(Letters.words(family.title)); func isSurname(_ s: String) -> Bool { !["ما", "لا", "لم", "مو"].contains(s) && (title.contains(s) || !KnownNames.isKnown(s) || often[s]! > 2) }
+        for (_, n) in short { often[n.last, default: 0] += KnownNames.isDouble(n.first, n.last) ? 0 : 1 }
+        // "İsmail Kaya / Ali Kaya": Kaya can be a first name, too, but not for both; two Arabic names may well end with the same father
+        let title = Set(Letters.words(family.title)); func isSurname(_ s: String) -> Bool { !["ما", "لا", "لم", "مو"].contains(s) && (title.contains(s) || !KnownNames.isKnown(s) || often[s]! > (Letters.hasArabic(s) ? 2 : 1) || TurkishWords.surnames.contains(s)) }
         let there = Set(e.indices.filter { listed($0) || headings.contains(e[$0].id) }.map { key[$0] }).union(byName.keys), listedToo = Set(e.indices.filter(listed).map { key[$0] }).union(byName.keys)
         var long: [String: [Int]] = [:]; for k in listedToo { if let n = short[k], isSurname(n.last) { long[n.first, default: []].append(k) } }
         let byText = Dictionary(name.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
@@ -400,6 +401,8 @@ struct Solver {
     /// cannot be the father of his own forefather, but of the other rows: the row he descends from gets a father of its own.
     private var parted: Set<Int> = []
     private mutating func split(_ r: Int) -> [Int] {
+        // in a text a lineage written before he was listed cannot mean him, and afterwards it gets a mention of its own
+        guard isTable else { return [] }
         var own: [Int] = []
         for c in nodesByName[key[r]] ?? [] where rep[c] == c && c != r && listed(c) && isBelow(c, r) && fit(r, node: c) == .whole {
             var x = c; while father(x) != r { x = father(x) }

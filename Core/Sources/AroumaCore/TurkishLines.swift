@@ -100,10 +100,13 @@ extension TextReader {
             guard q.count == p.count, q.count > 1 else { continue }
             var v = n[x] ?? (0, 0, 0, []); defer { n[x] = v }
             if q.count > 2 || !head { v.same += 1; continue }
-            let f = q.map(KnownNames.isFemale), m = q.map { KnownNames.isKnown($0) && !KnownNames.isFemale($0) && !KnownNames.isUnclear($0) }
+            let f = q.map(KnownNames.isFemale), m = q.map(TextReader.isMale)
             if f[0] != f[1], m[0] || m[1] { v.sure += 1; v.at.append(margin) } else if f[0] && f[1] || m[0] && m[1] { v.same += 1 } else if f[0] || f[1] || m[0] || m[1] { v.open += 1 }
         }
     }
+    /// "Kemal", "Kemal Şimşek"
+    private static func isKnownName(_ k: String) -> Bool { KnownNames.isKnown(k) || KnownNames.isKnown(k.split(separator: " ").first.map(String.init) ?? k) }
+    private static func isMale(_ k: String) -> Bool { isKnownName(k) && !KnownNames.isFemale(k) && !KnownNames.isUnclear(k) }
     /// Does this line stand below somebody?
     private func parent(_ m: Mark) -> Int? { var r = self; let at = r.enter(m); return r.father(at).id }
     /// "Ali - Zehra" among lines of one name each.
@@ -126,7 +129,7 @@ extension TextReader {
         guard let a = person(p[0]), let b = person(p[1]) else { return nil }
         let x = KnownNames.isFemale(a.key), y = KnownNames.isFemale(b.key)
         let known = pairSigns.intersection(l.compactMap(pairSign)).count == 1
-        guard x != y || known && !x && (KnownNames.isKnown(a.key) || KnownNames.isKnown(b.key)), !(x ? b : a).key.contains("yok"), !(child ? a : b).key.contains("yok") else { return nil }
+        guard x != y || known && !x && !(TextReader.isMale(a.key) && TextReader.isMale(b.key)) && (TextReader.isKnownName(a.key) || TextReader.isKnownName(b.key)), !(x ? b : a).key.contains("yok"), !(child ? a : b).key.contains("yok") else { return nil }
         // both are listed as children of one man
         if named.count < 3000, named.keys.contains(where: { k in k.hasSuffix("|" + a.key) && named[k.dropLast(a.key.count) + b.key] != nil }) { return nil }
         // below a father the first one is the child, further down the one who was listed: "Fadime + Orhan"
@@ -265,7 +268,7 @@ extension TextReader {
         let top = stack.last?.entry ?? -1; var men = all ? recent : recent.count > 1 ? [recent.last!, top].filter { $0 >= 0 } : recent
         if men.isEmpty, top >= 0 { men = [top] }
         men = men.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        guard men.count > 1 else { if let e = men.first, e != top || stack.last!.child { push(m, e) }; return o }
+        guard men.count > 1 else { if let e = men.first { if e != top { push(m, e) } else { stack[stack.count - 1].child = false } }; return o }
         let names = Array(o.dropFirst().drop { $0.isColon || $0.isSeparator }), sex = Words.kids[o[0].key]?.sex
         if says(names) { reading.either.append(.init(children: list(names, father: nil, sex: sex, line: s), fathers: men, open: true)) }
         else { push(m, -1, open: true, label: true, sex: sex); reading.either.append(.init(children: [], fathers: men, open: true)); stack[stack.count - 1].either = reading.either.count - 1 }

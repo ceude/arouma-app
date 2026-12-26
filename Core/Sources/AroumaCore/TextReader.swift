@@ -285,9 +285,13 @@ struct TextReader {
             // «ذرية ناصر:» and then «فهد بن راشد» with راشد already listed below him
             if let q = named["\(p)|\(f.key)"], m.up.count == 1 { return store(m, father: q, reference: false) }
         }
-        let r = reference(f, m.up.dropFirst()), e = store(m, father: r, reference: false)
+        let r = brotherOf.flatMap { agrees($0, m.up) ? $0 : nil } ?? reference(f, m.up.dropFirst()), e = store(m, father: r, reference: false)
         reading.restated.insert(e); return e
     }
+
+    /// «• راشد بن سالم / - سالم / • محمد بن سالم»: the father of the one before with the same mark; both say the same سالم.
+    private var brotherOf: Int?
+    private func agrees(_ f: Int, _ up: [Mention]) -> Bool { var a: Int? = f; for x in up { guard let i = a, Letters.key(reading.entries[i].name) == x.key else { return false }; a = reading.entries[i].father }; return true }
 
     // MARK: 4. one line
     mutating func read(line s: String) {
@@ -295,7 +299,8 @@ struct TextReader {
         let m: Mark; (m, doubtful) = marks.meant(Mark(s), s, line - 1) { o in stack.first { $0.style == o || $0.entry >= 0 }?.style == o }
         tell(tokenizer.tokens(m.rest), m, s)
     }
-    mutating func tell(_ t: [Token], _ m: Mark, _ s: String) {
+    mutating func tell(_ t0: [Token], _ m: Mark, _ s: String) {
+        let t = TextReader.withEndings(t0)
         // "Dede: Kazım", «الجد مبارك»: the oldest one, whatever word says so
         let first = reading.entries.isEmpty
         defer { if first, eldest == nil, reading.entries.count == 1, !t.contains(where: \.isSeparator), let w = t.first(where: \.isWord), Words.founderLabel.contains(w.key), next == .name { eldest = eldestHere } }
@@ -430,6 +435,7 @@ struct TextReader {
         while let i = t.firstIndex(where: \.isWord), !word(i + 1).isEmpty, !Words.sonJoin.contains(word(i + 1)), !Words.greatest.contains(word(i + 1)), Words.kids[word(i + 1)] == nil {
             let named = Words.isNamed.contains(word(i + 1))
             if named, Words.kinOf.contains(word(i)) || Words.kin.contains(word(i)), !word(i + 2).isEmpty { t.removeSubrange(i...(i + 1)); if ["is", "was"].contains(word(i)) { t.remove(at: i) }; founder = true }
+            else if named, Words.greatest.contains(word(i)), word(i) != "the", !word(i + 2).isEmpty { t.removeSubrange(i...(i + 1)); founder = true }
             else if !named, Words.founder.contains(word(i)) || (Words.kin.contains(word(i)) && !["ابي", "father", "uncle"].contains(word(i))) { t.remove(at: i); founder = true }
             else { break }
         }
@@ -603,6 +609,8 @@ struct TextReader {
             heading(p, r, m, Words.Kids(form: .possessive, sex: e.key == Words.turkishSon || e.key == "son" ? .male : .female), explicit: true); return
         }
         let c = chunks(l)
+        // "Hüseyin: Ali'nin babası"
+        if let e = r.lastIndex(where: \.isWord), r[e].key == "babasi", e > 0, r[e - 1].genitive, c.count == 1, case .person(let p)? = c.first { heading(p, Array(r[..<e]), m, Words.Kids(form: .possessive), explicit: false); return }
         // «سالم: متزوج», «سالم: -»: no children were written
         if !rest, r.contains(where: { !$0.isNumber && !$0.isColon }), c.count == 1, case .person(let p)? = c.first {
             if Words.dateFill.contains(p.key) || p.key == "tarih" { skip(s, .notNames); return }
@@ -625,7 +633,7 @@ struct TextReader {
     }
     /// «عيال راشد محمد: …»: before a colon there is only one man, راشد son of محمد.
     private func man(_ c: Chunk?) -> Mention? {
-        switch c { case .person(let p)?: return p; case .spaced(let u)? where Letters.hasArabic(u[0]): return Mention(name: u[0], up: u.dropFirst().map { Mention(name: $0) }); default: return nil }
+        switch c { case .person(let p)?: return p; case .spaced(let u)? where Letters.hasArabic(u[0]): return Mention(name: u[0], up: u.dropFirst().map { Mention(name: $0) }); case .spaced(let u)?: return Mention(name: u.joined(separator: " ")); default: return nil }
     }
     /// A father and his children: on the same line (`r`), or on the lines that follow.
     /// `told`: the line says that it is about somebody's children ("Ali'nin çocukları"), not only «Ali: …».
@@ -814,7 +822,7 @@ struct TextReader {
                 if before.contains(where: \.isWord) {
                     let c = chunks(before)
                     if c.count > 1, case .person(let p)? = c.last, let cut = before.lastIndex(where: \.isSeparator), !after.contains(where: \.isWord) { _ = enter(m); let e = reference(p, p.up[...]); push(m, e); list(Array(before[..<cut]), father: e, sex: k.kids.sex, line: s); return }
-                    guard case .person(let p)? = c.last, c.count == 1 else { skip(s, .notNames); return }
+                    guard let p = Letters.hasArabic(s) ? { if case .person(let p)? = c.last { return p }; return nil }() : man(c.last), c.count == 1 else { skip(s, .notNames); return }
                     heading(p, after, m, k.kids, explicit: false, told: before.contains(where: \.genitive))
                 } else { label(k.kids, after, m, s) }
                 return
@@ -845,6 +853,7 @@ struct TextReader {
             }
         }
         eldestFirst(m)
+        brotherOf = m.style == .none ? nil : stack.last { $0.indent == m.indent && $0.style == m.style && $0.entry >= 0 }.flatMap { reading.entries[$0.entry].father }; defer { brotherOf = nil }
         let at = enter(m), under = m.style == .none && at >= 0 && stack[at].style != .none && m.indent <= stack[at].indent
         // «1- محمد / 2- سعيد / سعيد / 1- حمد»: the name once more, and a new list begins below it
         if under, !bareBelow, c.count == 1, case .person(let p) = c[0], p.up.isEmpty, !marksGoOn(stack[at]) || stack[at].style != .number, let b = below.map({ Mark($0) }), b.style != .none, let q = listedAlready(p.key, [], m, told: true) {
