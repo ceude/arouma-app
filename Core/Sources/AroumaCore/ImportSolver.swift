@@ -22,6 +22,8 @@ struct Solver {
     /// See `ImportReading.meant`.
     var meant: [Int: Int] = [:]
     private var hinted: [Int: Int] = [:]
+    /// See `ImportReading.rank`.
+    var rank: [Int: Int] = [:]
     // one node per entry; merged nodes point to their representative
     private var e: [ImportEntry]
     private var key: [Int] = [], up: [Int] = [], rep: [Int] = [], kids: [[Int]] = []
@@ -627,6 +629,7 @@ struct Solver {
     private mutating func buildKids() {
         kids = Array(repeating: [], count: e.count)
         for i in e.indices where rep[i] == i && !absorbed.contains(i) { let f = father(i); if f >= 0 { kids[f].append(i) } }
+        if !rank.isEmpty { for f in kids.indices where kids[f].contains(where: { rank[e[$0].id] != nil }) { kids[f].sort { (rank[e[$0].id] ?? .max, $0) < (rank[e[$1].id] ?? .max, $1) } } }
     }
 
     // MARK: 2. the tops

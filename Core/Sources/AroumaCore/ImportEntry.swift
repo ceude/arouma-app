@@ -96,6 +96,8 @@ public struct ImportReading: Sendable {
     var restated: Set<Int> = []
     /// Headings about somebody who stands in the list just above: the father of the heading → his entry in the list.
     var meant: [Int: Int] = [:]
+    /// Tables: the place among the brothers as it is written in the father's row.
+    var rank: [Int: Int] = [:]
     /// «آل خليفه» behind the lineages, or «شجرة عائلة الفارس» above them.
     public internal(set) var familyName: String?
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
