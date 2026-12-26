@@ -107,12 +107,19 @@ Path Grove::label(Plaque& m, double clear) const {
     }
     m.clear = d0 - need + clear; Mat a = Mat::Translate(SkScalar(m.x + bx), SkScalar(m.y + by)); a.preScale(SkScalar(m.em), SkScalar(m.em)); return xform(t, a);
 }
-/// The founder's name: one row, or two if a long name would become too small.
-static Path founder_name(const Str& t, const Str& f, double x, double y, double w, double h) {
-    TextOpt o; o.width = w; o.height = h; o.cx = x; o.cy = y; if (t.empty()) return Path(); Path one = text_path(t, f, o); auto k = tight(one); std::vector<size_t> sp; for (size_t i = 0; i < t.size(); i++) if (t[i] == ' ') sp.push_back(i); if (k.height() > h * .62 || sp.empty()) return one;
-    double best = 1e9; size_t cut = 0; for (size_t i : sp) { double a = ink(t.substr(0, i), f).width(), b = ink(t.substr(i + 1), f).width(); if (std::max(a, b) < best) best = std::max(a, b), cut = i; }
-    TextOpt u; u.size = 1; Path a = text_path(t.substr(0, cut), f, u), b = text_path(t.substr(cut + 1), f, u); double ha = tight(a).height(), hb = tight(b).height(), e = std::min((w - 3) / best, (h + 1.5) / (ha + hb + .12)); if (e * best < k.width() * .72 && e * ha < k.height() * 1.1) return one;
+/// The founder's name: one row, or two if a long name would become too small. em: size of its letters.
+static Path founder_name(const Str& t, const Str& f, double x, double y, double w, double h, double* em = nullptr) {
+    TextOpt o; o.width = w; o.height = h; o.cx = x; o.cy = y; if (t.empty()) return Path(); Path one = text_path(t, f, o); auto k = tight(one); if (em) { TextOpt s; s.size = 1; *em = k.height() / std::max(1e-6, double(tight(text_path(t, f, s)).height())); } std::vector<size_t> sp; for (size_t i = 0; i < t.size(); i++) if (t[i] == ' ') sp.push_back(i); if (k.height() > h * .62 || sp.empty()) return one;
+    // the row is broken before «بن», never behind it; without small lines below it the name may use the whole height
+    double best = 1e9, least = 1e9; size_t cut = 0; for (size_t i : sp) { const Str l = t.substr(0, i), z = l.substr(l.rfind(' ') + 1); double a = ink(l, f).width(), b = ink(t.substr(i + 1), f).width(), c = std::max(a, b) * (z == "بن" || z == "ابن" || z == "بنت" || z == "آل" || z == "bin" ? 2.5 : 1); if (c < least) least = c, best = std::max(a, b), cut = i; }
+    TextOpt u; u.size = 1; Path a = text_path(t.substr(0, cut), f, u), b = text_path(t.substr(cut + 1), f, u); double ha = tight(a).height(), hb = tight(b).height(), e = std::min((w - 3) / best, ((h < 25 ? h : 34) + 1.5) / (ha + hb + .12)); if (e * best < k.width() * .72 && e * ha < k.height() * 1.1) return one; if (em) *em = e;
     double top = y - (ha + hb + .12) * e / 2; PB q; q.addPath(place(a, x, top + ha * e / 2, e)); q.addPath(place(b, x, top + (ha + .12) * e + hb * e / 2, e)); return q.detach();
+}
+/// Room for the founder's name in a plaque of half width fw with so many small lines below it.
+static V2 founder_room(int rows, double fw) { return {(rows == 2 ? 64 : 70) + 2 * (fw - 48), rows == 2 ? 15.5 : rows ? 19 : 25}; }
+double founder_plaque(const Person& p, const Str& founder, const Str& note, size_t people, const Str& names) {
+    if (people > 60) return 48; const Str t = founder.empty() ? p.name : founder, f = kit::face(t, names); const int rows = int(!note.empty()) + int(!p.note.empty()); auto em = [&](double fw) { double e = 0; const V2 r = founder_room(rows, fw); founder_name(t, f, 0, 0, r.x, r.y, &e); return e; };
+    const double top = std::min(20., .97 * em(74)); double fw = 48; while (fw < 74 && em(fw) < top) fw = std::min(74., fw + 4); return fw;
 }
 void Grove::plates(const Str& founder, const Str& note) {
     double c = 1.1 * std::min(P.SC, 1.5); for (auto& m : plaques) m.text = label(m, c);
@@ -122,8 +129,8 @@ void Grove::plates(const Str& founder, const Str& note) {
     int up = int(P.trunk.size()) - 1; double room = 120, th = up ? std::min(std::any_of(P.trunk.begin() + 1, P.trunk.end(), [](auto* p) { return !p->note.empty(); }) ? 15. : 12.5, (room / up - 5) / 2) : 0, least = 1e9; const size_t first = plaques.size(); const double air = 1.4 * std::min(1., th / 11);
     for (int k = 1; k <= up; k++) { Plaque m; m.p = P.trunk[size_t(k)]; m.rank = Son; m.x = HX; m.y = 716 - 25 - 5 - th - (k - 1) * (up < 4 ? std::min(2 * th + 12, room / up) : room / up); m.h = th; const double em = std::min(th, 12.5) * 1.02; for (double w : {std::min(34., th * 2.7), 38., 42., 47.}) { m.w = w; m.em = em; m.text = label(m, air); if (m.em > em * .84) break; } least = std::min(least, m.em); plaques.push_back(m); }
     for (size_t k = first; k < plaques.size(); k++) if (auto& m = plaques[k]; m.em > least * 1.4) m.em = least * 1.4, m.text = label(m, air);
-    Plaque a; a.p = P.trunk[0]; a.rank = Founder; a.x = HX; a.y = 716; a.w = 48; a.h = 25; Str f = founder.empty() ? a.p->name : founder; const Str small = a.p->note; const int rows = int(!note.empty()) + int(!small.empty());
-    a.text = founder_name(f, font(f), a.x, a.y - (rows == 2 ? 9.6 : rows ? 6.6 : 0), rows == 2 ? 64 : 70, rows == 2 ? 15.5 : rows ? 19 : 25); auto line = [&](const Str& t, double size, double w, double y) { TextOpt o; o.size = size; o.width = w; o.cx = a.x; o.cy = a.y + y; return text_path(t, has_arabic(t) ? "Amiri-Bold.ttf" : font(t), o); };
+    Plaque a; a.p = P.trunk[0]; a.rank = Founder; a.x = HX; a.y = 716; a.w = P.fw; a.h = 25; Str f = founder.empty() ? a.p->name : founder; const Str small = a.p->note; const int rows = int(!note.empty()) + int(!small.empty());
+    a.text = founder_name(f, font(f), a.x, a.y - (rows == 2 ? 9.6 : rows ? 6.6 : 0), founder_room(rows, a.w).x, founder_room(rows, a.w).y); auto line = [&](const Str& t, double size, double w, double y) { TextOpt o; o.size = size; o.width = w; o.cx = a.x; o.cy = a.y + y; return text_path(t, has_arabic(t) ? "Amiri-Bold.ttf" : font(t), o); };
     if (rows) { PB q; if (!note.empty()) q.addPath(line(note, rows == 2 ? 10.4 : 11.6, 58, rows == 2 ? 5.2 : 11.9)); if (!small.empty()) q.addPath(line(small, rows == 2 ? 8.8 : 10, 50, rows == 2 ? 15.6 : 11.9)); a.sub = q.detach(); } plaques.push_back(a);
     for (auto& m : plaques) m.poly = outline_of(plate(m, 0));
 }

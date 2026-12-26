@@ -44,6 +44,7 @@ private:
     void hang(); void stretch(); void write_names(); void plates(const Str& founder, const Str& note); void run_stems(); void fill_gaps(); Path label(Plaque& m, double clear) const;
 };
 double line_gap(const Pts& line, const Pts& poly);                                             // distance of a polyline to a closed outline, 0 if they touch
+double founder_plaque(const Person& p, const Str& founder, const Str& note, size_t people, const Str& names);   // half the width of the plaque in which the founder's name is not smaller than those of his sons
 Path plate(const Plaque& m, double grow);                                                      // outline of a plaque, grown by some millimetres
 
 // ---- parts of the picture that do not depend on the family

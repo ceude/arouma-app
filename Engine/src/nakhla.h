@@ -22,6 +22,7 @@ struct Hub { Person* p = nullptr; int stem = -1; double w = 0, h = 0, x = HX, y 
 struct Plan {
     bool latin = false; std::string FN, FA; std::vector<Person*> trunk; std::vector<Hub> hubs; std::vector<Stem> stems; std::vector<Path> words; std::vector<double> line; std::vector<int> kids; int crown = 0, total = 0;   // words: lettering of the leaflets at size 1; line: height of their small lines; kids: fronds that start at the head of each stem; crown: number of sons in the crown; total: leaflets and inner plaques
     double SC = 1, SCG = 1, son_w = 17.8, son_h = 10.9, g_h = 8.2, k_h = 7.1; bool full = true;   // sizes; full: every frond may use its whole length
+    double most = 1.92, fw = 48;                           // the largest scale: a few names may be larger than many; half the width of the founder's plaque
     bool goes_on(int i) const { auto& s = stems[size_t(i)]; return s.fork && (!s.items.empty() || kids[size_t(i)] == 1); }      // the stem is seen beyond the plaque where others start: they must leave to the side
     double aside(int i) const;                             // angle of a frond to the stem of the father it starts at, degrees
     bool disorder(int i, int j) const;                     // two fronds of one father that do not stand in the order of the brothers

@@ -80,7 +80,7 @@ Seat fit_plaque(const Path& words, double em, double emin, double h, double wmin
 static double run_len(const Person* g, double sc) { size_t n = g->kids.size(); return 12.2 + 23 * std::min(sc, 1.6) + (n ? 4 + 14 * sc * double((n + 1) / 2 - 1) : 0.); }
 
 void Plan::build(const Family& f, bool la) {
-    latin = la; FN = fonts(la).name; FA = la ? "Fondamento-Regular.ttf" : "Amiri-Regular.ttf"; Person* R = f.root(); if (!R) throw std::runtime_error("the family is empty");
+    latin = la; FN = fonts(la).name; FA = la ? "Fondamento-Regular.ttf" : "Amiri-Regular.ttf"; Person* R = f.root(); if (!R) throw std::runtime_error("the family is empty"); most = clip(1.92 + .9 * (26 - double(f.size())) / 19, 1.92, 2.82);
     trunk.clear(); for (Person* p = R;; p = p->kids[0]) { trunk.push_back(p); if (p->kids.size() != 1) break; }
     // stems are numbered from right to left round every plaque: that is the order of brothers in Arabic; in Latin letters the eldest stands at the left
     auto& all = trunk.back()->kids; int G = int(all.size()); std::vector<Person*> sons = all; if (la) std::reverse(sons.begin(), sons.end()); struct Cut { Fit f; int word; }; std::map<std::string, Cut> cache; words.clear(); line.clear();
@@ -115,7 +115,7 @@ void Plan::build(const Family& f, bool la) {
             fan(s, g + 1, lot, share);
         }
         total = 0; for (auto& s : stems) total += int(s.items.size()); int N = int(stems.size()); if (N > (level < 2 ? 26 : 44) && level < 3) { level++; continue; }
-        double need = std::min(1.92, std::sqrt(165000. / std::max(1., load()))); if (need < sc * .93 && round < 6) { sc = need; continue; } break;      // smaller lettering: a frond holds more
+        double need = std::min(most, std::sqrt(165000. / std::max(1., load()))); if (need < sc * .93 && round < 6) { sc = need; continue; } break;      // smaller lettering: a frond holds more
     }
     kids.assign(stems.size(), 0); for (auto& s : stems) if (int j = hubs[size_t(s.hub)].stem; j >= 0) kids[size_t(j)]++;
     // very few fronds: nameless ones stand between and beside them so that the crown is full
@@ -131,7 +131,7 @@ void Plan::build(const Family& f, bool la) {
 double Plan::load() const { double a = 0; for (auto& s : stems) { if (s.head) a += s.fork ? 2200 : 1500; for (auto& t : s.items) a += t.plaque ? 850 : t.a0 * t.b0; } return a; }
 
 void Plan::size(double sc) {
-    SC = sc; SCG = std::min(1.46, std::pow(sc, .6)); double k8 = std::pow(SCG, .8), z = std::min(SC, 1.6); son_w = 17.8 * k8; son_h = 10.9 * k8; g_h = 8.2 * SCG; k_h = (latin ? 6.8 : 7.1) * z; std::map<std::string, Seat> c1, c2;
+    SC = sc; SCG = std::min(1.46 * std::pow(most / 1.92, .6), std::pow(sc, .6)); double k8 = std::pow(SCG, .8), z = std::min(SC, 1.6 * most / 1.92); son_w = 17.8 * k8; son_h = 10.9 * k8; g_h = 8.2 * SCG; k_h = (latin ? 6.8 : 7.1) * z; std::map<std::string, Seat> c1, c2;
     // clearances shrink with the plaques once the lettering is smaller than on the standard sheet
     double nh = SCG >= .9 ? 1.2 + 1.3 * SCG : 2.37 * SCG / .9, nk = SC >= .9 ? 1.05 + 1.1 * z : 2.04 * SC / .9;
     // a plaque with a small line is as much higher as the line needs; the name keeps its size
@@ -168,6 +168,6 @@ void Plan::curves() {
 double Plan::aside(int i) const { auto& s = stems[size_t(i)]; auto& f = stems[size_t(hubs[size_t(s.hub)].stem)]; return std::remainder(s.th - f.ph[int(f.rm / DS)] * 57.29577951, 360.); }
 bool Plan::disorder(int i, int j) const { if (i > j) std::swap(i, j); int h = stems[size_t(i)].hub; return h && h == stems[size_t(j)].hub && (hubs[size_t(h)].stem < 0 ? stems[size_t(j)].th < stems[size_t(i)].th : aside(j) < aside(i)); }
 std::vector<std::array<double, 3>> Plan::obstacles() const {
-    std::vector<std::array<double, 3>> o; for (int y = 6; y < 330; y += 14) o.push_back({HX, HY + y, 35}); for (int x : {-36, -18, 18, 36}) o.push_back({HX + x, 718, 25}); for (int s : {-1, 1}) for (auto& d : {std::array<double, 3>{50, 62, 17}, {56, 84, 20}, {56, 106, 20}, {54, 126, 17}}) o.push_back({HX + s * d[0], HY + d[1], d[2]}); return o;
+    std::vector<std::array<double, 3>> o; for (int y = 6; y < 330; y += 14) o.push_back({HX, HY + y, 35}); for (int x : {-36, -18, 18, 36}) o.push_back({HX + x, 718, 25}); for (double x = 54; x < fw + 5; x += 18) for (double s : {-1., 1.}) o.push_back({HX + s * std::min(x, fw - 12), 718, 25}); for (int s : {-1, 1}) for (auto& d : {std::array<double, 3>{50, 62, 17}, {56, 84, 20}, {56, 106, 20}, {54, 126, 17}}) o.push_back({HX + s * d[0], HY + d[1], d[2]}); return o;
 }
 }  // namespace ar::nakhla

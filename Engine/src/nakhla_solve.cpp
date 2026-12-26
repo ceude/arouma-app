@@ -246,14 +246,14 @@ static void search(Plan& P, uint64_t seed, double sc, double effort, const std::
         if (up < 1.009) {      // stuck: another arrangement at the same size, then on
             auto z = K.snap(); run(K, .24, 55, .25); if (K.wrong()) K.put_back(z); up = 1.03; if (done > until) break;
         }
-        double q = std::min(1.92, sc * up); if (q <= sc) break; auto z = K.snap(); resize(q); run(K, .13, 30, .25);
+        double q = std::min(P.most, sc * up); if (q <= sc) break; auto z = K.snap(); resize(q); run(K, .13, 30, .25);
         if (K.wrong() == 0) { sc = q; up = std::min(1.14, 1 + (up - 1) * 1.4); continue; } K.put_back(z); up = 1 + (up - 1) * .6;
     }
     { auto z = K.snap(); run(K, .13, 10, .2); if (K.wrong()) K.put_back(z); } rep.moves += K.rep.moves; rep.cost = K.total; rep.fail = K.wrong();
 }
 
 Report settle(Plan& P, int seed, const Progress& cb, const std::function<int(const Plan&)>& judge, double effort) {
-    if (P.stems.empty()) return {}; double sc = std::min(1.92, std::sqrt(165000. / std::max(1., P.load()))); if (!P.total) sc = 1.92; sc = clip(sc * (P.full ? .85 : .64), .42, 1.92);
+    if (P.stems.empty()) return {}; double sc = std::min(P.most, std::sqrt(165000. / std::max(1., P.load()))); if (!P.total) sc = P.most; sc = clip(sc * (P.full ? .85 : .64), .42, P.most);
     // several searches side by side; only this thread talks to the caller, and the choice does not depend on who is ready first
     const int W = 3; Plan best, near; Report out, nr; int bf = 1 << 30, nf = 1 << 30; long moves = 0; double from = 0;
     for (int round = 0; round < 3 && bf > 0; round++) {
@@ -264,7 +264,7 @@ Report settle(Plan& P, int seed, const Progress& cb, const std::function<int(con
         std::vector<int> O(W); for (int w = 0; w < W; w++) O[size_t(w)] = w, moves += rep[size_t(w)].moves; std::stable_sort(O.begin(), O.end(), [&](int a, int b) { auto &x = rep[size_t(a)], &y = rep[size_t(b)]; if ((x.fail > 0) != (y.fail > 0)) return y.fail > 0; double d = q[size_t(a)].SC - q[size_t(b)].SC; return std::fabs(d) > 1e-9 ? d > 0 : x.cost < y.cost; });
         for (int w : O) if (rep[size_t(w)].fail && !rep[size_t(w)].homeless && bf == 1 << 30) { int f = judge ? judge(q[size_t(w)]) : rep[size_t(w)].fail; if (f < nf) nf = f, near = q[size_t(w)], nr = rep[size_t(w)]; }      // everybody has a place, but two stems meet somewhere: better than no sheet
         for (int w : O) { if (rep[size_t(w)].fail) continue; int f = judge ? judge(q[size_t(w)]) : 0; if (f < bf) bf = f, best = q[size_t(w)], out = rep[size_t(w)]; if (!f) break; }      // the largest lettering whose finished drawing has no fault
-        from = to; sc = clip((bf < 1 << 30 ? best.SC : sc) * .95, .42, 1.92);
+        from = to; sc = clip((bf < 1 << 30 ? best.SC : sc) * .95, .42, P.most);
     }
     if (bf == 1 << 30) { if (nf == 1 << 30) throw TooLarge(); best = near; out = nr; } P = std::move(best); out.moves = moves; if (cb && !cb(1)) throw Cancelled(); return out;
 }
