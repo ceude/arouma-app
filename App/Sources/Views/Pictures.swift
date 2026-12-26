@@ -69,6 +69,20 @@ struct FullPicture: View {
         }
     }
 }
+/// The sample of an artwork, as long as the family has too few names for a picture of its own.
+struct FullSample: View {
+    let name: String, title: String
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(hex: 0x0B1D16).ignoresSafeArea()
+            if let i = UIImage(named: name) { ZoomPicture(image: i, label: title).ignoresSafeArea() }
+            Button { dismiss() } label: { IconView(.close, 22).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()) }.padding(12).accessibilityLabel(Text(T.close[app.language])).accessibilityIdentifier("close")
+            Text(T.sampleNames[app.language]).plex(14.5).foregroundStyle(Color.light).multilineTextAlignment(.center).padding(.horizontal, 28).padding(.bottom, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+}
 struct ZoomPicture: UIViewRepresentable {
     let image: UIImage, label: String
     func makeUIView(context: Context) -> Box { Box() }

@@ -64,6 +64,110 @@ final class BranchTests: XCTestCase {
     func testMessageOnlyWithTheMissing() throws { var (e, r) = try text { t in "أبناء سعد: زيد، عمر\n" + t.split(separator: "\n").last! }; XCTAssertEqual(r.changes.map(\.kind), [.new, .new], "\(r.changes)"); try r.apply(to: &e); XCTAssertEqual(shape(e.family, 1), "راشد(علي(فهد),سعد(زيد,عمر))") }
     func testMessageWithoutNames() throws { var e = FamilyEditor(f); let p = try e.sendBranch(1, to: "سعد"); XCTAssertThrowsError(try e.receive(text: "شكرًا لكم " + BranchText.write(p).suffix(6))); XCTAssertThrowsError(try e.receive(text: "أبناء سعد: زيد")) }
     func testTurkishMessage() throws { let g = family("Nasuh(Raşit(Ali†,Elif♀),Halit)", title: "Çınar"); var e = FamilyEditor(g); let p = try e.sendBranch(1, to: "Ali"); let t = BranchText.write(p); XCTAssertTrue(t.contains("1.1 Ali, rahmetli")); let r = try BranchReview(e.receive(text: t + "\n1.3 Can"), in: e.family); XCTAssertEqual(r.changes.map(\.title), ["Raşit oğlu Can"]) }
+    // MARK: answers as relatives write them
+    /// سعد(عبدالله,فيصل(سعد,ريان),منيرة♀): the numbers 1, 1.1, 1.2, 1.2.1, 1.2.2, 1.3. `whole`: the lines stand below the list.
+    func answer(_ s: String, whole: Bool = false, ask: Bool = true, file: StaticString = #filePath, line: UInt = #line) throws -> (tree: String, review: BranchReview) {
+        let g = family("عبدالله(راشد,سعد(عبدالله,فيصل(سعد,ريان),منيرة♀))", title: "آل سالم"); var e = FamilyEditor(g); let p = try e.sendBranch(2, to: "أبو سعد"), all = BranchText.write(p).split(separator: "\n").map(String.init)
+        let r = try BranchReview(e.receive(text: whole ? all.dropLast().joined(separator: "\n") + "\n" + s + "\n" + all.last! : s + "\n" + all.last!), in: e.family, careful: true)
+        try r.apply(to: &e); return (shape(e.family, 2), r)
+    }
+    let whole = "سعد(عبدالله,فيصل(سعد,ريان),منيرة♀)"
+    /// The review as it should be: the tree after agreeing, the lines that wait for a tick, the lines that were not used.
+    func check(_ s: String, _ tree: String, open: [String] = [], unread: [String] = [], whole: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        do { let (t, r) = try answer(s, whole: whole, file: file, line: line)
+            XCTAssertEqual(t, tree, s, file: file, line: line); XCTAssertEqual(r.changes.filter { !r.accepted.contains($0.id) }.map(\.title), open, s, file: file, line: line); XCTAssertEqual(r.unread, unread, s, file: file, line: line)
+        } catch { XCTFail("\(s): \(error)", file: file, line: line) }
+    }
+    let list = "1 سعد\n1.1 عبدالله\n1.2 فيصل\n1.2.1 سعد\n1.2.2 ريان\n1.3 منيرة (ابنة)"
+    /// Names without a number do not say who the father is: never a child of the last one without a word, never of a daughter.
+    func testNamesWithoutNumbers() throws {
+        check("خالد\nماجد", whole, open: ["خالد بن سعد", "ماجد بن سعد"], whole: true)
+        check(list.replacingOccurrences(of: "\n1.3", with: "\nوليد\nنواف\n1.3"), whole, open: ["وليد بن فيصل", "نواف بن فيصل"])
+        check(list.replacingOccurrences(of: "\n1.3", with: "\n+ وليد\n* نواف\n1.3"), whole, open: ["وليد بن فيصل", "نواف بن فيصل"])
+        check(list.replacingOccurrences(of: "\n1.3", with: "\nناقص وليد\n1.3"), whole, open: ["وليد بن فيصل"])
+        check("خالد، ماجد", whole, open: ["خالد بن سعد", "ماجد بن سعد"], whole: true)
+        check("خالد بن عبدالله\nوليد", "سعد(عبدالله(خالد),فيصل(سعد,ريان),منيرة♀)", open: ["وليد بن عبدالله"], whole: true)
+        let r = try answer("خالد", whole: true).review; XCTAssertEqual(r.changes.first?.conflict?.ar, "كُتب بلا رقم، فتأكد من أبيه")
+        // below his father, as the message asks for
+        check(list.replacingOccurrences(of: "\n1.2 ", with: "\nخالد\nماجد\n1.2 "), "سعد(عبدالله(خالد,ماجد),فيصل(سعد,ريان),منيرة♀)")
+        check(list.replacingOccurrences(of: "\n1.2 ", with: "\n   خالد\n   ماجد\n1.2 "), "سعد(عبدالله(خالد,ماجد),فيصل(سعد,ريان),منيرة♀)")
+        check(list.replacingOccurrences(of: "\n1.2.2", with: "\nبدر\n1.2.2"), "سعد(عبدالله,فيصل(سعد(بدر),ريان),منيرة♀)")
+        check("أبناء ريان:\nخالد\nماجد", "سعد(عبدالله,فيصل(سعد,ريان(خالد,ماجد)),منيرة♀)", whole: true)
+        check("أبناء ريان:\n1- خالد\n2- ماجد", "سعد(عبدالله,فيصل(سعد,ريان(خالد,ماجد)),منيرة♀)", whole: true)
+        // he signs with his name
+        check("فيصل", whole, unread: ["فيصل"], whole: true)
+    }
+    /// The numbers are those of the list he got.
+    func testNumbersWithoutTheirFather() {
+        check("1 سعد\n1.2.3 وليد\n1.1.1 خالد", "سعد(عبدالله(خالد),فيصل(سعد,ريان,وليد),منيرة♀)")
+        check("1.2.3 وليد\n1.1.1 خالد", "سعد(عبدالله(خالد),فيصل(سعد,ريان,وليد),منيرة♀)")
+        check("فرع سعد\n1.2.3 وليد", "سعد(عبدالله,فيصل(سعد,ريان,وليد),منيرة♀)")
+        check("[12/5/1446, 9:33 م] ابو سعد: 1.2.3 وليد", "سعد(عبدالله,فيصل(سعد,ريان,وليد),منيرة♀)")
+        check("1.2.2.1 تركي\n١.٢.٢.٢ بدر", "سعد(عبدالله,فيصل(سعد,ريان(تركي,بدر)),منيرة♀)")
+        check("1.4 حصة (ابنة)", "سعد(عبدالله,فيصل(سعد,ريان),منيرة♀,حصة♀)")
+        check("1.2.3 وليد\n1.2.3.1 تركي", "سعد(عبدالله,فيصل(سعد,ريان,وليد(تركي)),منيرة♀)")
+        // there is no 1.7: nobody is hung on the head
+        check("1.7.1 خالد", whole, unread: ["1.7.1 خالد"])
+        check(list + "\n1.2.3 وليد\n1.2.3.1 تركي", "سعد(عبدالله,فيصل(سعد,ريان,وليد(تركي)),منيرة♀)")
+        // he counted anew: his own numbers count
+        check("1 سعد\n1.1 عبدالله\n1.2 بدر\n1.3 فيصل\n1.3.1 سعد\n1.3.2 ريان\n1.3.3 وليد\n1.4 منيرة (ابنة)", "سعد(عبدالله,بدر,فيصل(سعد,ريان,وليد),منيرة♀)")
+    }
+    func testRemarksInALine() {
+        for s in ["1.1.1 خالد <- ناقص", "1.1.1 خالد ← ناقص", "1.1.1 خالد (جديد)", "1.1.1 خالد ناقص", "1.1.1 خالد 👈 جديد", "1.1.1 خالد (ناقص) ✅", "1.1.1 خالد << هنا", "ونسيت خالد بن عبدالله", "ناقص خالد بن عبدالله", "عبدالله عنده بعد خالد", "وولد عبدالله اسمه خالد", "ابن عبدالله: خالد"] { check(s, "سعد(عبدالله(خالد),فيصل(سعد,ريان),منيرة♀)", whole: true) }
+        for s in ["وبنت فيصل اسمها دانة", "بنت فيصل: دانة", "دانة بنت فيصل", "1.2.3 دانة (بنت) جديدة", "1.2.3 دانة"] { check(s, "سعد(عبدالله,فيصل(سعد,ريان,دانة♀),منيرة♀)", whole: true) }
+        for s in ["1.1 عبدالله (عياله خالد وماجد)", "1.1 عبدالله: خالد، ماجد", "1.1 عبدالله وعياله خالد وماجد", "1.1 عبدالله (أولاده: خالد، ماجد)", "1.1 عبدالله عنده بعد خالد وماجد", "1.1 عبدالله [له خالد وماجد]"] { check(list.replacingOccurrences(of: "1.1 عبدالله", with: s), "سعد(عبدالله(خالد,ماجد),فيصل(سعد,ريان),منيرة♀)") }
+        check("فيصل عنده بعد وليد ونواف", "سعد(عبدالله,فيصل(سعد,ريان,وليد,نواف),منيرة♀)")
+        for s in ["1.2.2 ريان (الصحيح رياض)", "1.2.2 ريان الصحيح رياض", "1.2.2 رياض مو ريان", "1.2.2 رياض (تصحيح)"] { check(list.replacingOccurrences(of: "1.2.2 ريان", with: s), "سعد(عبدالله,فيصل(سعد,رياض),منيرة♀)") }
+        for s in ["الصحيح رياض مو ريان", "ريان الصحيح رياض", "ريان اسمه الصحيح رياض", "رياض بدل ريان", "رياض مش ريان"] { check(s, "سعد(عبدالله,فيصل(سعد,رياض),منيرة♀)", whole: true) }
+        for s in ["ومنيرة توفت الله يرحمها", "منيرة توفيت", "منيرة رحمها الله", "منيرة ماتت الله يرحمها", "منيرة بنت سعد الله يرحمها"] { check(s, "سعد(عبدالله,فيصل(سعد,ريان),منيرة♀†)", whole: true) }
+        for s in ["عبدالله توفى الله يرحمه", "1.1 عبدالله توفى الله يرحمه", "1.1 عبدالله الله يرحمه"] { check(s.hasPrefix("1.1") ? list.replacingOccurrences(of: "1.1 عبدالله", with: s) : list + "\n" + s, "سعد(عبدالله†,فيصل(سعد,ريان),منيرة♀)") }
+    }
+    func testListsWithCorrections() {
+        for s in ["1.2.2 وليد\n1.2.3 ريان", "1.2.2 وليد\n1.2.2 ريان"] { check(list.replacingOccurrences(of: "1.2.2 ريان", with: s), "سعد(عبدالله,فيصل(سعد,وليد,ريان),منيرة♀)") }
+        check(list.replacingOccurrences(of: "1.2.2 ريان", with: "1.2.2 ريان بن فيصل بن سعد\n1.2.3 وليد بن فيصل"), "سعد(عبدالله,فيصل(سعد,ريان,وليد),منيرة♀)")
+        check(list.replacingOccurrences(of: "1.2.2 ريان", with: "1.2.2 ريان\n١.٢.٣ وليد\n1-2-4 نواف\n1.2.5- مازن\n1.2.6وائل"), "سعد(عبدالله,فيصل(سعد,ريان,وليد,نواف,مازن,وائل),منيرة♀)")
+        for s in [" (خالد، ماجد)", " له ولدين خالد وماجد", " - خالد وماجد", " عنده خالد وماجد"] { check(list.replacingOccurrences(of: "1.1 عبدالله", with: "1.1 عبدالله" + s), "سعد(عبدالله(خالد,ماجد),فيصل(سعد,ريان),منيرة♀)") }
+        check(list.replacingOccurrences(of: "1.2.2 ريان", with: "1.2.2 رايان"), "سعد(عبدالله,فيصل(سعد,رايان),منيرة♀)")
+        check(list.replacingOccurrences(of: "1.2.2 ريان", with: "1.2.2 محمد أمين"), "سعد(عبدالله,فيصل(سعد,محمد أمين),منيرة♀)")
+        check(list.replacingOccurrences(of: "1.3 منيرة (ابنة)", with: "1.3 منيرة\n1.4 حصة"), "سعد(عبدالله,فيصل(سعد,ريان),منيرة♀,حصة♀)")
+    }
+    /// What nobody can use is shown, and «changed nothing» is never said then.
+    func testUnreadLines() throws {
+        for s in ["فيصل ساكن في جدة الحين", "أولاد عمي محمد ناقصين كلهم", "سعد كان عنده ولد ثاني مات صغير", "لازم تتأكدون من أسماء البنات", "كله صحيح ما عليه كلام"] {
+            let (t, r) = try answer(s, whole: true); XCTAssertEqual(t, whole, s); XCTAssertEqual(r.unread, [s]); XCTAssertEqual(r.summary(.ar).first, "في الرد سطر لم نضفه"); XCTAssertEqual(r.summary(.tr).first, "Cevapta eklenmeyen bir satır var")
+        }
+        check(list.replacingOccurrences(of: "1.1 عبدالله", with: "1.1 عبدالله (متزوج من نورة بنت فهد)"), whole, unread: ["1.1 عبدالله (متزوج من نورة بنت فهد)"])
+        check("كله صحيح ما عليه كلام", whole, unread: ["كله صحيح ما عليه كلام"])
+        check("وليد بن سعد", whole, unread: ["وليد بن سعد"], whole: true)                                        // which سعد?
+        XCTAssertEqual(try answer("1.2.3 وليد\nفيصل ساكن في جدة الحين", whole: true).review.summary(.ar).second, "وفي الرد سطر لم نضفه.")
+        for s in ["شكرا", "تم", "السلام عليكم ورحمة الله وبركاته", "جزاكم الله خير", "ما شاء الله تبارك الله", "السلام عليكم ابو راشد", "تم التعديل", "أخوكم فيصل", "شكرا يا عمي سالم", "يا هلا، ناقص:"] { check(s, whole, unread: s.contains("تبارك") ? [s] : [], whole: true) }
+        check("السلام عليكم، ناقص خالد", whole, unread: ["السلام عليكم، ناقص خالد"], whole: true)                  // a name behind a greeting is not lost
+        for s in ["شكرًا لكم", "تم", "السلام عليكم"] { XCTAssertThrowsError(try answer(s), s) }
+    }
+    /// The only one of his name who leaves one father and appears below another one has moved.
+    func testMovedWithoutChildren() throws {
+        let l = list.replacingOccurrences(of: "\n1.2.2 ريان", with: "")
+        for (s, t) in [(l.replacingOccurrences(of: "\n1.2 ", with: "\n1.1.1 ريان\n1.2 "), "سعد(عبدالله(ريان),فيصل(سعد),منيرة♀)"), (l + "\n1.4 ريان", "سعد(عبدالله,فيصل(سعد),منيرة♀,ريان)"), (l + "\n1.2.1.1 ريان", "سعد(عبدالله,فيصل(سعد(ريان)),منيرة♀)")] {
+            let r = try answer(s); XCTAssertEqual(r.tree, t); XCTAssertEqual(r.review.changes.map(\.kind), [.moved], "\(r.review.changes)")
+        }
+        check(list + "\n1.1.1 ريان", "سعد(عبدالله(ريان),فيصل(سعد,ريان),منيرة♀)")                                  // he stands at both places: two people
+        check("1 سعد\n1.1 عبدالله\n1.1.1 ريان", "سعد(عبدالله(ريان),فيصل(سعد,ريان),منيرة♀)")                       // only the missing ones: a cousin of the same name
+        XCTAssertEqual(try answer(l).review.changes.map(\.kind), [.removed])
+    }
+    func testTurkishAnswers() throws {
+        let g = family("Nasuh(Raşit(Ali,Veli,Elif♀),Halit)", title: "Çınar"); let l = "1 Raşit\n1.1 Ali\n1.2 Veli\n1.3 Elif (kız)"
+        for (s, t, u) in [("1.4 Can (yeni)", "Raşit(Ali,Veli,Elif♀,Can)", 0), ("Unuttum: 1.1.1 Can", "Raşit(Ali(Can),Veli,Elif♀)", 0), ("1.1.1 Can <- eksik", "Raşit(Ali(Can),Veli,Elif♀)", 0), ("Vedat, Veli değil", "Raşit(Ali,Vedat,Elif♀)", 0), ("Veli değil Vedat", "Raşit(Ali,Vedat,Elif♀)", 0), ("Teşekkürler", "Raşit(Ali,Veli,Elif♀)", 0), ("Ali İzmir'de oturuyor ama", "Raşit(Ali,Veli,Elif♀)", 1)] {
+            var e = FamilyEditor(g); let p = try e.sendBranch(1, to: "Ali"); let r = try BranchReview(e.receive(text: l + "\n" + s + "\n" + BranchText.write(p).split(separator: "\n").last!), in: e.family, careful: true); try r.apply(to: &e)
+            XCTAssertEqual(shape(e.family, 1), t, s); XCTAssertEqual(r.unread.count, u, "\(s): \(r.unread)")
+        }
+    }
+    // MARK: main branches
+    func testBranchesBeginWhereTheTreeParts() throws {
+        for (s, w) in [("ناصر(راشد(علي(فهد),سعد))", ["علي", "سعد"]), ("ناصر(راشد(علي(فهد,سعد,بدر)))", ["فهد", "سعد", "بدر"]), ("ناصر(راشد(علي),سعد)", ["راشد", "سعد"]), ("ناصر(راشد)", ["راشد"]), ("ناصر(راشد(علي))", ["راشد"]), ("ناصر(راشد(علي,نورة♀))", ["علي"]), ("ناصر", [])] { XCTAssertEqual(BranchRow.all(family(s), .ar).map(\.title), w.map { "فرع " + $0 }, s) }
+        // whoever has it already stays in the list
+        var e = FamilyEditor(family("ناصر(راشد(علي(فهد),سعد))")); _ = try e.sendBranch(1, to: "سعد"); XCTAssertEqual(BranchRow.all(e.family, .ar).map(\.title), ["فرع علي", "فرع سعد", "فرع راشد"]); XCTAssertEqual(BranchRow.all(e.family, .ar).last?.steps, 1)
+        _ = try e.sendBranch(2, to: "فهد"); XCTAssertEqual(BranchRow.all(e.family, .ar).count, 3)
+    }
     func testLargeBranch() throws {
         let b = bigFamily(2000); var e = FamilyEditor(b); let id = b.childIDs(of: 0)[0]; let n = b.branchCount(id); let p = try e.sendBranch(id, to: "x"); var r: BranchReview?
         XCTAssertLessThan(try seconds { r = try BranchReview(e.receive(text: BranchText.write(p)), in: e.family) }, 15); XCTAssertTrue(r!.changes.isEmpty, "\(n): \(r!.changes.prefix(3))")
@@ -98,12 +202,21 @@ final class SearchTests: XCTestCase {
     func testByLineage() { XCTAssertEqual(names("علي بن خالد"), ["علي بن خالد"]); XCTAssertEqual(names("ناصر بن راشد"), ["ناصر بن راشد"]); XCTAssertEqual(names("علي بن راشد بن ناصر"), ["علي بن راشد"]); XCTAssertEqual(names("علي خالد"), ["علي بن خالد"]) }
     func testTurkishLineage() { let t = family("Hamdi(Nasuh(Raşit(Nasuh),Halit(Ali)))"), s = NameSearch(t); XCTAssertEqual(s.ids("Raşit oğlu Nasuh"), [3]); XCTAssertEqual(s.ids("raşit"), [2]); XCTAssertEqual(s.ids("RAŞİT"), [2]); XCTAssertEqual(s.ids("Halit'in oğlu Ali"), [5]) }
     func testMistyped() { let s = NameSearch(f); XCTAssertEqual(s.ids("براهيم"), []); XCTAssertEqual(s.similar("إبراهم").count, 1); XCTAssertEqual(s.ids("زيد"), []); XCTAssertEqual(s.ids(""), []); XCTAssertEqual(s.ids("123"), []) }
-    func testHits() { let h = NameSearch(f).hits("علي", .ar); XCTAssertEqual(h[0].generation, "الجيل 4"); XCTAssertEqual(h[1].relation, "ابن عمّك"); XCTAssertEqual(Set(h.map(\.lineage)).count, h.count); XCTAssertTrue(NameSearch(f).hits("ناصر", .ar).contains { $0.relation == "رحمه الله · جدّك" }) }
+    func testHits() { let h = NameSearch(f).hits("علي", .ar); XCTAssertEqual(h[0].generation, "الجيل الرابع"); XCTAssertEqual(h[1].relation, "ابن عمّك"); XCTAssertEqual(Set(h.map(\.lineage)).count, h.count); XCTAssertTrue(NameSearch(f).hits("ناصر", .ar).contains { $0.relation == "رحمه الله · جدّك" }) }
     func testHeading() { XCTAssertEqual(NameSearch.heading(9, "ناصر", .ar), "تسعة باسم ناصر"); XCTAssertEqual(NameSearch.heading(6, "Nasuh", .tr), "Altı Nasuh var"); XCTAssertEqual(NameSearch.heading(1, "Ali", .en), "One person named Ali") }
     func testDuplicates() { let g = family("ناصر(راشد(علي,علي),خالد(سعد(عمر,فهد)),بدر(سعد),سالم(خالد(عمر,زيد,فهد)))"); let d = DuplicatePair.find(in: g); XCTAssertEqual(d.count, 1); XCTAssertEqual(d[0].reason, .sameFather); XCTAssertFalse(d[0].text(in: g, .tr).isEmpty); XCTAssertTrue(DuplicatePair.find(in: f).isEmpty) }
     func testDuplicateBranches() { let g = family("ناصر(راشد(علي(عمر,فهد)),سالم(راشد(علي(عمر,فهد,زيد))))"); XCTAssertTrue(DuplicatePair.find(in: g).contains { $0.reason == .sameLineage }) }
     func testLists() { XCTAssertEqual(NameList.headline(f, .ar), "11 اسمًا · 5 أجيال"); XCTAssertEqual(NameList.sections(f, .ar).first?.people.count, 2); XCTAssertEqual(NameList.next(after: 0, in: f)?.name, "علي") }
     func testMessageIsReadAgain() { for g in [f, family("Nasuh†(Raşit(Ali,Elif♀),Halit†(Can))")] { let m = NameList.message(g, g.language); let r = read(m, into: empty(g.language)); XCTAssertEqual(shape(r.family), shape(g), m) } }
+    /// The title of our own message is the family, not a person.
+    func testTitleOfTheMessage() {
+        for (t, w) in [("الفهيد", "*شجرة الفهيد*"), ("القحطان", "*شجرة القحطان*"), ("آل فهيد", "*آل فهيد*"), ("عائلة الفهيد", "*عائلة الفهيد*"), ("شجرة الفهيد", "*شجرة الفهيد*"), ("سالم", "*شجرة سالم*")] {
+            let g = family("ناصر†(راشد(علي,مها♀),خالد†(علي))", title: t), m = NameList.message(g, .ar); XCTAssertEqual(m.split(separator: "\n").first.map(String.init), w)
+            let r = read(m, into: empty()); XCTAssertEqual(shape(r.family), shape(g), m); XCTAssertEqual(r.proposal.questions.count, 0, m)
+        }
+        for t in ["Çınar", "Çınar ailesi", "Yıldız"] { let g = family("Nasuh†(Raşit(Ali,Elif♀),Halit†(Can))", title: t), r = read(NameList.message(g, .tr), into: empty(.tr)); XCTAssertEqual(shape(r.family), shape(g), t); XCTAssertEqual(r.proposal.questions.count, 0, t) }
+        XCTAssertFalse(NameList.message(family("ناصر(راشد)"), .ar).contains("**"))
+    }
     // MARK: speed
     func testSearchSpeed() { let b = bigFamily(2000); var s: NameSearch?; XCTAssertLessThan(seconds { s = NameSearch(b) }, 2); XCTAssertLessThan(seconds { for q in ["علي", "ناصر", "محمد بن علي", "عبد", "سع"] { _ = s!.hits(q, .ar) } }, 6); XCTAssertLessThan(seconds { _ = DuplicatePair.find(in: b) }, 5) }
     func testLargeText() throws {

@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -57,6 +58,7 @@ struct SwipeBack: UIViewControllerRepresentable {
 /// One photo from the camera.
 struct Camera: UIViewControllerRepresentable {
     static var isThere: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    static var isRefused: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
     let taken: (UIImage?) -> Void
     func makeCoordinator() -> Keeper { Keeper(taken) }
     func makeUIViewController(context: Context) -> UIImagePickerController { let c = UIImagePickerController(); c.sourceType = .camera; c.delegate = context.coordinator; return c }

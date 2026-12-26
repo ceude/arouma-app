@@ -1,5 +1,6 @@
 // trees_test <request.json> <layout.json> <out prefix> <px per mm> [mode] [x0,y0,x1,y1] : passes of a painted tree as pictures (unpainted).
 //   mode: raw = colour + lettering | all = raw, foil, flow, relief | time = only numbers | names = raw with the tap boxes | paint = finished sheet (built with -DAR_WITH_PAINT and paint.cpp)
+//   trees_test rules : checks without files
 //   layout "-" places the family first and writes <out prefix>.layout.json
 #include "artwork.h"
 #include "treeplan.h"
@@ -19,7 +20,21 @@ namespace ar { __attribute__((weak)) TreePlan place_tree(Family&, const TreeSpec
 #endif
 static json rd(const std::string& f) { std::ifstream i(f); if (!i) throw std::runtime_error("cannot read " + f); return json::parse(i); }
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+/// trees_test rules : small families have real boughs, the small line below a name changes the sheet and can be read, a long title and a poem are drawn.
+static int rules() {
+    int bad = 0; auto ok = [&](bool v, const std::string& what) { printf("%-70s %s\n", what.c_str(), v ? "ok" : "BAD"); bad += !v; }; const char* N[] = {"سعد", "علي", "محمد", "نورة", "عبدالرحمن", "فهد", "خالد"};
+    auto family = [&](int n, bool line, bool note) { std::vector<std::vector<int>> K(static_cast<size_t>(n)); for (int i = 1; i < n; i++) K[size_t(line ? (i == 1 ? 0 : 1) : (i - 1) / 3)].push_back(i); std::function<json(int)> j = [&](int i) { json k = json::array(); for (int q : K[size_t(i)]) k.push_back(j(q)); json r{{"id", i}, {"name", N[i % 7]}, {"kids", k}}; if (note && i % 2 == 0) r["note"] = "وله ابنتان"; return r; }; return j(0); };
+    auto sheet = [&](const char* art, const json& fam, const json& more = {}) { json w{{"art", art}, {"script", "arab"}, {"title", "السالم"}, {"founder", "سعد"}, {"founder_note", "رحمه الله"}, {"dua", "رحم الله أمواتنا"}, {"count", "شجرة سعد وذريته"}, {"seed", 1}}; for (auto& [k, v] : more.items()) w[k] = v; auto A = make_tree(Family::from_json(fam), Wishes::from_json(w)); A->solve([](double) { return true; }); return A; };
+    auto ink = [](Artwork& A) { Sheet s = A.sheet(); auto S = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(int(s.W), int(s.H))); S->getCanvas()->clear(SK_ColorWHITE); s.text(*S->getCanvas()); SkPixmap pm; S->peekPixels(&pm); uint64_t h = 1469598103934665603ull; for (int y = 0; y < pm.height(); y++) for (int x = 0; x < pm.width(); x++) h = (h ^ pm.getColor(x, y)) * 1099511628211ull; return h; };
+    for (const char* art : {"mahtut", "najd", "layl"}) {
+        for (int n : {2, 3, 6, 9, 12}) for (bool line : {true, false}) { auto A = sheet(art, family(n, line, false)); auto f = A->faults(); ok(!f["boughs"] && !f["founder"], std::string(art) + ", " + std::to_string(n) + " names" + (line ? " in one line" : "") + ": boughs, founder"); }
+        auto a = sheet(art, family(9, false, false)), b = sheet(art, family(9, false, true)), c = sheet(art, family(9, false, true)); ok(ink(*a) != ink(*b), std::string(art) + ": the small line below a name is drawn"); ok(ink(*b) == ink(*c), std::string(art) + ": the same family twice"); ok(!b->faults()["note"], std::string(art) + ": it can be read");
+        auto d = sheet(art, family(5, false, false), {{"title", "آل عبدالرحمن بن محمد بن عبدالعزيز الشهري"}, {"dua", "إذا المرء لم يدنس من اللؤم عرضه * فكل رداء يرتديه جميل (السموأل)"}}); ink(*d); ok(true, std::string(art) + ": long title and poem");
+    }
+    puts(bad ? "FAIL" : "OK"); return bad;
+}
 int main(int n, char** a) try {
+    if (n > 1 && !strcmp(a[1], "rules")) { set_font_dir(getenv("AR_FONTS") ? getenv("AR_FONTS") : "fonts"); return rules(); }
     if (n < 5) return puts("trees_test request layout out px_per_mm [raw|all|time|names] [box]"), 2;
     set_font_dir(getenv("AR_FONTS") ? getenv("AR_FONTS") : "fonts"); auto rq = rd(a[1]); Wishes w = Wishes::from_json(rq["wishes"]); double t0 = now(); auto A = make_tree(Family::from_json(rq["family"]), w); if (strcmp(a[2], "-")) A->load_layout(rd(a[2])); else { A->solve([](double) { return true; }); printf("solve %.1f s\n", now() - t0); std::ofstream(std::string(a[3]) + ".layout.json") << A->layout_json(); }
     double t1 = now(); Sheet s = A->sheet(); double t2 = now(); printf("load %.3f s, drawing %.3f s\n", t1 - t0, t2 - t1); for (auto& [k, v] : A->faults()) printf("%s %d  ", k.c_str(), v); puts("");

@@ -157,7 +157,7 @@ final class MessyTextTests: XCTestCase {
         Osman'ın tek oğlu Yaşar
         Rıza çocukken ölmüş
         Halit -> Can -> Efe
-        """, "Hamdi†(Nasuh(Raşit(Ali Kemal,Fatih,Nur),Halit(Can(Efe)),Sadık,Zehra♀),Osman(Yaşar),Rıza)", skipped: 1)
+        """, "Hamdi†(Nasuh(Raşit(Ali Kemal,Fatih,Nur),Halit(Can(Efe)),Sadık,Zehra♀),Osman(Yaşar),Rıza†)", skipped: 1)
     }
     func testTurkishSpokenList() {
         check("""
@@ -189,7 +189,7 @@ final class MessyTextTests: XCTestCase {
         check("أبناء ناصر: راشد، خالد\nأولاد خالد لا يوجد", "ناصر(راشد,خالد)")
         check("Nasuh'un çocukları: Raşit, Kemal\nKemal'in çocuğu yok", "Nasuh(Raşit,Kemal)")
         check("أبناء ناصر: راشد، خالد\nوأما خالد فلم يعقب", "ناصر(راشد,خالد)")
-        check("أبناء ناصر: راشد، سلطان\n\nراشد :\nسعد . علي\n\nسلطان توفي ولم يعقب", "ناصر(راشد(سعد,علي),سلطان)")
+        check("أبناء ناصر: راشد، سلطان\n\nراشد :\nسعد . علي\n\nسلطان توفي ولم يعقب", "ناصر(راشد(سعد,علي),سلطان†)")
     }
     func testNoChildrenOfANewSon() { check("أبناء ناصر:\nراشد\nخالد ما عنده عيال\nسعد", "ناصر(راشد,خالد,سعد)") }
     func testKunyaIsANote() {
@@ -237,7 +237,7 @@ final class MessyTextTests: XCTestCase {
     }
     func testFatherFromTheSameImport() throws {
         let t = "ناصر\n- راشد\n- خالد\nأبناء سعد: فهد", p = ImportProposal(text: t, into: empty()), q = try XCTUnwrap(p.questions.first)
-        XCTAssertEqual(q.sharedName, "سعد"); XCTAssertEqual(q.choices.map(\.answer), [.oldest])
+        XCTAssertEqual(q.sharedName, "سعد"); XCTAssertEqual(q.choices.map(\.answer), [.childOfEntry(0), .oldest])
         let hit = try XCTUnwrap(p.search("خالد", for: q, .ar).first); XCTAssertEqual(hit.title.ar, "خالد بن ناصر")
         XCTAssertEqual(shape(read(t, answer: [(q.id, hit.answer)]).family), "ناصر(راشد,خالد(سعد(فهد)))")
     }
@@ -368,6 +368,39 @@ final class MessyTextTests: XCTestCase {
         }
         print("wrong branch test, tables with father, grandfather, numbers, lineage: \((0..<4).map { placed[$0]! / 60 }) % placed")
     }
+    /// The layouts families use besides «name, father»: a father with his children, one column per generation, whole lineages without «بن», 1.2.3, one sheet per branch.
+    func testNobodyOnTheWrongBranchInOtherTables() {
+        var d = Dice(seed: 77), placed: [Int: Int] = [:], asked: [Int: Int] = [:], tried: [Int: Int] = [:]
+        for round in 0..<270 {
+            let f = namesakes(&d), style = round % 9, deepest = f.allPeople.map { f.ancestors(of: $0.id).count }.max()! + 1; if f.count < 6 || deepest < 3 { continue }
+            func chain(_ p: Person.ID) -> [String] { ([p] + f.ancestors(of: p).map(\.id)).map { f[$0]!.name } }
+            func kids(_ p: Person.ID) -> [String] { f.childIDs(of: p).map { f[$0]!.name } }
+            func number(_ p: Person.ID) -> String { let up = [p] + f.ancestors(of: p).map(\.id); return (["1"] + zip(up, up.dropFirst()).map { "\(f.childIDs(of: $1).firstIndex(of: $0)! + 1)" }.reversed()).joined(separator: ".") }
+            func paths(_ g: Family) -> [String: Int] { Dictionary(g.allPeople.map { p in ([p] + g.ancestors(of: p.id)).map(\.name).joined(separator: "<") }.map { ($0, 1) }, uniquingKeysWith: +) }
+            func full(_ a: [String]) -> [String] { a + Array(repeating: "", count: deepest - a.count) }
+            let all = deep(f, 0), men = all.filter { !kids($0).isEmpty }, most = men.map { kids($0).count }.max()!, words = ["الجد", "الأبناء", "الأحفاد", "أبناء الأحفاد"] + (5..<40).map { "الجيل \($0)" }
+            var rows: [[String]] = [], sheets: [(String, [[String]])] = []
+            switch style {
+            case 0: rows = [["الأب", "الأبناء"]] + men.map { [chain($0).joined(separator: " بن "), kids($0).joined(separator: "، ")] }
+            case 1: rows = [["اسم الأب"] + (0..<most).map { "الابن \($0 + 1)" }] + men.map { [chain($0).joined(separator: " بن ")] + kids($0) }
+            case 2: rows = [Array(words.prefix(deepest))] + all.map { p in full(Array(repeating: "", count: chain(p).count - 1) + [chain(p)[0]]) }          // merged cells
+            case 3: rows = [Array(words.prefix(deepest))] + all.filter { kids($0).isEmpty }.map { full(chain($0).reversed()) }
+            case 4: rows = [["م", "الاسم الكامل"]] + all.enumerated().map { ["\($0 + 1)", chain($1).joined(separator: " ")] }
+            case 5: rows = [["الرقم", "الاسم"]] + all.map { [number($0), f[$0]!.name] }
+            case 6: rows = [["اسم الابن", "اسم الأب", "اسم الجد"]] + all.dropFirst().map { Array((chain($0) + ["", ""]).prefix(3)) }
+            case 7: sheets = f.childIDs(of: 0).map { c in (f[c]!.name, [["الاسم", "الأب", "الجد"]] + deep(f, c).map { Array((chain($0) + ["", ""]).prefix(3)) }) }
+            default: sheets = f.childIDs(of: 0).map { c in (f[c]!.name, [Array(words.prefix(deepest))] + deep(f, c).filter { kids($0).isEmpty }.map { full(chain($0).reversed()) }) }
+            }
+            if sheets.isEmpty { sheets = [("", rows)] }
+            var p = ImportProposal(table: Table(sheets: sheets), into: empty()), e = FamilyEditor(p.family); _ = try? p.apply(to: &e); p = ImportProposal(table: Table(sheets: sheets), into: empty())
+            let real = paths(f), what = "style \(style) round \(round)\n" + sheets.map { $0.1.map { $0.joined(separator: " | ") }.joined(separator: "\n") }.joined(separator: "\n--\n")
+            for (k, c) in paths(e.family) where c > real[k, default: 0] { XCTFail("\(k)\n\(what)\n\(shape(f))\n\(shape(e.family))"); return }
+            if e.family.count < f.count, p.questions.isEmpty, p.skipped.isEmpty { XCTFail("lost: \(what)\n\(shape(f))\n\(shape(e.family))"); return }
+            placed[style, default: 0] += e.family.count * 100 / f.count; asked[style, default: 0] += p.questions.count; tried[style, default: 0] += 1
+            if [2, 3, 5, 8].contains(style) || style == 4 && !hasNamesakeSon(f) { XCTAssertEqual(e.family.count, f.count, what) }          // nothing is open here
+        }
+        print("wrong branch test, other tables: \((0..<9).map { placed[$0]! / tried[$0]! }) % placed, \((0..<9).map { asked[$0]! }) questions")
+    }
     /// The older generations stand in the tree already; the message names some of them again.
     func testNobodyOnTheWrongBranchInAGrownTree() {
         var d = Dice(seed: 33), placed = 0, all = 0
@@ -403,7 +436,7 @@ final class MessyTextTests: XCTestCase {
             let titles = q.choices.map { $0.title[.ar] }
             if Set(titles).count < titles.count { XCTFail("choices look the same: \(titles)\n\(what)", file: file, line: line); return nil }
             var a: ImportAnswer?
-            if q.kind == .samePerson || q.kind == .samePeople { a = .different }
+            if q.kind == .samePerson { a = .different }
             else if fathers.count > 1 { a = .separate }
             else if let g = fathers.first ?? nil { a = q.choices.first { switch $0.answer { case .person(let x), .childOf(let x): return x == g; case .entry(let x): return who(x) == g; default: return false } }?.answer
                 // otherwise he is looked up, as on the screen
@@ -460,5 +493,22 @@ final class MessyTextTests: XCTestCase {
         for t in ["أبناء ناصر: راشد، خالد\nأبناء راشد: علي، سعد", "ناصر\n- راشد\n-- علي\n- خالد", "الجد: ناصر بن حمد بن راشد\nأبناؤه: راشد، حمد\nأبناء راشد: ناصر، علي\nأبناء حمد: راشد", "Dedemiz: Hacı Mustafa\nOğulları: Ahmet, Ömer\nÖmer => Ali, Veli", "1️⃣ سيف بن خلفان\nأولاده: خلفان، محمد\n2️⃣ حميد بن خلفان\nأولاده: راشد"] {
             let a = read(t), b = read(t, into: a.family); XCTAssertGreaterThan(a.family.count, 3); XCTAssertEqual(shape(b.family), shape(a.family), t); XCTAssertLessThan(b.proposal.questions.count, 6)
         }
+    }
+
+    // MARK: a list inside a list
+    /// «عيال راشد: سالم توفي وعنده محمد وعلي، فهد»: the grandsons do not land with the sons, and what the text leaves open is asked.
+    func testChildrenInsideAList() {
+        func tree(_ t: String) -> (String, Int) { let l: Language = Letters.hasArabic(t) ? .ar : .tr, p = ImportProposal(text: t.replacingOccurrences(of: " / ", with: "\n"), into: Family(title: "", founder: "", language: l)); var e = FamilyEditor(p.family); XCTAssertNoThrow(try p.apply(to: &e)); return (shape(e.family), p.questions.count) }
+        for (t, w, q) in [("عيال راشد: سالم توفي وعنده محمد وعلي، فهد", "راشد(سالم†(محمد,علي),فهد)", 0), ("عيال راشد: سالم وله محمد وعلي، فهد", "راشد(سالم(محمد,علي),فهد)", 0), ("عيال راشد: سالم وعياله محمد وعلي، وفهد وعياله بدر وجاسم، وناصر", "راشد(سالم(محمد,علي),فهد(بدر,جاسم),ناصر)", 0),
+                          ("عيال راشد: سالم وفهد وبناته نورة وحصة", "راشد(سالم,فهد,نورة♀,حصة♀)", 0), ("عيال راشد: سالم وعياله محمد، علي، فهد", "راشد(سالم(محمد))", 1), ("عيال راشد: سالم (زوجته نورة، عياله: محمد، علي)، فهد", "راشد(سالم(محمد,علي),فهد)", 0),
+                          ("عيال راشد: سالم (محمد، علي)، فهد", "راشد(سالم(محمد,علي),فهد)", 0), ("Mustafa: Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan), Ali", "Mustafa(Hüseyin(Kemal,Orhan),Ali)", 0), ("Mustafa: Hüseyin ve çocukları Kemal ve Orhan, Ali", "Mustafa(Hüseyin(Kemal,Orhan),Ali)", 0),
+                          ("Mustafa: Hüseyin vefat etti, çocukları Kemal ve Orhan, Ali", "Mustafa(Hüseyin†,Ali)", 1), ("Hüseyin (eşi: Fatma, çocukları: Kemal, Orhan)", "Hüseyin(Kemal,Orhan)", 0), ("Mustafa: Hüseyin (Bursa, Ankara), Ali", "Mustafa(Hüseyin,Ali)", 0)] { let r = tree(t); XCTAssertEqual(r.0, w, t); XCTAssertEqual(r.1, q, t) }
+    }
+    /// «- سالم / - فهد / الأولاد: محمد»: the last one's, or the father's? A list that goes on, or one label for each, tells.
+    func testLabelsBelowMarkedNames() {
+        func tree(_ t: String) -> (String, Int) { let l: Language = Letters.hasArabic(t) ? .ar : .tr, p = ImportProposal(text: t.replacingOccurrences(of: " / ", with: "\n"), into: Family(title: "", founder: "", language: l)); var e = FamilyEditor(p.family); XCTAssertNoThrow(try p.apply(to: &e)); return (shape(e.family), p.questions.count) }
+        for (t, w, q) in [("راشد / - سالم / - فهد / الاولاد: محمد", "راشد(سالم,فهد)", 1), ("راشد / - سالم / - فهد / الاولاد: / - محمد / - علي", "راشد(سالم,فهد)", 1), ("راشد / - سالم / الاولاد: محمد، علي / - فهد / الاولاد: بدر", "راشد(سالم(محمد,علي),فهد(بدر))", 0),
+                          ("راشد / - سالم / - ناصر / الاولاد: محمد، علي / - فهد", "راشد(سالم,ناصر(محمد,علي),فهد)", 0), ("راشد / - سالم / - فهد / البنات: نورة", "راشد(سالم,فهد,نورة♀)", 0), ("Mustafa / 1. Hüseyin / 2. Ali / Oğlu: Kemal", "Mustafa(Hüseyin,Ali)", 1),
+                          ("Mustafa / - Hüseyin / Çocukları: Kemal, Orhan / - Ali / Çocukları: Can", "Mustafa(Hüseyin(Kemal,Orhan),Ali(Can))", 0)] { let r = tree(t); XCTAssertEqual(r.0, w, t); XCTAssertEqual(r.1, q, t) }
     }
 }

@@ -44,12 +44,18 @@ import Observation
     /// The copy that hangs in front of guests, or the only one.
     var previewJob: ArtJob? { job(paper: nil) }
 
+    /// The state of the family for which the engine could not make this artwork; `large`: there are more names than it holds. It is not sold then.
+    private(set) var refused: (key: String, large: Bool)?
+    var cannotBeMade: Bool { refused != nil && refused?.key == previewJob?.layoutKey }
+    func sorry(_ l: Language) -> String { cannotBeMade && refused?.large == true ? T.tooManyNames[l] : T.drawFailed[l] }
     /// Measures the smallest name. Runs once per state of the family.
     func measure() async {
         guard let app, let j = job() else { return }
         guard checked != j.layoutKey else { return }
-        guard let s = try? await app.studio.sheet(j), let c = try? PrintCheck(layout: s.layout, names: s.spotsJSON, art: j.art, script: j.script), j.art == art else { return }
-        check = c; checked = j.layoutKey
+        let s: Sheet
+        do { s = try await app.studio.sheet(j) } catch { if case ArtProblem.engine(let t)? = error as? ArtProblem { refused = (j.layoutKey, t.hasPrefix("too_large")) }; return }
+        guard let c = try? PrintCheck(layout: s.layout, names: s.spotsJSON, art: j.art, script: j.script), j.art == art else { return }
+        check = c; checked = j.layoutKey; refused = nil
     }
     /// The piece of the sheet for the page "One last look": around the smallest name.
     func closest(in s: Sheet) -> Spot? { check?.smallestID.flatMap { id in s.spots.first { $0.id == id } } ?? s.spots.dropFirst().min { $0.w * $0.h < $1.w * $1.h } }

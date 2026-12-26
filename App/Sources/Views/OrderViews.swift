@@ -11,11 +11,11 @@ private struct StepHeader: View { let route: Route; @Environment(AppModel.self) 
 struct CollectionPage: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        let l = app.language
+        let l = app.language, few = (app.family?.count ?? 0) < 12
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) { Heading(T.collection[l], 34); Para(T.collectionText[l], 15.5, color: .ink); if let p = app.shop.onePrice { Para(T.eachPrice(p, l), 15.5, color: .bronze, weight: .bold) } }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) { Heading(T.collection[l], 34); Para((few ? T.sampleNames : T.collectionText)[l], 15.5, color: .ink); if let p = app.shop.onePrice { Para(T.eachPrice(p, l), 15.5, color: .bronze, weight: .bold) } }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
                     ForEach(Artwork.all) { a in
                         Button { app.order.choose(a.id); app.go(.artwork(a.id)) } label: {
                             VStack(alignment: .leading, spacing: 6) {
@@ -42,8 +42,8 @@ struct ArtworkPage: View {
     var body: some View {
         let l = app.language, a = Artwork.of(art), many = (app.family?.count ?? 0) >= 12, job = many ? app.order.job(art) : nil
         Page { Header() } content: {
-            Button { if job != nil { large = true } } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).padding(.top, 12).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
-            VStack(spacing: 2) { Heading(a.name[l], 32, side: .middle); Para(a.about[l], 16, color: .ink, side: .middle) }
+            Button { large = true } label: { ArtPicture(job, sample: app.sample(art), label: T.artworkLabel(a.name, l)).frame(width: 196, height: 280).shadow(color: Color.ink.opacity(0.26), radius: 13, y: 12) }.buttonStyle(Pressed()).frame(maxWidth: .infinity).padding(.top, 12).accessibilityHint(Text(T.enlarge[l])).accessibilityIdentifier("enlarge")
+            VStack(spacing: 2) { Heading(a.name[l], 32, side: .middle); Para(a.about[l], 16, color: .ink, side: .middle); if job == nil { Para(T.sampleNames[l], 14.5, color: .bronze, side: .middle).padding(.top, 4) } }
             VStack(spacing: 6) { CloseUp(job: job, fallback: "strip" + T.ofPicture[l]).frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 16)); Para(T.closeUp[l], 14.5, color: .ink, side: .middle) }
         } foot: {
             VStack(spacing: 10) {
@@ -51,7 +51,7 @@ struct ArtworkPage: View {
                 BigButton(T.chooseArtwork[l]) { app.order.choose(art); if (app.family?.count ?? 0) < 2 { app.alert = .message(T.needNames[l]) } else { app.go(app.order.next(after: .artwork(art))) } }.accessibilityIdentifier("choose-art")
             }
         }
-        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, title: T.artworkLabel(a.name, l)) } }
+        .fullScreenCover(isPresented: $large) { if let job { FullPicture(job: job, title: T.artworkLabel(a.name, l)) } else { FullSample(name: app.sample(art), title: T.artworkLabel(a.name, l)) } }
     }
 }
 /// One name from near by, cut out of the family's own sheet.
@@ -81,6 +81,7 @@ struct DaughtersPage: View {
         Page(spacing: 11) { if alone { Header() } else { StepHeader(route: .daughters) } } content: {
             Heading(T.daughtersTitle[l], 29); Para(T.daughtersText[l], 16, color: .ink)
             VStack(spacing: 10) { option(.names, "sp_all", now, l); option(.count, "sp_count", now, l); option(.hidden, "sp_sons", now, l) }
+            LeftOff()
             Card(pad: 12, ground: .calm) { Text(T.twoCopies[l]).plex(16.5, .bold).foregroundStyle(Color.ink); Para(T.twoCopiesText[l], 14.5, color: Color(hex: 0x2F3B34)) }
             Para(T.daughtersKept[l], 14.5, color: .ink, weight: .bold)
         } foot: {
@@ -95,6 +96,12 @@ struct DaughtersPage: View {
         }
         .buttonStyle(Pressed()).accessibilityElement(children: .ignore).accessibilityLabel(Text(d.title[l])).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("daughters-\(d.rawValue)")
     }
+}
+
+/// Whoever is left off the sheet is named before it is printed.
+private struct LeftOff: View {
+    @Environment(AppModel.self) private var app
+    var body: some View { let l = app.language, n = app.family.map { DaughterRule.leftOff($0, app: l) } ?? []; if !n.isEmpty { Para(T.childrenOfDaughters(n.map(\.name), l), 15, color: .ink).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.question, in: RoundedRectangle(cornerRadius: 14)) } }
 }
 
 // MARK: 13 the words
@@ -224,7 +231,10 @@ struct WallPage: View {
         .toolbar(.hidden, for: .navigationBar).task(id: o.previewJob?.layoutKey) { await o.measure() }
         .lowSheet($asking) {
             Heading(T.photoWall[l], 27)
-            if Camera.isThere { BigButton(T.takePhoto[l], icon: .cam) { asking = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { camera = true } } }
+            if Camera.isThere, Camera.isRefused {
+                // asked once and refused: the phone does not ask again, so the way to its settings is shown
+                Para(T.cameraNoAccess[l], 16, color: .ink); BigButton(T.phoneSettings[l]) { Share.openSettings() }; Para(T.orChoosePhoto[l], 15, color: .ink)
+            } else if Camera.isThere { BigButton(T.takePhoto[l], icon: .cam) { asking = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { camera = true } } }
             PhotosPicker(selection: $item, matching: .images) { Text(T.choosePhoto[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(maxWidth: .infinity, minHeight: 54).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.forest, lineWidth: 1.5) } }
         }
         .fullScreenCover(isPresented: $camera) { Camera { i in camera = false; if let i { own = i } }.ignoresSafeArea() }
@@ -255,7 +265,7 @@ private struct RoomPicture: View {
     var body: some View {
         ZStack {
             if let image { Image(uiImage: image).resizable().scaledToFill() } else if let u = Rooms.file(room, "jpg"), let i = UIImage(contentsOfFile: u.path) { Image(uiImage: i).resizable().scaledToFill() }
-            if failed { Text(T.drawFailed[app.language]).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); Text(T.drawingArt[app.language]).plex(14, .bold).foregroundStyle(Color.ink) }.padding(.horizontal, 16).padding(.vertical, 10).background(Color.surface.opacity(0.94), in: Capsule()) }
+            if failed { Text(app.order.sorry(app.language)).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(12).background(Color.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 12)).padding(8) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); Text(T.drawingArt[app.language]).plex(14, .bold).foregroundStyle(Color.ink) }.padding(.horizontal, 16).padding(.vertical, 10).background(Color.surface.opacity(0.94), in: Capsule()) }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Text(T.wallPicture[app.language])).accessibilityAddTraits(.isImage)
         .task(id: id) {
@@ -306,7 +316,7 @@ struct CheckPage: View {
         Page(spacing: 10) { StepHeader(route: .check) } content: {
             Heading(T.checkTitle[l], 30)
             GeometryReader { g in
-                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else if failed { Text(T.drawFailed[l]).plex(14, .bold).foregroundStyle(Color.ink) } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
+                ZStack { Color.paper; if let piece { Image(uiImage: piece).resizable() } else if failed { Text(o.sorry(l)).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(20) } else { ProgressView().tint(Color.forest) } }.accessibilityElement(children: .ignore).accessibilityLabel(Text(name.isEmpty ? T.checkPicture[l] : T.aroundName(name, l))).accessibilityAddTraits(.isImage)
                     .task(id: (job.map { $0.key + app.shop.look($0.art, app.language).tag } ?? "") + p.id) { await cut(job, p, g.size, f) }
             }
             .frame(height: 262).padding(.horizontal, -22)
@@ -314,6 +324,7 @@ struct CheckPage: View {
                 Para(p.id == "wall" ? T.realSizeNamed(p.title(l), l) : p.width < 400 ? T.realSizeNamed(p.title(l), l) : T.realSize("\u{2066}" + p.title(l) + "\u{2069}", l), 15, color: .ink)
                 if let c = o.check { CheckLine(c.line(p, l)) }
                 CheckLine((DaughterRule.hasTwoCopies(f, app: l) ? T.allInPlaceMajlis : T.allInPlace)[l])
+                LeftOff(); Waiting(count: f.waitingNames)
                 VStack(spacing: 0) {
                     if !open.isEmpty { RowButton(T.spellFirst[l], Grammar.count(open.count, .name, l), icon: .pen, height: 60) { app.go(.script) } }
                     RowButton(T.checkNames[l], T.checkNamesText[l], icon: .list, height: 60) { app.go(.names(nil)) }.accessibilityIdentifier("check-names")
@@ -321,7 +332,7 @@ struct CheckPage: View {
                 }
             }
         } foot: {
-            BigButton(T.checkedGoOn[l]) { if app.shop.owns(o.art) { app.files.art = o.art; app.home(.files) } else { app.go(.buy) } }.accessibilityIdentifier("next")
+            BigButton(T.checkedGoOn[l], enabled: !o.cannotBeMade || app.shop.owns(o.art)) { if app.shop.owns(o.art) { app.files.art = o.art; app.home(.files) } else { app.go(.buy) } }.accessibilityIdentifier("next")
         }
         .task(id: o.previewJob?.layoutKey) { await o.measure() }
     }

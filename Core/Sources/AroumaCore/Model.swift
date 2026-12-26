@@ -19,6 +19,8 @@ public struct Person: Identifiable, Hashable, Sendable {
     public var mother: String?
     /// Private note, never printed.
     public var note: String
+    /// «ليس له أبناء» was said: nobody asks for his children again. Files of older versions do not have it.
+    public var childless = false
 
     public init(id: ID, name: String, spelling: String? = nil, sex: Sex = .male, father: ID? = nil, order: Int = 0, passedAway: Bool = false, birth: LifeDate? = nil, death: LifeDate? = nil, mother: String? = nil, note: String = "") {
         self.id = id; self.name = name; self.spelling = spelling; self.sex = sex; self.father = father; self.order = order
@@ -29,13 +31,14 @@ public struct Person: Identifiable, Hashable, Sendable {
 }
 
 extension Person: Codable {
-    enum CodingKeys: String, CodingKey { case id, name, spelling, sex, father, order, late, birth, death, mother, note }
+    enum CodingKeys: String, CodingKey { case id, name, spelling, sex, father, order, late, birth, death, mother, note, childless }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(Int.self, forKey: .id), name: try c.decode(String.self, forKey: .name), spelling: try c.decodeIfPresent(String.self, forKey: .spelling),
                   sex: (try? c.decodeIfPresent(Sex.self, forKey: .sex)) ?? .male, father: try c.decodeIfPresent(Int.self, forKey: .father), order: try c.decodeIfPresent(Int.self, forKey: .order) ?? 0,
                   passedAway: try c.decodeIfPresent(Bool.self, forKey: .late) ?? false, birth: try? c.decodeIfPresent(LifeDate.self, forKey: .birth), death: try? c.decodeIfPresent(LifeDate.self, forKey: .death),
                   mother: try c.decodeIfPresent(String.self, forKey: .mother), note: try c.decodeIfPresent(String.self, forKey: .note) ?? "")
+        childless = (try? c.decodeIfPresent(Bool.self, forKey: .childless)) ?? false
     }
     public func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
@@ -45,6 +48,7 @@ extension Person: Codable {
         if passedAway { try c.encode(true, forKey: .late) }
         try c.encodeIfPresent(birth, forKey: .birth); try c.encodeIfPresent(death, forKey: .death); try c.encodeIfPresent(mother, forKey: .mother)
         if !note.isEmpty { try c.encode(note, forKey: .note) }
+        if childless { try c.encode(true, forKey: .childless) }
     }
 }
 
@@ -109,12 +113,13 @@ public struct Family: Identifiable, Hashable, Sendable {
     private(set) var kids: [Person.ID: [Person.ID]] = [:]
 
     /// A new tree with its oldest ancestor. «حمد بن راشد» becomes the person «حمد»; the full name goes on the plate.
-    public init(title: String, founder: String, language: Language, script: Script? = nil, founderPassedAway: Bool = true, now: Date = Date()) {
-        id = UUID(); self.title = Letters.clean(title); self.founder = Letters.clean(founder); self.language = language
+    /// `founderPassedAway`: what was ticked. Nil: he is alive unless the text says otherwise («المرحوم حمد»).
+    public init(title: String, founder: String, language: Language, script: Script? = nil, founderPassedAway: Bool? = nil, now: Date = Date()) {
+        let t = Letters.cased(Letters.clean(title), language), n = FounderName(Letters.cased(Letters.clean(founder), language), title: t, language)
+        id = UUID(); self.title = t; self.founder = n.plate; self.language = language
         self.script = script ?? (language == .ar || Letters.hasArabic(founder) ? .arab : .latn)
         phrase = Phrase.standard; artworks = [:]; branches = []; pending = []; created = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)); changed = created; nextID = 1
-        let n = Lineage.firstName(of: self.founder, title: self.title)
-        if !n.isEmpty { put(Person(id: 1, name: n, passedAway: founderPassedAway)); rootID = 1; nextID = 2 }
+        if !n.name.isEmpty { put(n.person(1, passedAway: founderPassedAway ?? false)); rootID = 1; nextID = 2 }
     }
 
     // MARK: reading

@@ -20,7 +20,7 @@ import Foundation
     private struct Kin: Decodable { let name: String, sex: Sex, late: Bool, kids: [Kin] }
     static func large(_ path: String, _ l: Language) -> Family? {
         guard let d = FileManager.default.contents(atPath: path), let k = try? JSONDecoder().decode(Kin.self, from: d) else { return nil }
-        var e = FamilyEditor(Family(title: T.familyNameSample[l], founder: T.founderSample[l], language: l, script: l == .ar ? nil : .latn, now: Date(timeIntervalSince1970: 1_790_000_000)))
+        var e = FamilyEditor(Family(title: T.familyNameSample[l], founder: T.founderSample[l], language: l, script: l == .ar ? nil : .latn, founderPassedAway: true, now: Date(timeIntervalSince1970: 1_790_000_000)))
         guard let root = e.family.rootID else { return nil }
         func put(_ kids: [Kin], _ f: Person.ID) { for c in kids { if let id = try? e.add(c.name, sex: c.sex, to: f, passedAway: c.late) { put(c.kids, id) } } }
         put(k.kids, root)

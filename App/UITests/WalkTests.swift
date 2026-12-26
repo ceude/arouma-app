@@ -33,6 +33,37 @@ final class WalkTests: XCTestCase {
     func testArabic() { begin("ar", "آل وارف", "حمد بن راشد", ["ناصر", "علي", "عمر"]) }
     func testTurkish() { begin("tr", "Çınar", "Hamdi Çınar", ["Nasuh", "Ali", "Ömer"]) }
 
+    /// Keeps a picture of the page as it is now.
+    private func look(_ n: String) { Thread.sleep(forTimeInterval: 0.9); try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/arouma-walk/first-\(n).png")) }
+    /// The swipe from the edge that goes back, on the side where the language begins.
+    private func swipeBack(_ a: XCUIApplication, _ l: String) {
+        let r = l == "ar", from = a.coordinate(withNormalizedOffset: CGVector(dx: r ? 0.995 : 0.005, dy: 0.55)), to = a.coordinate(withNormalizedOffset: CGVector(dx: r ? 0.1 : 0.9, dy: 0.55)); from.press(forDuration: 0.05, thenDragTo: to)
+    }
+    /// Somebody who sees the app for the first time: enters a family, makes mistakes, looks around, and goes as far as the price.
+    private func firstTime(_ l: String, _ w: [String]) {
+        try? FileManager.default.createDirectory(at: URL(fileURLWithPath: "/tmp/arouma-walk"), withIntermediateDirectories: true)
+        let a = launch(l); look(l + "-00-welcome")
+        at(a, "start").tap(); write(a, "family", w[0]); write(a, "founder", w[1]); look(l + "-01-start-typing"); a.typeText("\n"); look(l + "-02-start")
+        // left and opened again: what was typed is still there
+        at(a, "back").tap(); at(a, "start").tap(); XCTAssertEqual(at(a, "founder", .textField).value as? String, w[1])
+        at(a, "begin").tap()
+        write(a, "name", w[2]); look(l + "-03-first-name"); at(a, "add").tap(); write(a, "name", w[3]); at(a, "add").tap(); look(l + "-04-two-names")
+        at(a, "next-father").tap(); look(l + "-05-next-father"); write(a, "name", w[4]); at(a, "add").tap(); at(a, "next-father").tap()
+        at(a, "no-children").tap(); look(l + "-06-after-no-children")
+        // a name in the field, then back with a swipe: it is kept and the page says so
+        if a.textFields["name"].waitForExistence(timeout: 4) { write(a, "name", w[5]); swipeBack(a, l) }
+        XCTAssertTrue(at(a, "tab0").exists); look(l + "-07-tree")
+        if a.buttons["who-later"].waitForExistence(timeout: 4) { a.buttons["who-later"].tap(); look(l + "-08-tree-later") }
+        at(a, "search").tap(); write(a, "search-field", w[4]); look(l + "-09-search"); at(a, "hit").tap(); look(l + "-10-card")
+        at(a, "page").tap(); look(l + "-11-person"); at(a, "edit").tap(); look(l + "-12-edit"); at(a, "back").tap(); at(a, "back").tap()
+        at(a, "names").tap(); look(l + "-13-names"); at(a, "back").tap()
+        at(a, "tab1").tap(); look(l + "-14-artworks"); at(a, "art-layl").tap(); look(l + "-15-artwork"); at(a, "choose-art").tap(); look(l + "-16-words")
+        at(a, "next").tap(); Thread.sleep(forTimeInterval: 25); look(l + "-17-ornaments"); at(a, "next").tap(); Thread.sleep(forTimeInterval: 8); look(l + "-18-wall"); at(a, "next").tap(); Thread.sleep(forTimeInterval: 8); look(l + "-19-check"); at(a, "next").tap(); look(l + "-20-price")
+        XCTAssertTrue(at(a, "buy").exists)
+    }
+    func testFirstTimeArabic() { firstTime("ar", ["آل وارف", "حمد بن راشد", "ناصر", "علي", "فيصل", "ماجد"]) }
+    func testFirstTimeTurkish() { firstTime("tr", ["Çınar", "Hamdi Çınar", "Nasuh", "Ali", "Fatih", "Mert"]) }
+
     /// A bought artwork becomes a picture for messages, made on the phone.
     func testFile() {
         let a = launch("ar", ["-test-page", "files", "-test-shop", "all"])

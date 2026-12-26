@@ -16,6 +16,10 @@ public enum DaughterRule {
         guard asks(app), copy == .majlis, f.hasDaughters else { return .names }
         return f.daughters
     }
+    /// Children of daughters, sons among them, who stand on the copy for the house only. The pages name them before anything is printed.
+    public static func leftOff(_ f: Family, app: Language) -> [Person] {
+        hasTwoCopies(f, app: app) && f.daughters != nil ? ArtRequest.leftOff(f).descendants : []
+    }
 }
 
 /// Everything the engine needs for one sheet, as its JSON text.
@@ -41,6 +45,19 @@ public struct ArtRequest: Sendable {
     public let notShown: [Person.ID]
     /// Names that still have no confirmed spelling in Arabic letters; a proposal is used for the preview.
     public let unconfirmed: [Person.ID]
+    /// Who does not stand on the copy for guests because of the answer about daughters: the daughters, and the sons and daughters below them, whom nobody expects to miss. Cheap enough for every tap on the page "daughters".
+    public struct LeftOff: Hashable, Sendable {
+        public let daughters: [Person], descendants: [Person]
+        public var isEmpty: Bool { daughters.isEmpty && descendants.isEmpty }
+        public var count: Int { daughters.count + descendants.count }
+    }
+    /// `choice`: the answer that is looked at; nil: the one the family gave. Empty for `.names`, and where nothing was answered yet.
+    public static func leftOff(_ f: Family, choice: DaughterChoice? = nil) -> LeftOff {
+        guard let c = choice ?? f.daughters, c != .names, let r = f.root else { return LeftOff(daughters: [], descendants: []) }
+        var level = [r], girls: [Person] = [], below: [Person] = []
+        while !level.isEmpty { var next: [Person] = []; for q in level { for k in f.children(of: q.id) { if k.sex == .female { girls.append(k); below += f.branch(k.id).dropFirst() } else { next.append(k) } } }; level = next }
+        return LeftOff(daughters: girls, descendants: below)
+    }
     /// Two requests with the same key can share one placement (result of `ar_layout_json`).
     public let placementKey: String
     /// Names on the sheet.
@@ -67,7 +84,7 @@ public struct ArtRequest: Sendable {
             var k: [Person] = [], girls = 0
             for q in f.children(of: p.id) { if q.sex == .female && mode != .names { girls += 1; gone += f.branch(q.id).map(\.id) } else { k.append(q) } }
             var note = mode == .count ? Grammar.daughtersNote(girls, father: p.sex, lines, digits: digits) : ""
-            if f.showMothers, let m = p.mother.map(Letters.clean), !m.isEmpty { note += (note.isEmpty ? "" : "، ") + Text3(ar: (p.sex == .male ? "أمه " : "أمها ") + m, tr: "Annesi " + m, en: "Mother: " + m)[lines] }
+            if f.showMothers, let m = p.mother.map(Letters.clean), !m.isEmpty { note += (note.isEmpty ? "" : lines == .ar ? "، " : ", ") + Text3(ar: (p.sex == .male ? "أمه " : "أمها ") + m, tr: "Annesi " + m, en: "Mother: " + m)[lines] }
             if !note.isEmpty { notes[p.id] = note }
             shown[p.id] = k; order += k
         }
@@ -98,7 +115,7 @@ public struct ArtRequest: Sendable {
         }
 
         // the lines
-        let founder = r == f.rootID ? inScript(f.founder.isEmpty ? root.name : f.founder, f.founderSpelling) : {
+        let founder = r == f.rootID ? f.script == .arab && !f.founder.isEmpty && !Letters.hasArabic(f.founder) && (f.founderSpelling ?? "").isEmpty ? ArabicSpelling.plate(of: f) : inScript(f.founder.isEmpty ? root.name : f.founder, f.founderSpelling) : {
             let up = [root] + f.ancestors(of: r).prefix(2); return Lineage.join(up.map(written), sexes: up.map(\.sex), lines)
         }()
         var offWords = Set(a.ornaments.filter { off.contains($0.id) }.map(\.engine))
@@ -120,7 +137,8 @@ public struct ArtRequest: Sendable {
         let anyLate = order.dropFirst().contains { $0.passedAway }          // the founder's plate has its own words
         let countLine = off.contains("count") ? "" : ArtRequest.countLine(founder: founder, sex: root.sex, names: order.count, date: date, zone: zone, lines)
         let lateLine = anyLate && !off.contains("late") ? a.lateLine[lines] : ""
-        let guide = art == .nakhla && !off.contains("guide") ? Artwork.palmGuide[lines] : ""
+        let mothers = order.contains { p in p.sex == .female && shown[p.id]!.contains { !shown[$0.id]!.isEmpty } }
+        let guide = art == .nakhla && !off.contains("guide") ? (mothers ? Artwork.palmGuideMothers : Artwork.palmGuide)[lines] : ""
         let name = wall && art == .mahtut ? "mural" : art.rawValue
         let title = inScript(f.title, f.titleSpelling), turkish = lines == .tr          // capital İ and I on the woven sheet
         var w = "{\"art\":\(JSONText.quote(name)),\"script\":\"\(f.script.rawValue)\",\"title\":\(JSONText.quote(title)),\"founder\":\(JSONText.quote(founder))"
@@ -139,7 +157,7 @@ public struct ArtRequest: Sendable {
     public static func countLine(founder: String, sex: Sex = .male, names n: Int, date: Date, zone: TimeZone = .current, _ l: Language) -> String {
         let (h, g) = Hijri.both(date, in: zone)
         switch l {
-        case .ar: return "شجرة \(founder) \(sex == .male ? "وذريته" : "وذريتها")، فيها \(Grammar.count(n, .name, .ar, digits: .arabic))، حُرِّرت في \(Hijri.monthAfterIn(h.month!)) \(Digits.arabic.string(h.year))هـ"
+        case .ar: return "شجرة \(Grammar.afterNoun(founder)) \(sex == .male ? "وذريته" : "وذريتها")، فيها \(Grammar.count(n, .name, .ar, digits: .arabic))، حُرِّرت في \(Hijri.monthAfterIn(h.month!)) \(Digits.arabic.string(h.year))هـ"
         case .tr: return "\(founder) ve soyu, \(n) isim. \(Hijri.monthName(h.month!, .tr)) \(h.year), \(Hijri.gregorianMonthName(g.month!, .tr)) \(g.year)"
         case .en: return "\(founder) and \(sex == .male ? "his" : "her") descendants, \(Grammar.count(n, .name, .en)). \(Hijri.monthName(h.month!, .en)) \(h.year), \(Hijri.gregorianMonthName(g.month!, .en)) \(g.year)"
         }

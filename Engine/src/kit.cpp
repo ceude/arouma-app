@@ -64,6 +64,15 @@ Str face(const Str& t, const Str& pref) {
     for (auto f : {"Amiri-Bold.ttf", "Amiri-Regular.ttf", "Fondamento-Regular.ttf"}) if (font_covers(t, f)) return f;
     return pref;
 }
+/// The two points the Madina faces leave out under a last yeh.
+static Path yeh_dots(const Str& font) {
+    Region d; double best = 1e300; for (auto& g : Region::from(shape("ب", font).path).parts()) if (g.area() < best) best = g.area(), d = g; V2 c = d.centroid(); double w = d.bounds().w(); return unite({d.moved(-c.x - w * .47, -c.y - w * .08).path(), d.moved(-c.x + w * .47, -c.y + w * .08).path()});
+}
+Path naskh_word(const Str& word, const Str& font, bool sweep) {
+    static const std::u32string LONG = U"بتثفقنسشصضيىك"; auto w = code_points(word); if (w.empty()) return Path(); auto mark = [](uint32_t c) { return (c >= 0x64B && c <= 0x65F) || c == 0x670 || c == 0x640; }; int i = int(w.size()) - 1; while (i > 0 && mark(w[size_t(i)])) i--; char32_t z = w[size_t(i)]; bool s = sweep && LONG.find(z) != std::u32string::npos; Feats f; if (s) f.push_back({"cv01", {i, i + 1}, 5}); Path p = shape(word, font, f).path; if (z != U'ي') return p;
+    Path d = yeh_dots(font); auto b = tight(p); auto db = tight(d); double cx = b.left() + (s ? .44 : .25), half = db.width() / 2 + .02, low = -1e9; Region r = Region::from(p); for (double x : linspace(cx - half, cx + half, 9)) for (auto& g : r.r) for (size_t k = 0; k < g.size(); k++) { V2 a = g[k], e = g[(k + 1) % g.size()]; if ((a.x > x) != (e.x > x)) low = std::max(low, a.y + (e.y - a.y) * (x - a.x) / (e.x - a.x)); }
+    if (low < -1e8) return p; PB q(p); q.addPath(moved(d, cx, low + .045 + db.height() / 2)); return q.detach();
+}
 Str phrase_face(const Str& t) { return face(t, has_arabic(t) ? "Amiri-Bold.ttf" : "Fondamento-Regular.ttf"); }
 static Shaped inked(const Str& t, const Str& f) {   // ink at letter size 1, as text_path draws it; a long pen line is written word by word (a number stays with a word, alone it would run from right to left)
     if (!has_latin(t) || has_arabic(t)) return shape(t, f); if (t.size() < 34) return pen(t, f); PB q; Shaped z = shape(t, f);
@@ -107,9 +116,26 @@ double plate_scale(const Str& name, const Str& font, double em, double w, double
     TextOpt o; o.size = em; Pts P = control_points(text_path(name, font, o)); for (double sc : arange(1, .72, -.02)) { bool ok = true; for (V2 p : P) { double x = p.x * sc, y = p.y * sc, lim = x < X.front() || x > X.back() ? 0 : interp(x, X, Y); if (std::abs(y) > lim) { ok = false; break; } } if (ok) return sc; }
     return .74;
 }
+// ---- the small line below a name
+double Two::body() const { return em2 * (font2 == "Amiri-Bold.ttf" ? .42 : .50); }   // a letter without stem, measured in both fonts
+Two two_lines(const Str& name, const Str& font, double em, const Str& note, const std::function<double(double)>& half, double slide) {
+    Two t; t.font2 = face(note, has_arabic(note) ? "Amiri-Bold.ttf" : "Fondamento-Regular.ttf"); TextOpt o; o.size = 1; const Path A = text_path(name, font, o), B = text_path(note, t.font2, o); const Pts P = control_points(A), Q = control_points(B); const double ha = tight(A).height(), hb = tight(B).height(), H = 2 * half(0), least = 2.65 / (t.font2 == "Amiri-Bold.ttf" ? .42 : .50);
+    auto fits = [&](const Pts& C, double e, double y, double& x) { for (double s : {0., 1., -1., 2., -2.}) { x = s * slide; bool ok = true; for (V2 c : C) if (std::abs(c.y * e + y) > half(c.x * e + x)) { ok = false; break; } if (ok) return true; if (slide == 0) break; } x = 0; return false; };
+    double e2 = std::max(least, std::min(.50 * em, .32 * H / hb)); auto stack = [&] { const double a = t.em * ha, b = t.em2 * hb, g = clip((H - a - b) / 3, .10 * H * .5, .16 * H), all = a + g + b; t.y = (a - all) / 2; t.y2 = (all - b) / 2; };
+    t.em = std::min(em, .62 * H / ha); for (int i = 0; i < 24; i++, t.em *= .97) { t.em2 = std::min(e2, .56 * t.em); if (t.em2 < least) t.em2 = std::min(least, .72 * t.em); stack(); if (fits(P, t.em, t.y, t.x)) break; }
+    for (int i = 0; i < 24 && !fits(Q, t.em2, t.y2, t.x2); i++) { t.em2 *= .97; stack(); } fits(P, t.em, t.y, t.x); return t;
+}
+Two cart_lines(const Person& p, const Str& font, double inset) {
+    Pts u; for (V2 q : along(toranj(p.w - inset * p.r, p.r - inset * p.r), 400)) if (q.y <= 0) u.push_back(q); std::stable_sort(u.begin(), u.end(), [](V2 a, V2 b) { return a.x < b.x; }); Vec X, Y; for (V2 q : u) { X.push_back(q.x); Y.push_back(-q.y); }
+    return two_lines(p.name, font, p.mem, p.note, [&](double x) { return x < X.front() || x > X.back() ? 0 : interp(x, X, Y); });
+}
+Two leaf_lines(const Person& p, const Str& font) { const double sg = std::cos(p.ang) < 0 ? -1 : 1; return two_lines(p.name, font, p.em, p.note, [&](double x) { return std::abs(x) >= p.L * .47 ? 0 : half_width(sg * x, p.L, p.W) * .92; }, p.L * .03); }
+static void write(Rec& c, const Two& t, const Str& name, const Str& font, const Str& note, V2 at, double a, const Str& ink) {   // a: turn of the plate, radians
+    TextOpt o; o.size = t.em; V2 q = at + V2{t.x * std::cos(a) - t.y * std::sin(a), t.x * std::sin(a) + t.y * std::cos(a)}; o.cx = q.x; o.cy = q.y; o.angle = deg(a); c.letter(text_path(name, font, o), ink); o.size = t.em2; q = at + V2{t.x2 * std::cos(a) - t.y2 * std::sin(a), t.x2 * std::sin(a) + t.y2 * std::cos(a)}; o.cx = q.x; o.cy = q.y; c.letter(text_path(note, t.font2, o), ink);
+}
 // ---- leaves and plates
 static const V2 LIGHT{-.55 / std::sqrt(.55 * .55 + .62 * .62 + .56 * .56), -.62 / std::sqrt(.55 * .55 + .62 * .62 + .56 * .56)};
-void hleaf(Rec& c, double x, double y, double ang, double L, double W, const Str& col, const LeafLook& k, const Str& name, const Str& font, double em) {
+void hleaf(Rec& c, double x, double y, double ang, double L, double W, const Str& col, const LeafLook& k, const Str& name, const Str& font, double em, const Str& note) {
     PyRandom r(k.seed * 7919 + 13); Str dark = k.dark.empty() ? mix(col, "#06120c", .42) : k.dark, light = k.light.empty() ? mix(col, "#e9e2a8", .30) : k.light, line = k.line.empty() ? mix(col, "#050d08", .68) : k.line; const int veins = k.veins;
     double kb = r.uniform(-1, 1) * .0022 * 34 / L; auto b = [kb](V2 p) { return V2{p.x - kb * 2 * p.x * p.y * .9, p.y + kb * (p.x * p.x)}; }; L *= r.uniform(.985, 1.015); W *= r.uniform(.97, 1.02); auto [A, B, Wh] = leaf_shape(L, W, r.uniform(-.09, -.01));
     c.save(); c.translate(x, y); c.rotate(deg(ang)); c.setdir(ang, r.random()); double ca = std::cos(ang), sa = std::sin(ang); bool up = sa * LIGHT.x - ca * LIGHT.y > 0; const Path& shd = up ? B : A; int sg = up ? -1 : 1; Path body = warp(Wh, b);
@@ -121,19 +147,20 @@ void hleaf(Rec& c, double x, double y, double ang, double L, double W, const Str
     for (int i = 1; i <= veins; i++) { double x0 = -L / 2 + L * (.09 + .77 * (i - .5) / veins) + r.uniform(-.3, .3); for (int s : {-1, 1}) { double hw = half_width(x0 + L * .07, L, W) * r.uniform(.74, .90); PB q; q.moveTo(V(x0, 0)); q.quadTo(V(x0 + L * .035, s * hw * .55), V(x0 + L * .10, s * hw)); c.stroke(warp(q.detach(), b), light, r.uniform(.10, .17), .50, InColor); } }
     auto rib = [&](double a, double e) { PB q; q.moveTo(V(a, 0)); q.lineTo(V((a + e) / 2, 0)); q.lineTo(V(e, 0)); c.stroke(warp(q.detach(), b), light, .30, .85, InColor); }; if (name.empty()) rib(-L / 2, L * .46); else { rib(-L / 2, -L * .34); rib(L * .34, L * .47); }
     double o = .10 + r.random() * .10; if (auto q = op(warp(scale_about(Wh, 0, 0, 1 + .5 / L, 1 + .62 / W), b), moved(body, -o * (.6 * ca + .7 * sa), -o * (-.6 * sa + .7 * ca)), kDifference_SkPathOp)) c.fill(*q, line);   // uneven outline: two contours slightly apart
-    if (!name.empty()) { TextOpt t; t.size = em; Path p = text_path(name, font, t); if (ca < 0) p = rotated(p, 180); c.letter(warp(seat(p, L, W), b), k.ink); }
+    if (!note.empty()) { Person q; q.name = name; q.note = note; q.L = L; q.W = W; q.em = em; q.ang = ang; const Two t = leaf_lines(q, font); for (int i : {0, 1}) { TextOpt o_; o_.size = i ? t.em2 : t.em; o_.cx = i ? t.x2 : t.x; o_.cy = i ? t.y2 : t.y; Path p = text_path(i ? note : name, i ? t.font2 : font, o_); if (ca < 0) p = rotated(p, 180); c.letter(warp(p, b), k.ink); } }
+    else if (!name.empty()) { TextOpt t; t.size = em; Path p = text_path(name, font, t); if (ca < 0) p = rotated(p, 180); c.letter(warp(seat(p, L, W), b), k.ink); }
     c.restore();
 }
 void hcart(Rec& c, const Person& p, const Str& font, const Str& col, double rim, const Str& ink, const Str& line) {
     PyRandom r(int64_t(p.id) * 31); double w = p.w, h = p.r, tw = w * r.uniform(.99, 1.015), th = h * r.uniform(.985, 1.015); Path T = toranj(tw, th); double a = r.uniform(-.012, .012); Mat m = Mat::Translate(SkScalar(p.x), SkScalar(p.y)); m.preRotate(SkScalar(deg(a)));
     auto Q = [&](double sx, double sy) { return xform(scale_about(T, 0, 0, sx, sy), m); }; c.setdir(0, r.random()); c.fill(Q(1 + .45 / w, 1 + .45 / h), line); c.fill(Q(1, 1), "#c79a45"); c.fill(Q(1 - h * rim / w * 1.05, 1 - rim), line);
     { double d = r.uniform(-.1, .1); c.setdir(d, r.random()); } c.fill(Q(1 - h * (rim + .035) / w, 1 - (rim + .035)), col); c.stroke(Q(1 - h * (rim + .13) / w, 1 - (rim + .13)), "#e9cb84", .20);
-    TextOpt o; o.size = p.mem * plate_scale(p.name, font, p.mem, w, h, rim + .10); o.cx = p.x; o.cy = p.y; o.angle = deg(a); c.letter(text_path(p.name, font, o), ink);
+    if (!p.note.empty()) return write(c, cart_lines(p, font, rim + .16), p.name, font, p.note, p.pos(), a, ink); TextOpt o; o.size = p.mem * plate_scale(p.name, font, p.mem, w, h, rim + .10); o.cx = p.x; o.cy = p.y; o.angle = deg(a); c.letter(text_path(p.name, font, o), ink);
 }
 void latecart(Rec& c, const Person& p, const Str& font, const Str& body, const Str& ink, const Str& band, const Str& line, double rim) {
     PyRandom r(int64_t(p.id) * 31); double w = p.w, h = p.r; Path T = toranj(w, h); auto Q = [&](double d) { return scale_about(T, p.x, p.y, 1 - d / w, 1 - d / h); }; c.setdir(0, r.random()); c.fill(Q(-.45), line); c.fill(Q(0), "#c79a45"); double d = h * rim * .8; c.fill(Q(d), line); d += .35;
     if (!band.empty()) { c.setdir(0, r.random()); c.fill(Q(d), band); d += h * .10; c.fill(Q(d), line); d += .3; }
-    c.setdir(0, r.random()); c.fill(Q(d), body); TextOpt o; o.size = p.mem * plate_scale(p.name, font, p.mem, w, h, (d + (band.empty() ? .45 : 1.3)) / h); o.cx = p.x; o.cy = p.y; c.letter(text_path(p.name, font, o), ink);
+    c.setdir(0, r.random()); c.fill(Q(d), body); if (!p.note.empty()) return write(c, cart_lines(p, font, (d + (band.empty() ? .45 : 1.3)) / h), p.name, font, p.note, p.pos(), 0, ink); TextOpt o; o.size = p.mem * plate_scale(p.name, font, p.mem, w, h, (d + (band.empty() ? .45 : 1.3)) / h); o.cx = p.x; o.cy = p.y; c.letter(text_path(p.name, font, o), ink);
 }
 // ---- scroll ornament
 static void cb(PB& p, double a, double b, double c, double d, double e, double f) { p.cubicTo(SkScalar(a), SkScalar(b), SkScalar(c), SkScalar(d), SkScalar(e), SkScalar(f)); }

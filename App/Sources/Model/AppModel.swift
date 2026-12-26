@@ -5,7 +5,7 @@ import Observation
 /// Pages that are pushed on top of the first page.
 enum Route: Hashable, Sendable {
     case start, editTitle, script, addNames(Person.ID), paste(Person.ID?), importFile, pending
-    case branches, branchReview(UUID), names(Person.ID?), search(SearchUse)
+    case branches, sendBranch(Person.ID), branchReview(UUID), names(Person.ID?), search(SearchUse)
     case relation(Person.ID), person(Person.ID), editPerson(Person.ID)
     case artwork(ArtID), daughters, phrase, ornaments, wall, check, buy, settings
 }
@@ -15,7 +15,10 @@ enum SearchUse: Hashable, Sendable { case browse, me, father(of: Person.ID), dup
 enum Tab: Int, CaseIterable, Sendable { case tree, collection, files }
 
 /// A line at the bottom: «نُقل فهد ومعه 3 أسماء · تراجع».
-struct Notice: Equatable, Sendable { let id: Int, text: String, canUndo: Bool }
+struct Notice: Equatable, Sendable { let id: Int, text: String, canUndo: Bool; var stays = false }
+
+/// Sizes of the letters in the app: as on the phone, or larger.
+enum LetterSize: String, CaseIterable, Sendable { case phone, large, largest }
 
 /// Something that has to be decided or read before going on.
 enum Alert: Equatable, Sendable { case message(String), replace(Family) }
@@ -58,6 +61,12 @@ final class Saver: @unchecked Sendable {
     var path: [Route] = []
     private(set) var notice: Notice?
     var alert: Alert?
+    /// What was typed on the first page before it was left: nobody types his family's name twice.
+    @ObservationIgnored var begun: (title: String, founder: String, late: Bool, script: Script?) = ("", "", true, nil)
+    /// A list that was pasted and not added yet. Somebody who goes back to look at the tree finds it again.
+    @ObservationIgnored var pasted: (family: UUID, father: Person.ID?, text: String)?
+    /// Letters of the app, larger than the phone asks for. Kept on the phone.
+    private(set) var letters: LetterSize
     /// The import that is being answered; it lives here because its questions open the page "Search".
     var importing: Importing?
     let tree: TreeModel
@@ -78,8 +87,9 @@ final class Saver: @unchecked Sendable {
         studio = ArtStudio(store: store, cache: cache.appendingPathComponent("Pictures", isDirectory: true), fonts: fonts)
         self.prefs = prefs; self.shop = shop
         language = prefs.text("language").flatMap(Language.init(rawValue:)) ?? AppModel.firstLanguage(preferred, region: region ?? Locale.current.region?.identifier)
+        letters = prefs.text("letters").flatMap(LetterSize.init(rawValue:)) ?? .phone
         tree = TreeModel(); order = OrderModel(); files = FilesModel(folder: documents, index: folder.appendingPathComponent("files.json"))
-        tree.app = self; order.app = self; files.app = self
+        tree.app = self; order.app = self; files.app = self; whoLater = prefs.text("who-later").flatMap(UUID.init(uuidString:))
         try? FileManager.default.removeItem(at: outbox)                    // what was shared last time
         let last = prefs.text("family").flatMap(UUID.init(uuidString:))
         if let last, store.contains(last) { open(last) }
@@ -102,6 +112,8 @@ final class Saver: @unchecked Sendable {
         if family != nil, family!.origin == nil { editor!.setLanguage(l); notice = nil; changed() }
     }
 
+    func setLetters(_ s: LetterSize) { letters = s; prefs.set(s == .phone ? nil : s.rawValue, "letters") }
+
     // MARK: families
     func open(_ id: UUID) {
         flush()
@@ -111,9 +123,9 @@ final class Saver: @unchecked Sendable {
             if r.recoveredFrom != nil { alert = .message(T.recovered[language]) }
         } catch { alert = .message((error as? FileProblem ?? .damaged).text(language)) }
     }
-    /// Begins a tree. `ready`: a list will be pasted or read, so the oldest ancestor may still be unknown.
-    func begin(title: String, founder: String, script: Script?) {
-        flush(); editor = FamilyEditor(Family(title: title, founder: founder, language: language, script: language == .ar ? nil : script)); prefs.set(family!.id.uuidString, "family"); settle(); changed()
+    /// Begins a tree. The founder may still be unknown, when a list will be pasted. `late`: what was ticked for him; nil: only what the text says.
+    func begin(title: String, founder: String, script: Script?, late: Bool? = nil) {
+        flush(); editor = FamilyEditor(Family(title: title, founder: founder, language: language, script: language == .ar ? nil : script, founderPassedAway: late)); prefs.set(family!.id.uuidString, "family"); settle(); changed()
     }
     func adopt(_ f: Family) { flush(); editor = FamilyEditor(f); prefs.set(f.id.uuidString, "family"); settle(); changed() }
     private func settle() { edition += 1; notice = nil; importing = nil; searchKept = nil; tree.reset(); order.reset(); files.reset() }
@@ -143,18 +155,20 @@ final class Saver: @unchecked Sendable {
     @discardableResult func edit<R>(announce: Bool = false, _ work: (inout FamilyEditor) throws -> R) -> R? {
         guard var e = editor else { return nil }
         do {
-            let before = e.family, r = try work(&e)
+            let before = e.family, r = try e.together(work)
             guard e.family != before else { editor = e; return r }
             editor = e; changed()
             // "undo" on the line below belongs to the last step only
-            if announce, let n = e.lastNote { say(n.text(language), undo: true) } else if notice?.canUndo == true { notice = nil }
+            if announce, let n = e.lastNote { say(n.text(language), undo: true, stays: n.kind == .delete && n.others > 0) } else if notice?.canUndo == true { notice = nil }
             return r
         } catch {
             alert = .message((error as? EditProblem)?.text(language) ?? (error as? BranchProblem)?.text(language) ?? (error as? FileProblem ?? .cannotWrite).text(language)); return nil
         }
     }
     func undo() { guard editor?.canUndo == true else { return }; editor!.undo(); notice = nil; changed() }
-    func say(_ text: String, undo: Bool = false) { noticeNumber += 1; notice = Notice(id: noticeNumber, text: text, canUndo: undo) }
+    /// What the last change was, for the row in the settings: it can be taken back long after the line at the top has gone.
+    var lastChange: String? { editor?.canUndo == true ? editor?.lastNote?.text(language) : nil }
+    func say(_ text: String, undo: Bool = false, stays: Bool = false) { noticeNumber += 1; notice = Notice(id: noticeNumber, text: text, canUndo: undo, stays: stays) }
     func dismissNotice(_ id: Int) { if notice?.id == id { notice = nil } }
 
     private func changed() {
@@ -175,7 +189,13 @@ final class Saver: @unchecked Sendable {
         for (id, s) in unsaved { if let p = saver.save(s.family, s.number) { alert = .message(p.text(language)) } else { unsaved[id] = nil } }
     }
     /// Where entering names goes on: the first father of the newest generation without children, or the oldest ancestor.
-    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return f.walk(r).first { $0.sex == .male && f.childIDs(of: $0.id).isEmpty && f.generation(of: $0.id) < f.generations }?.id ?? r }
+    var lastFather: Person.ID { guard let f = family, let r = f.rootID else { return 0 }; return NameList.open(in: f, app: language)?.id ?? r }
+    /// The same, or nil when everybody was asked about.
+    var nextFather: Person.ID? { family.flatMap { NameList.open(in: $0, app: language)?.id } }
+    /// "Who are you in the tree?" is asked until somebody was chosen or the question was put aside.
+    var asksWho: Bool { guard let f = family else { return false }; return f.me == nil && !isBranch && whoLater != f.id }
+    private var whoLater: UUID?
+    func askWhoLater() { whoLater = family?.id; prefs.set(family?.id.uuidString, "who-later") }
     func waitForSaving() async { await saving?.value }
 
     var search: NameSearch? {
@@ -249,9 +269,10 @@ final class Saver: @unchecked Sendable {
     func restoreBeside(_ f: Family) { path = []; tab = .tree; adopt(f.asNewCopy()); say(T.restoredTree[language]) }
 
     /// Reads a table or a list. False when the file cannot be read; the reason is shown.
-    @discardableResult func startImport(_ data: Data, name: String) -> Bool {
+    /// `father`: opened on the page of this person, whoever has no father in the file belongs below him.
+    @discardableResult func startImport(_ data: Data, name: String, father: Person.ID? = nil) -> Bool {
         guard let f = family else { return false }
-        do { importing = Importing(try ImportProposal(file: data, name: name, into: f), fileName: name); return true }
+        do { importing = Importing(try ImportProposal(file: data, name: name, into: f, childrenOf: father), fileName: name); return true }
         catch { alert = .message((error as? FileProblem ?? .damaged).text(language)); return false }
     }
 

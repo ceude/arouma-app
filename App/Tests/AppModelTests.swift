@@ -24,7 +24,9 @@ import XCTest
         XCTAssertTrue(m.isFirst); XCTAssertFalse(m.canAdd); XCTAssertFalse(m.add())
         m.text = "ناصر، علي ، عمر"; XCTAssertTrue(m.canAdd); XCTAssertTrue(m.add()); XCTAssertEqual(m.text, "")
         m.text = "نورة"; m.sex = .female; m.late = true; XCTAssertTrue(m.add())
-        XCTAssertEqual(m.children.map(\.name), ["ناصر", "علي", "عمر", "نورة"]); XCTAssertEqual(m.children.last?.sex, .female); XCTAssertEqual(m.children.last?.passedAway, true); XCTAssertEqual(m.sex, .male)
+        XCTAssertEqual(m.children.map(\.name), ["ناصر", "علي", "عمر", "نورة"]); XCTAssertEqual(m.children.last?.sex, .female); XCTAssertEqual(m.children.last?.passedAway, true)
+        // what was pressed stays for the next name, unless the name itself says something else
+        XCTAssertEqual(m.sex, .female); m.text = "فهد"; XCTAssertEqual(m.sex, .male); m.text = ""; m.sex = .male
         m.moved(from: IndexSet(integer: 0), to: 3); XCTAssertEqual(m.children.map(\.name), ["علي", "عمر", "ناصر", "نورة"])
         m.shift(m.children[3].id, by: -1); XCTAssertEqual(m.children.map(\.name), ["علي", "عمر", "نورة", "ناصر"])
         m.shift(m.children[3].id, by: 1); XCTAssertEqual(m.children.count, 4)

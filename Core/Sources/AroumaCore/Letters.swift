@@ -16,6 +16,8 @@ public enum Letters {
     static func isArabicLetter(_ u: UInt32) -> Bool {
         switch u { case 0x0620...0x063F, 0x0641...0x064A, 0x066E, 0x066F, 0x0671...0x06D3, 0x06D5, 0x06EE, 0x06EF, 0x06FA...0x06FF, 0x0750...0x077F, 0xFB50...0xFDFF, 0xFE70...0xFEFC: return true; default: return false }
     }
+    /// Two remarks one after the other, with the comma of their script.
+    static func noted(_ a: String, _ b: String) -> String { a.isEmpty ? b : b.isEmpty ? a : a + (hasArabic(a) || hasArabic(b) ? "، " : ", ") + b }
     public static func hasArabic(_ s: String) -> Bool { s.unicodeScalars.contains { isArabicLetter($0.value) } }
     /// A name in letters that no font of the artworks has (Greek, Chinese, Hindi …), written in plain Latin ones: «Αλέξανδρος» → "Alexandros". All other names stay as they are.
     static func inKnownLetters(_ s: String) -> String {
@@ -50,9 +52,11 @@ public enum Letters {
 
     /// A name as it is kept: no invisible marks, no stretching strokes, no doubled blanks. Letters and vowel marks stay as written.
     public static func clean(_ s: String) -> String {
-        var o = String.UnicodeScalarView(); var gap = false
-        for c in s.unicodeScalars {
-            let u = c.value
+        var o = String.UnicodeScalarView(); var gap = false; let all = s.unicodeScalars
+        for i in all.indices {
+            let c = all[i], u = c.value
+            // «1372هـ» keeps its stroke: there it is the sign for the calendar
+            if u == 0x0640, o.last?.value == 0x0647, o.dropLast().last(where: { $0 != " " }).flatMap({ digit($0.value) }) != nil, all[all.index(after: i)...].first.map({ !isArabicLetter($0.value) && $0.value != 0x0640 }) ?? true { o.append(c); continue }
             if isInvisible(u) || u == 0x0640 { continue }
             if c.properties.isWhitespace || c.properties.generalCategory == .control { gap = !o.isEmpty; continue }
             if gap { o.append(" "); gap = false }
@@ -60,6 +64,26 @@ public enum Letters {
         }
         return String(o)
     }
+
+    /// Names in Latin letters start with a capital: "mustafa" → Mustafa, "HASAN HÜSEYİN" → Hasan Hüseyin, "HUSEYIN" → Hüseyin. Words with both kinds of letters stay as they are, so do Arabic ones.
+    public static func cased(_ s: String, _ l: Language) -> String {
+        guard s.contains(where: \.isLowerOrUpperLatin) else { return s }
+        let turkish = l == .tr || s.contains { "çğıöşüÇĞİÖŞÜ".contains($0) }, place = Locale(identifier: turkish ? "tr_TR" : "en_US")
+        var first = true
+        func word(_ w: String) -> String {
+            defer { if w.contains(where: \.isLetter) { first = false } }
+            let letters = w.filter(\.isLetter), low = w.lowercased(with: place)
+            guard !letters.isEmpty, letters.allSatisfy(\.isLowerOrUpperLatin) else { return w }
+            let small = letters.allSatisfy(\.isLowercase), big = letters.count > 1 && letters.allSatisfy(\.isUppercase)
+            guard small || big, !(big && ["II", "III", "IV", "VI", "VII", "VIII"].contains(letters)) else { return w }
+            if !first, joining.contains(fold(w)) { return low }
+            if big, l == .tr, let known = KnownNames.turkishAsWritten[fold(w)] { return known }
+            guard let i = low.firstIndex(where: \.isLetter) else { return w }
+            return low[..<i] + String(low[i]).uppercased(with: place) + low[low.index(after: i)...]
+        }
+        return s.split(separator: " ", omittingEmptySubsequences: false).map { $0.split(separator: "-", omittingEmptySubsequences: false).map { word(String($0)) }.joined(separator: "-") }.joined(separator: " ")
+    }
+    private static let joining: Set<String> = ["bin", "ibn", "ibni", "bint", "binti", "oglu", "kizi", "ve", "and", "of", "son", "daughter", "al", "el"]
 
     /// Letters folded for comparing: alef, yeh, hamza, teh marbuta, Persian and Turkish letters; case; vowel marks; digits.
     static func fold(_ s: String) -> String {
@@ -115,6 +139,7 @@ public enum Letters {
         var o: [String] = []; var i = 0
         while i < words.count {
             var w = String(words[i])
+            if w == "ابي", i + 1 < words.count { w = "ابو" }          // «أبناء أبي فهد» is about أبو فهد
             while (w == "عبد" || w == "ابو" || w == "ابي" || w == "ام" || w == "ذو") && i + 1 < words.count { i += 1; w += words[i]; if !w.hasSuffix("عبد") { break } }
             if i + 1 < words.count, words[i + 1] == "الدين" || words[i + 1] == "الله" || words[i + 1] == "الاسلام" { i += 1; w += words[i] }
             o.append(w); i += 1

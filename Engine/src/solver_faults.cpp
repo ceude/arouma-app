@@ -1,5 +1,6 @@
 // Counts everything that would let a name be misread; the definitions are those of the reference engine (kin.misread, nasab.check, oak.measure).
 #include "solver_model.h"
+#include "kit.h"
 #include <mutex>
 namespace ar::solver {
 static Pts outline_of(double L, double W, int n) { return along(leaf_shape(L, W).whole, n); }
@@ -17,12 +18,16 @@ static double run_inside(const Pts& ring, V2 a, V2 b) {     // length of the str
 static double run_oval(const Pts& l, V2 c, double w, double h) {   // length of a polyline inside an ellipse
     double s = 0; for (size_t i = 1; i < l.size(); i++) { V2 a{(l[i - 1].x - c.x) / w, (l[i - 1].y - c.y) / h}, b{(l[i].x - c.x) / w, (l[i].y - c.y) / h}, d = b - a; double A = d.dot(d), B = a.dot(d), C = a.dot(a) - 1, D = B * B - A * C; if (A < 1e-18 || D <= 0) continue; D = std::sqrt(D); double u = std::max(0.0, (-B - D) / A), v = std::min(1.0, (-B + D) / A); if (v > u) s += (v - u) * (l[i] - l[i - 1]).len(); } return s;
 }
-Faults faults(const Family& f, const std::vector<Limb>& br, const Fonts& fn) {
+static Pts plate_ring(const Person* p) {   // the drawn plate, which is wider at its corners than the oval used for counting
+    Pts o; const double w = p->w, r = p->r, a = std::max(w - r * .95, r * .15), b = std::max(w - r * .42, r * .5); for (V2 v : {V2{-a, -r}, V2{a, -r}, V2{b, -r * .62}, V2{w, 0}, V2{b, r * .62}, V2{a, r}, V2{-a, r}, V2{-b, r * .62}, V2{-w, 0}, V2{-b, -r * .62}}) o.push_back(p->pos() + v); return o;
+}
+static double air_between(const Pts& a, const Pts& b) { double m = 1e300; for (V2 p : a) m = std::min(m, ring_dist(b, p)); for (V2 p : b) m = std::min(m, ring_dist(a, p)); return m; }
+Faults faults(const Family& f, const std::vector<Limb>& br, const Fonts& fn, const Pts& room, double air, double leaf_air) {
     Faults F; const Person* R = f.root(); std::vector<Person*> all, med, leaf; for (auto& u : f.all) { Person* p = u.get(); if (p == R) continue; all.push_back(p); (p->leaf() ? leaf : med).push_back(p); } auto blame = [&](char k, const Person* p, const Person* q) { F.list.push_back({k, p->id, q ? q->id : -1}); };
     std::map<std::pair<double, double>, std::pair<Pts, Pts>> LS; auto leaf_ring = [&](const Person* p) -> const std::pair<Pts, Pts>& { auto k = std::make_pair(std::round(p->L * 100) / 100, std::round(p->W * 100) / 100); auto i = LS.find(k); if (i != LS.end()) return i->second; auto& e = LS[k]; e.first = outline_of(k.first, k.second, 48); Region g = Region::from(outline_of(k.first, k.second, 40)).buffer(-.4); e.second = g.empty() ? e.first : g.largest().r[0]; return e; };
     // ---- overlap, touched
     struct S { Pts g, t; Box b; }; std::vector<S> sh(all.size()); std::vector<Box> bx;
-    for (size_t i = 0; i < all.size(); i++) { Person* p = all[i]; S& s = sh[i]; if (p->leaf()) { s.g = turned(leaf_ring(p).first, p->pos(), p->ang); SkRect b = ink(p->name, fn.name); double w = b.width() * p->em / 2, h = b.height() * p->em / 2; s.t = turned({{-w, -h}, {w, -h}, {w, h}, {-w, h}}, p->pos(), p->ang); } else { s.g = oval(p->pos(), p->w, p->r, 64); s.t = oval(p->pos(), p->w * .8, p->r * .55, 64); } s.b = bounds(s.g); bx.push_back(s.b); }
+    for (size_t i = 0; i < all.size(); i++) { Person* p = all[i]; S& s = sh[i]; if (p->leaf()) { s.g = turned(leaf_ring(p).first, p->pos(), p->ang); SkRect b = ink(p->name, fn.name); double w = b.width() * p->em / 2, h = b.height() * p->em / 2; if (p->note.empty()) s.t = turned({{-w, -h}, {w, -h}, {w, h}, {-w, h}}, p->pos(), p->ang); else { const double e = note_size(p->em), v = ink(p->note, kit::face(p->note, fn.name)).width() * e / 2, y = .12 * p->W, q = v > w ? v : w, z = v > w ? y : h - y, u = y + e * .8; s.t = turned({{-w, -h - y}, {w, -h - y}, {q, z}, {v, u}, {-v, u}, {-q, z}}, p->pos(), p->ang); }   /* the name and the small line below it */ } else { s.g = oval(p->pos(), p->w, p->r, 64); s.t = oval(p->pos(), p->w * .8, p->r * .55, 64); } s.b = bounds(s.g); bx.push_back(s.b); }
     BoxIndex ix(bx); for (size_t i = 0; i < all.size(); i++) for (int j : ix.query(sh[i].b)) { if (j == int(i)) continue; const S &a = sh[i], &b = sh[size_t(j)]; if (j > int(i)) { double ar = all[size_t(j)]->med() ? clip_area(a.g, b.g) : all[i]->med() ? clip_area(b.g, a.g) : bounds(a.g).hits(bounds(b.g)) && clip_area(a.g, Region{.r = {b.g}}.hull()) > .5 ? (Region{.r = {a.g}} & Region{.r = {b.g}}).area() : 0; if (ar > .5) F.overlap++, blame('o', all[i], all[size_t(j)]); } if (clip_area(b.g, a.t) > .6) F.touched++, blame('t', all[i], all[size_t(j)]); }
     // ---- limb under a foreign plate, crossing limbs
     struct Ln { const Limb* l; Pts C; Box b; }; std::vector<Ln> B;
@@ -37,6 +42,15 @@ Faults faults(const Family& f, const std::vector<Limb>& br, const Fonts& fn) {
         if (ln > 1) { V2 u = d->pos(), v = b; { V2 w = b - u; double k = 1 / std::sqrt((w.x / d->w) * (w.x / d->w) + (w.y / d->r) * (w.y / d->r)); u = u + w * std::min(1.0, k); } Box q; q.add(u); q.add(v); for (int i : il.query(q)) if (own[size_t(i)] != p && own[size_t(i)] != d) hid += run_inside(LR[size_t(i)], u, v); }
         bool bad = (d1 < 3.2 && d0 > d1 + .6) || (d0 > 9 && hid > .55 * ln && d1 < d0); if (!bad && d0 > 4 && hid > .35 * ln) bad = other(p->pos() + polar(p->ang, p->L * .5), d) < 2.2;
         if (bad) F.misread++, blame('m', p, nullptr); else if (d0 > p->W * (crowd[d] ? 1.85 : .77)) F.stray++, blame('s', p, nullptr); F.far = std::max(F.far, d0);
+    }
+    // ---- whose son? air round the names, boughs that show, brothers in their order; and nothing over the ring or the frame
+    std::vector<Pts> PR; std::vector<Box> pb; for (auto* p : med) { PR.push_back(plate_ring(p)); Box q = bounds(PR.back()); const double g = std::max({air, leaf_air, 3.0}); pb.push_back({q.x0 - g, q.y0 - g, q.x1 + g, q.y1 + g}); } BoxIndex ip(pb); std::vector<Pts> LO; std::vector<Box> lb; for (auto* p : leaf) LO.push_back(turned(leaf_ring(p).first, p->pos(), p->ang)), lb.push_back(bounds(LO.back())); BoxIndex io(lb);
+    for (size_t i = 0; i < leaf.size(); i++) { double own_ = 1e9, d = 1e9; int who = -1; for (int k : ip.query(lb[i])) { double g = air_between(LO[i], PR[size_t(k)]); if (med[size_t(k)] == leaf[i]->parent) own_ = g; else if (g < d) d = g, who = k; } if (who < 0) continue; if (own_ > 1e8) own_ = air_between(LO[i], PR[size_t(mi[leaf[i]->parent])]); if (d < own_ - .3 || d < std::min(1.5, .45 * leaf_air)) F.near++, blame('n', leaf[i], med[size_t(who)]); F.tight += .6 * std::max(0.0, 1 - d / leaf_air); }
+    for (size_t i = 0; i < med.size(); i++) for (int j : ip.query(bounds(PR[i]))) if (j > int(i)) { double d = air_between(PR[i], PR[size_t(j)]); F.tight += .5 * std::max(0.0, 1 - d / air); if (d < std::min(1.5, .3 * air)) F.near++, blame('p', med[i], med[size_t(j)]); }
+    for (auto& l : br) if (l.p->med() && l.p->gen > 2) { double see = 0; for (size_t i = 1; i < l.C.size() && see < 4; i++) { V2 q = (l.C[i] + l.C[i - 1]) / 2; Box b; b.add(q); bool hid = false; for (int k : ip.query(b)) hid = hid || inside(PR[size_t(k)], q); if (!hid) for (int k : io.query(b)) hid = hid || inside(LO[size_t(k)], q); if (!hid) see += (l.C[i] - l.C[i - 1]).len(); } if (see < 4) F.hidden++, blame('h', l.p, l.p->parent); }
+    auto out = [&](const Pts& r, const Person* p) { for (V2 q : r) if (!inside(room, q)) { F.outside++; blame('f', p, nullptr); return; } }; if (room.size() > 2) { for (size_t i = 0; i < med.size(); i++) out(PR[i], med[i]); for (size_t i = 0; i < leaf.size(); i++) out(LO[i], leaf[i]); }
+    const bool latin = fn.name == fonts(true).name; for (auto& u : f.all) {   // the fewest brothers that would have to move
+        const Person* p = u.get(); const size_t n = p->kids.size(); if (n < 2) continue; V2 in = p == R ? V2{0, 1} : p->parent->pos() - p->pos(); const double cut = atan2_(-in.y, in.x); Vec up; for (size_t i = 0; i < n; i++) { const Person* k = p->kids[latin ? n - 1 - i : i]; V2 d = k->pos() - p->pos(); if (k->leaf()) { double s, c; sincos(k->ang, s, c); d -= V2{c, s} * (k->L * .2); } double t = atan2_(-d.y, d.x) - cut; t -= 2 * M_PI * std::floor(t / (2 * M_PI)); if (2 * i + 1 < n && t > 2 * M_PI - .9) t -= 2 * M_PI; if (2 * i + 1 > n && t < .9) t += 2 * M_PI; auto at = std::lower_bound(up.begin(), up.end(), t); if (at == up.end()) up.push_back(t); else *at = t; } F.order += int(n - up.size());
     }
     return F;
 }

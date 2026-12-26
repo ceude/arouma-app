@@ -16,7 +16,7 @@ import Observation
     @ObservationIgnored private var read = ""
     @ObservationIgnored private var asked: [ImportQuestion.ID: ImportQuestion] = [:]
 
-    init(_ p: ImportProposal, fileName: String) { proposal = p; source = .file(fileName); context = nil; family = p.family }
+    init(_ p: ImportProposal, fileName: String) { proposal = p; source = .file(fileName); context = p.context; family = p.family }
     init(textInto f: Family, childrenOf id: Person.ID?) { proposal = ImportProposal(text: "", into: f, childrenOf: id); source = .text; context = id; family = f }
     init(pendingOf f: Family) { proposal = ImportProposal(pendingOf: f); source = .pending; context = nil; family = f }
 
@@ -38,17 +38,33 @@ import Observation
 
     var questions: [ImportQuestion] { proposal.questions }
     func question(_ id: String) -> ImportQuestion? { proposal.questions.first { $0.id == id } }
-    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; proposal.answer(q, a) }
-    func withdraw(_ q: ImportQuestion.ID) { proposal.withdraw(q) }
-    var canAdd: Bool { !proposal.additions.isEmpty || !proposal.updates.isEmpty }
+    func answer(_ q: ImportQuestion.ID, _ a: ImportAnswer) { if let x = question(q) { asked[q] = x }; given.removeAll { $0 == q }; given.append(q); again = nil; proposal.answer(q, a) }
+    func withdraw(_ q: ImportQuestion.ID) { given.removeAll { $0 == q }; proposal.withdraw(q) }
+    var canAdd: Bool { proposal.canApply }
+    /// Only open questions so far: the list is not thrown away when nobody can answer them now.
+    var canKeep: Bool { proposal.canKeep }
+
+    /// The answers in the order they were given, for "change the answer".
+    private var given: [ImportQuestion.ID] = []
+    var canTakeBack: Bool { given.contains { proposal.answers[$0] != nil } }
+    func takeBack() { if let q = given.last(where: { proposal.answers[$0] != nil }) { withdraw(q); again = q } }
+    /// Questions that were put off, the earliest first. The page of pasted text shows one question after the other, and a hard one must not block the easy ones.
+    private var later: [ImportQuestion.ID] = []
+    /// The question whose answer was just taken back: it stands on the page again.
+    private var again: ImportQuestion.ID?
+    var current: ImportQuestion? { again.flatMap { question($0) } ?? questions.first { !later.contains($0.id) } ?? later.lazy.compactMap { self.question($0) }.first }
+    func putOff(_ q: ImportQuestion.ID) { again = nil; later.removeAll { $0 == q }; later.append(q) }
 
     /// Puts everything that is clear into the tree; the rest waits in the family for an answer.
     func apply(in app: AppModel) -> Bool {
         reading?.cancel()
         // typed after the last reading, or the tree was changed since
         if source == .text, text != read || app.family.map({ $0 != family }) == true { if let f = app.family { family = f }; set(text) }
-        let p = proposal
-        return app.edit(announce: true, { try p.apply(to: &$0) }) != nil
+        let p = proposal, before = app.family?.waitingNames ?? 0, kept = p.canKeep
+        guard app.edit(announce: true, { try p.apply(to: &$0) }) != nil else { return false }
+        // what waits is said together with what was added: «أُضيف اسمان · 3 أسماء تنتظر جوابك»
+        if let n = app.family?.waitingNames, n > before { app.say([kept ? nil : app.notice?.text, T.pendingNames(n, app.language)].compactMap { $0 }.joined(separator: " · "), undo: true) }
+        return true
     }
     /// Gives the answers to a new reading of the text. The names are numbered line by line, so an answer counts only where the same question about the same names comes up again;
     /// `grown`: the text only became longer, so that the numbers of the earlier names are still right. How a line is to be read comes first, it brings up the other questions.
@@ -63,7 +79,14 @@ import Observation
 @MainActor @Observable final class Adding {
     let father: Person.ID
     var text = ""
-    var sex = Sex.male
+    /// What was pressed for the name in the field: son or daughter. Until then a name that only women or only men carry moves the switch by itself.
+    var chosenSex: Sex?
+    /// What was pressed last. Whoever enters his daughters presses once and not after every name.
+    private var lastSex = Sex.male
+    var sex: Sex {
+        get { if let c = chosenSex { return c }; let n = names; for s in [Sex.female, .male] where !n.isEmpty && n.allSatisfy({ $0.sex == s }) { return s }; return lastSex }
+        set { chosenSex = newValue; lastSex = newValue }
+    }
     var late = false
     @ObservationIgnored private unowned let app: AppModel
     init(_ app: AppModel, father: Person.ID) { self.app = app; self.father = father }
@@ -71,18 +94,44 @@ import Observation
     var children: [Person] { app.family?.children(of: father) ?? [] }
     /// The very first names of a new tree.
     var isFirst: Bool { (app.family?.count ?? 0) <= 1 }
-    /// Several names in one line are separated by a comma, a semicolon or a new line.
-    static func split(_ t: String) -> [String] { t.split { "،,؛;\n".contains($0) }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }
-    var canAdd: Bool { !Adding.split(text).isEmpty }
+    /// The names as they were understood: «عبدالله وفهد» are two, «هيا بنت محمد» is هيا, a daughter.
+    var names: [TypedName] { app.family.map { TypedNames.read(text, below: father, in: $0) } ?? [] }
+    /// «سعد راشد ناصر»: perhaps three brothers.
+    var apart: [String]? { app.family.flatMap { TypedNames.apart(text, below: father, in: $0) } }
+    func setApart() { if let a = apart { text = a.joined(separator: Letters.hasArabic(text) ? "، " : ", ") } }
+    var canAdd: Bool { Letters.clean(text).contains(where: \.isLetter) }
 
-    @discardableResult func add() -> Bool {
-        let names = Adding.split(text); guard !names.isEmpty else { return false }
-        let ok = add(names); if ok { text = ""; late = false; sex = .male }
+    /// `leaving`: the page is closed with a name in the field. It is kept, and a line says so.
+    @discardableResult func add(leaving: Bool = false) -> Bool {
+        guard canAdd, let f = app.family, f.contains(father) else { return false }
+        if let s = TypedNames.sentence(text, below: father, in: f) { return take(s, f, leaving) }
+        let n = names; guard !n.isEmpty else { return false }
+        let ok = add(n, chosenSex, announce: leaving); if ok { text = ""; late = false; chosenSex = nil }
         return ok
     }
-    @discardableResult func add(_ names: [String]) -> Bool {
-        let s = sex, l = late, f = father
-        let done: Void? = app.edit { e in var t = e; for n in names { try t.add(n, sex: s, to: f, passedAway: l) }; e = t }
+    /// More than names was typed: «خالد وعياله سالم وسعد», "çocuğu yok", «زوجته نورة».
+    private func take(_ s: TypedSentence, _ f: Family, _ leaving: Bool) -> Bool {
+        let l = app.language
+        switch s {
+        case .childless: text = ""; if f.childIDs(of: father).isEmpty, father != f.rootID { setNoChildren() }; return true
+        case .unknown: text = ""; app.say(T.leaveEmpty[l]); return true
+        case .wife: if leaving { app.say(T.wivesNotHere[l]) } else { app.alert = .message(T.wivesNotHere[l]) }; return false
+        case .people(let p):
+            // what has to be asked is asked on the page of pasted lists; the text goes along
+            if !p.questions.isEmpty, !leaving { app.pasted = (f.id, father, text); text = ""; app.go(.paste(father)); return false }
+            let m = Importing(textInto: f, childrenOf: father), old = Set(f.childIDs(of: father)); m.set(text); guard m.apply(in: app) else { return false }
+            let own = (app.family?.childIDs(of: father) ?? []).filter { !old.contains($0) }, sex = chosenSex, late = late
+            if own.count == 1, sex != nil || late, let n = app.notice?.text { app.edit { e in try e.change(own[0]) { if let sex { $0.sex = sex }; if late { $0.passedAway = true } } }; app.say(n, undo: true) }
+            text = ""; self.late = false; chosenSex = nil; return true
+        }
+    }
+    /// Names that were spoken. `sex`: said on the sheet; a name that only women or only men carry goes before it.
+    @discardableResult func add(_ spoken: [String], _ sex: Sex = .male) -> Bool { guard let g = app.family else { return false }; lastSex = sex; return add(spoken.flatMap { TypedNames.read($0, below: father, in: g) }, nil, announce: false) }
+    private func add(_ names: [TypedName], _ s: Sex?, announce: Bool) -> Bool {
+        let l = late, f = father, other = lastSex
+        if let n = names.first(where: { $0.foreign != nil }), let p = app.family?[f] { app.alert = .message(T.foreignChild(n.name, p.name, app.language)); return false }
+        let done: Void? = app.edit(announce: announce) { e in var t = e; for n in names { try t.add(n, sex: s ?? n.sex ?? other, passedAway: l, to: n.below ?? f) }; e = t }
+        if done != nil, !announce, let n = names.last(where: { $0.below != nil }), let b = n.below.flatMap({ app.family?[$0] }) { app.say(T.addedBelow(n.name, b.name, app.language), undo: true) }
         return done != nil
     }
     func moved(from: IndexSet, to: Int) {
@@ -97,7 +146,9 @@ import Observation
         app.edit { try $0.reorder(id, to: i + d) }
     }
     /// Whose children come next, brother by brother.
-    var next: Person? { app.family.flatMap { NameList.next(after: father, in: $0) } }
+    var next: Person? { app.family.flatMap { NameList.next(after: father, in: $0, app: app.language) } }
+    /// «ليس له أبناء»: he is not asked about again.
+    func setNoChildren() { let f = father; app.edit { try $0.setChildless(f) } }
 }
 
 /// Turns what was said into names: a short silence ends a name.
@@ -132,15 +183,24 @@ struct KeptText {
 /// The page "Edit": what was typed, checked before anything changes. Notes are written on the page of the person and are left alone here.
 struct PersonDraft: Equatable {
     var name: String, spelling: String, sex: Sex, late: Bool, birth: String, death: String, mother: String
+    private let l: Language
     init(_ p: Person, _ l: Language) {
-        name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""
+        self.l = l; name = p.name; spelling = p.spelling ?? ""; sex = p.sex; late = p.passedAway; mother = p.mother ?? ""
         birth = p.birth?.text(l) ?? ""; death = p.death?.text(l) ?? ""
     }
-    private static func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.parse(t).map { .some($0) } }
-    var birthIsWrong: Bool { PersonDraft.date(birth) == nil }
-    var deathIsWrong: Bool { late && PersonDraft.date(death) == nil }
+    private func date(_ s: String) -> LifeDate?? { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { return .some(nil) }; return LifeDate.typed(t, l).map { .some($0) } }
+    var birthIsWrong: Bool { date(birth) == nil }
+    var deathIsWrong: Bool { late && date(death) == nil }
+    /// What cannot be read goes back to what it was; the rest can be kept. For leaving the page without pressing "save".
+    func readable(_ was: PersonDraft) -> PersonDraft { var d = self; if birthIsWrong { d.birth = was.birth }; if deathIsWrong { d.death = was.death }; if name.trimmingCharacters(in: .whitespaces).isEmpty { d.name = was.name }; return d }
     var canSave: Bool { !birthIsWrong && !deathIsWrong && !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    /// What is odd about the dates that were typed, in one sentence. Ask with Family.keepAnyway before saving.
+    func doubt(_ id: Person.ID, in f: Family) -> String? {
+        guard canSave, var p = f[id] else { return nil }; let was = PersonDraft(p, l); guard birth != was.birth || death != was.death || late != was.late else { return nil }
+        p.name = name; p.sex = sex; p.passedAway = late; if birth != was.birth { p.birth = date(birth) ?? nil }; if death != was.death || !late { p.death = late ? date(death) ?? nil : nil }
+        return f.dateDoubt(p, l)
+    }
     /// Changes only what is different; the name first, because it may be refused.
     func save(_ id: Person.ID, in e: inout FamilyEditor) throws {
         guard let old = e.family[id] else { return }
@@ -151,8 +211,8 @@ struct PersonDraft: Equatable {
         guard d.sex != was.sex || d.late != was.late || d.birth != was.birth || d.death != was.death || d.mother != was.mother else { return }
         try e.change(id) { p in
             p.sex = d.sex; p.passedAway = d.late
-            if d.birth != was.birth { p.birth = PersonDraft.date(d.birth) ?? nil }
-            if d.death != was.death || d.late != was.late { p.death = d.late ? PersonDraft.date(d.death) ?? nil : nil }
+            if d.birth != was.birth { p.birth = d.date(d.birth) ?? nil }
+            if d.death != was.death || d.late != was.late { p.death = d.late ? d.date(d.death) ?? nil : nil }
             let m = d.mother.trimmingCharacters(in: .whitespacesAndNewlines); p.mother = m.isEmpty ? nil : m
         }
     }
