@@ -86,6 +86,10 @@ public struct ImportReading: Sendable {
     /// Which columns of a table were understood, e.g. «الاسم، الأب، الوفاة».
     public var columns: [Text3] = []
     public var isTable = false
+    /// The fathers stand in front of their sons: such a table is read from the top down, unless that is impossible.
+    var fathersFirst = false
+    /// The generation written beside a name (entry id: number).
+    var steps: [Int: Int] = [:]
     /// Headings of the columns that hold names and were not used. Each of them is in `skipped`, too.
     public var unusedColumns: [String] = []
     /// Names that stand side by side in a numbered or marked list without a father: entry id → number of the list.
