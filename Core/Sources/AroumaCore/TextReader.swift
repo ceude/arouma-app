@@ -303,7 +303,7 @@ struct TextReader {
         let t = TextReader.withEndings(t0)
         // "Dede: Kazım", «الجد مبارك»: the oldest one, whatever word says so
         let first = reading.entries.isEmpty
-        defer { if first, eldest == nil, reading.entries.count == 1, !t.contains(where: \.isSeparator), let w = t.first(where: \.isWord), Words.founderLabel.contains(w.key), next == .name { eldest = eldestHere } }
+        defer { if first, eldest == nil, reading.entries.filter({ !$0.isReference }).count == 1, !t.contains(where: \.isSeparator), let w = t.first(where: \.isWord), Words.founderLabel.contains(w.key) || Words.headOf.contains(w.key) && t.contains(where: { Words.headOfWhat.contains($0.key) }), next == .name { eldest = eldestHere } }
         let parts = statements(t); follows = false; defer { follows = false }
         for (i, t) in parts.enumerated() where i > 0 { if i == 1 { tellOne(parts[0], m, s) }; var b = m; b.style = .none; b.path = []; follows = true; tellOne(t, b, t.map(\.text).joined(separator: " ")) }
         if parts.count == 1 { tellOne(t, m, s) }
@@ -431,6 +431,7 @@ struct TextReader {
         // "Babamın adı Hüseyin", «جدي اسمه صالح», «الجد سعيد», "My grandfather Ibrahim"
         if ["my", "our"].contains(word(0)), Words.kids[word(1)] != nil { t.removeFirst() }
         var founder = false
+        if let i = t.firstIndex(where: \.isWord), Words.headOf.contains(word(i)), Words.headOfWhat.contains(word(i + 1)), !word(i + 2).isEmpty { t.removeSubrange(i...(i + 1)); founder = true }
         while let i = t.firstIndex(where: \.isWord), Words.greatest.contains(word(i)), Words.founder.contains(word(i + 1)), !word(i + 2).isEmpty { t.remove(at: i) }
         while let i = t.firstIndex(where: \.isWord), !word(i + 1).isEmpty, !Words.sonJoin.contains(word(i + 1)), !Words.greatest.contains(word(i + 1)), Words.kids[word(i + 1)] == nil {
             let named = Words.isNamed.contains(word(i + 1))

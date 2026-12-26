@@ -169,6 +169,11 @@ struct Solver {
         let short = min(a.count, b.count) == a.count ? a : b, long = short == a ? b : a
         return long.hasPrefix(short + " ") && long.dropFirst(short.count + 1).split(separator: " ").allSatisfy { !KnownNames.isKnown(String($0)) }
     }
+    /// The man of the first line, when his forefathers are written behind his name.
+    private func headWithFather() -> Int? {
+        guard passed != nil, !isTable, !rows, let i = e.indices.first(where: listed), restated.contains(e[i].id), e[i].line == e[0].line, !e.indices.contains(where: { $0 > i && e[$0].line == e[i].line }) else { return nil }
+        return find(i)
+    }
     /// The names on the lines after the first one, as long as nothing comes in between: an empty line may only stand below the first line and before a father with his children.
     private mutating func belowHead(_ t: Int, _ tops: [Int]) -> [Int] {
         guard listed(t), !e.indices.contains(where: { up[$0] == t && listed($0) }) else { return [] }
@@ -602,6 +607,12 @@ struct Solver {
                 if answers[q.id] == .leaveOut { ([t] + g).forEach { leave($0) } } else { ask(q, [t] + g) }
             }
         }
+        // «راشد بن محمد المطوع» on the first line and names alone on the next ones
+        var besideHead: [Int] = []
+        if head == nil, headAsked == nil, let h = headWithFather() {
+            let g = belowHead(h, tops.filter { listed($0) || headings.contains(e[$0].id) }), old = bound[h].map { Set(family.childIDs(of: $0).map { personKey[$0]! }) }
+            if let old, let p = bound[h], p == context || old.isEmpty || g.contains(where: { old.contains(key[$0]) }) { for x in g { up[x] = h }; kids[h] += g; take(g) } else { besideHead = g }
+        }
         // names in a row without any father share one question
         var bare: [[Int]] = []
         for t in tops where listed(t) && bound[t] == nil && kids[t].isEmpty {
@@ -609,6 +620,7 @@ struct Solver {
         }
         if isTable { bare = bare.flatMap { $0.count >= 3 ? [$0] : $0.map { [$0] } } }
         func gather(_ g: [Int]) { take(g); bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) }
+        if !besideHead.isEmpty { gather(besideHead) }
         // brothers of one marked list share the question about their father, also those with children
         if context == nil {
             var lists: [Int: [Int]] = [:]
@@ -682,6 +694,8 @@ struct Solver {
     /// «أبناء سالم: محمد» and «علي» on the next line: most likely one more son of سالم.
     private func above(_ t: Int) -> [ImportQuestion.Choice] {
         guard let i = nearest(t) else { return [] }
+        // «راشد بن محمد» on its own line: he may be the father just as well as the brother
+        if e[t].near == nil, !rows, restated.contains(entries[t - 1].id), case let h = find(t - 1), e[h].sex != .female, entries[t - 1].line < e[t].line, key[h] != key[t] { return (bound[h] != nil ? (bound[h] == family.rootID ? founderChoice : [entryChoice(h)]) : [entryChoice(h)]) + (absorbed.contains(i) ? [] : [entryChoice(i)]) }
         if let p = bound[i] { return p == family.rootID ? founderChoice : [.init(id: "c\(p)", title: text3 { Lineage.text(p, in: family, $0, names: 2) }, answer: .childOf(p))] }
         return [entryChoice(i)]
     }
