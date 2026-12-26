@@ -87,6 +87,7 @@ struct Solver {
         for (q, a) in answers where "fhn".contains(q.first ?? " ") { for i in about(q) where q.first == "n" || sayings[i] == nil { sayings[i] = a } }
         namedAgain()
         speaksOf()
+        rowOfFounder()
         surnames()
         for i in e.indices { nodesByName[key[i], default: []].append(i) }
     }
@@ -163,6 +164,11 @@ struct Solver {
         let both = mine.intersection(below).count, sure = same && (both > 1 && (both == mine.count || both == below.count) || mine == below && e.contains { $0.father != nil && $0.father != e[0].id })
         if sure || others.isEmpty && (!alone || context != nil || mine.isEmpty || same || below.isEmpty || e.indices.contains { up[$0] >= 0 && father($0) == k }) { begin(p) }
         else if alone { headAsked = (0, [p] + others) }
+    }
+    /// Tables: the row of the oldest ancestor, with an empty cell for his father, is he himself.
+    private mutating func rowOfFounder() {
+        guard isTable, context == nil, let r = family.rootID, let i = e.indices.filter({ listed($0) && up[$0] < 0 && isName(e[$0].name, of: r) }).only, bound[i] == nil, e[i].grandfather == nil, answers["p\(e[i].id)"] == nil, said(i) == nil else { return }
+        bound[i] = r; key[i] = personKey[r]!
     }
     private mutating func begin(_ p: Person.ID) { head = 0; bound[0] = p; key[0] = personKey[p]! }
     /// The same name, or the same with the name of the family behind it.
@@ -366,11 +372,12 @@ struct Solver {
         // in a text a name points back to somebody who was introduced before, as long as there is one
         var open = order, asked: [Int: [Candidate]] = [:], held: Set<Int> = [], round = 0; downwards = !isTable && !order.contains(where: listedOnlyLater); var back = downwards
         if !isTable { onlyOnes(order) }
+        open += openCircles(order)
         if back { open = order.enumerated().sorted { (e[$0.element].line, $0.offset) < (e[$1.element].line, $1.offset) }.map(\.element) }
         while true {
             var later: [Int] = [], order = open, at = 0, moved = false
             while at < order.count {
-                let r = order[at]; at += 1; if !waits(r) { continue }
+                let r = order[at]; at += 1; if !waits(r) || elders.contains(r) { continue }
                 // first, so that an answer reaches only the names that were in the question
                 order.insert(contentsOf: split(r), at: at)
                 if let a = answer(for: r), use(a, for: r) { order.insert(contentsOf: spare, at: at); spare = []; continue }
@@ -385,7 +392,8 @@ struct Solver {
                 let long = father(r) >= 0
                 var whole: [Int] = [], open: [Int] = [], twins: [Int] = []
                 for c0 in nodesByName[key[r]] ?? [] {
-                    let c = find(c0); if c == r || absorbed.contains(c) || whole.contains(c) || open.contains(c) || twins.contains(c) || isBelow(c, r) || isBelow(r, c) { continue }
+                    let c = find(c0); if c == r || absorbed.contains(c) || whole.contains(c) || open.contains(c) || twins.contains(c) || isBelow(c, r) || isBelow(r, c) || isTooYoung(c, for: r) { continue }
+                    if elders.contains(c) { if !isTooOld(c, for: r) { whole.append(c) }; continue }
                     switch fit(r, node: c) {
                     case .no: break
                     case .open: if listed(c) { open.append(c) }
@@ -426,6 +434,34 @@ struct Solver {
             }
             return false
         }
+    }
+    /// Fathers who are not listed themselves: only their name stands in the list a second time, for one of their descendants.
+    private var elders: Set<Int> = []
+    private func year(_ i: Int) -> Int? { e[i].birth.map { $0.approximateDay / 365 } }
+    private func sons(_ r: Int) -> [Int] { below[r].filter { rep[$0] == $0 && father($0) == r && !absorbed.contains($0) } }
+    private func isTooYoung(_ c: Int, for r: Int) -> Bool { guard listed(c), let y = year(c) else { return false }; return sons(r).contains { x in year(x).map { y + 8 > $0 } ?? false } }
+    private func isTooOld(_ elder: Int, for r: Int) -> Bool { let a = sons(elder).compactMap(year), b = sons(r).compactMap(year); return a.contains { x in b.contains { abs($0 - x) > 45 } } }
+    /// Nobody is older than his father, and nobody is his own forefather. «فهد | سالم», «سالم | راشد», «راشد | حمد», «حمد | سالم»: the fathers run in a circle, so one سالم is another man, above all of them.
+    private mutating func openCircles(_ order: [Int]) -> [Int] {
+        var more: [Int] = [], men: [Int: [Int]] = [:]; for i in e.indices where rep[i] == i && listed(i) { men[key[i], default: []].append(i) }
+        func isOpen(_ r: Int) -> Bool { waits(r) && e[r].isReference && father(r) < 0 && !headings.contains(e[r].id) && !elders.contains(r) && answer(for: r) == nil && (byName[key[r]] ?? []).isEmpty }
+        for r in order where isOpen(r) {
+            guard let m = men[key[r]], m.allSatisfy({ year($0) != nil }) else { continue }
+            let old = sons(r).filter { x in year(x).map { y in m.allSatisfy { year($0)! + 8 > y } } ?? false }; if old.isEmpty { continue }
+            if old.count == sons(r).count { if let k = elders.first(where: { key[$0] == key[r] && !isTooOld($0, for: r) }) { absorb(r, into: k); below[k] += below[r] } else { elders.insert(r) } } else if let n = part([old[0]], from: r).first { more.append(n); elders.insert(n); for x in old.dropFirst() where parted.insert(x).inserted { up[x] = n; below[n].append(x) } }
+        }
+        guard isTable else { return more }
+        func next(_ c: Int) -> Int? { let f = father(c); return f >= 0 && isOpen(f) ? men[key[f]]?.only : nil }
+        var seen: Set<Int> = []
+        for s in e.indices where listed(s) && !seen.contains(s) {
+            var path: [Int] = [], x: Int? = s; while let c = x, seen.insert(c).inserted { path.append(c); x = next(c) }
+            guard let c = x, let a = path.firstIndex(of: c), path.count - a > 2 else { continue }
+            // the rows go from the sons up to the fathers or the other way round, but for one of them
+            let ring = Array(path[a...]), upwards = ring.filter { e[next($0)!].line > e[$0].line }, odd = upwards.count == ring.count - 1 ? ring.first { !upwards.contains($0) } : upwards.count == 1 ? upwards[0] : nil
+            guard let y = odd else { continue }; let r = father(y)
+            if sons(r).count < 2 { elders.insert(r) } else if let n = part([y], from: r).first { more.append(n); elders.insert(n) }
+        }
+        return more
     }
     /// «علي بن علي» is the father of several rows, and one of his descendants is called «علي بن علي» too. That one
     /// cannot be the father of his own forefather, but of the other rows: the row he descends from gets a father of its own.
