@@ -87,7 +87,7 @@ extension TextReader {
             if items.contains(where: { $0.relation.speaker == .his && !$0.relation.path.isEmpty || $0.relation.speaker == .bare && Kin.isLine($0.relation.path) }), let e = lastListed, items[0].relation.speaker == .his || reading.entries[e].father == nil {
                 kin[.his] = seed(e)
                 // "Emre, Murat" and below "Babası: Kemal"
-                if recent.count > 1, recent.contains(e), recent.allSatisfy({ reading.entries[$0].father == nil && reading.entries[$0].line == reading.entries[e].line }) { kin[.his]!.at[""] = recent }
+                if recent.count > 1, recent.contains(e), recent.allSatisfy({ reading.entries[$0].father == nil && (reading.entries[$0].line == reading.entries[e].line || brood.contains($0)) }) { kin[.his]!.at[""] = recent }
             }
             else if items.allSatisfy({ $0.relation.path == "M" }), lastListed != nil { return t }
             else { kin[.his] = Kin() }

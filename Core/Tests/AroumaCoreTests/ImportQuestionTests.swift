@@ -126,7 +126,7 @@ final class ImportQuestionTests: XCTestCase {
     // MARK: «this is not a name»
     func testEveryQuestionCanLeaveTheNamesOut() throws {
         let f = family("ناصر(راشد(علي),خالد(علي))")
-        for (t, g) in [("Mustafa'nın çocukları Hüseyin, Ali\ntamam\nok", empty(.tr)), ("أبناء علي: فهد", f), ("أبناء جابر: فهد", f), ("خلف\nهادي", f), ("ناصر: راشد، راشد", f), ("أحفاد خالد: فهد", f), ("سعد راشد ناصر", f), ("أبناء جابر: فهد\nأبناء مبارك: بدر", f), ("ناصر\nسعد\nراشد بن سعد", f)] {
+        for (t, g) in [("Mustafa'nın çocukları Hüseyin, Ali\nkapı\npencere", empty(.tr)), ("أبناء علي: فهد", f), ("أبناء جابر: فهد", f), ("خلف\nهادي", f), ("ناصر: راشد، راشد", f), ("أحفاد خالد: فهد", f), ("سعد راشد ناصر", f), ("أبناء جابر: فهد\nأبناء مبارك: بدر", f), ("ناصر\nسعد\nراشد بن سعد", f)] {
             var p = ImportProposal(text: t, into: g), n = 0; XCTAssertFalse(p.questions.isEmpty, t)
             while let q = p.questions.first, n < 9 { XCTAssertTrue(q.allowsLeaveOut); p.answer(q.id, .leaveOut); n += 1 }
             XCTAssertTrue(p.questions.isEmpty, t); XCTAssertFalse(p.thrownOut.isEmpty, t); var e = FamilyEditor(g); try p.apply(to: &e); XCTAssertTrue(e.family.pending.isEmpty, t); if g.count > 0 { XCTAssertEqual(shape(e.family), shape(g), t) }

@@ -297,7 +297,8 @@ struct TextReader {
         if labelLine(m, s) { return }
         var t = tokenizer.tokens(m.rest); if wifeLine(t, m, s) { return }
         t = sonLine(t, &m)
-        tell(t, m, s); if t.contains(where: \.genitive), let l = t.last(where: \.isWord), !Words.turkishKid.contains(l.key), !t.contains(where: \.isColon) { sons.other = line }
+        tell(t, m, s); if sons.head == -2, sons.line == line { brood += recent; recent = brood } else { brood = [] }
+         if t.contains(where: \.genitive) || t.count > 2 && t.allSatisfy(\.isWord) && TextReader.sonWords.contains(t[t.count - 2].key), let l = t.last(where: \.isWord), !Words.turkishKid.contains(l.key), !t.contains(where: \.isColon) { sons.other = line }
     }
     mutating func tell(_ t: [Token], _ m: Mark, _ s: String) {
         for t in everyday(t, m, s) { rememberWife(t); for t in spoken(TextReader.oneArrow(fatherInBrackets(t)), m, s) { read(t, m, s) } }
@@ -504,7 +505,7 @@ struct TextReader {
     /// The next line that is not empty.
     var below: String?
     /// See EverydayLines.swift: somebody speaks of himself, relatives stand as labels, the wives of one man.
-    var speaks = false, sheeted = false, wed = Wed(), sons = Sons(), eldest: (line: Int, head: [Token])?, remarking = false, told = 0, lone = 0, fromHer = false
+    var speaks = false, sheeted = false, wed = Wed(), sons = Sons(), eldest: (line: Int, head: [Token])?, remarking = false, told = 0, lone = 0, fromHer = false, brood: [Int] = []
     /// See KinLines.swift.
     var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], ownKin: Set<Int> = [], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
     /// See TurkishLines.swift: names of the line before, number of children a line has announced.

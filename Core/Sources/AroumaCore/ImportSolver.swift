@@ -586,6 +586,8 @@ struct Solver {
     /// Who begins an empty tree: the one the user chose; in a list of lineages the only man without a father; else the one with most names below him.
     private func oldestTop(_ tops: [Int]) -> Int? {
         if let o = oldest, let t = tops.first(where: { e[$0].id == o }) { return t }
+        // of whom it is asked which of two men is his father, he is not the first, unless both are below him
+        let tops = tops.filter { t in !either.contains { $0.children.contains(e[t].id) && !$0.fathers.contains { id in at[id].map { let i = find($0); return i == t || isBelow(i, t) } ?? false } } }
         if rows, let t = tops.filter({ listed($0) }).only, !unclear[t] { return t }
         return tops.filter { !unclear[$0] }.max { (size($0), -$0) < (size($1), -$1) }
     }
