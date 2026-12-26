@@ -1,0 +1,66 @@
+Attributes: Application, 0x105f6a1f0, pid: 71777, label: 'Arouma'
+Element subtree:
+ →Application, 0x105f6a1f0, pid: 71777, label: 'Arouma'
+    Window (Main), 0x105f6a530, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x105f6c050, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x105f6b2b0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x105f6df60, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x105f69780, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x105f6cdf0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x105f6bd00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x105f6dbf0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x105f6b630, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x105f6e650, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x105f6f760, {{201.0, 451.0}, {0.0, 0.0}}
+                        Button, 0x105f6fab0, {{12.0, 68.0}, {48.0, 48.0}}, identifier: 'back', label: 'Geri'
+                          Other, 0x105f70190, {{12.0, 68.0}, {48.0, 48.0}}
+                        StaticText, 0x105f6d190, {{184.0, 81.5}, {34.0, 21.0}}, label: '1 / 4'
+                        Other, 0x105f6a890, {{342.0, 68.0}, {48.0, 48.0}}
+                        ScrollView, 0x105f67b60, {{0.0, 120.0}, {402.0, 650.0}}
+                          Other, 0x105f6af40, {{0.0, 120.0}, {402.0, 650.0}}
+                            StaticText, 0x105f68270, {{22.0, 120.0}, {358.0, 38.0}}, label: 'Ağaçla birlikte ne yazılsın?'
+                              Other, 0x105f6c3c0, {{22.0, 120.0}, {358.0, 38.0}}
+                                Other, 0x105f67490, {{0.0, 98.0}, {402.0, 82.0}}
+                            Other, 0x105f685d0, {{22.0, 168.0}, {358.0, 63.0}}, label: 'Tablonun altındaki yazının önizlemesi'
+                              Image, 0x105f6e2e0, {{22.0, 168.0}, {358.0, 63.0}}, label: 'foot0_tr'
+                              StaticText, 0x105f6d880, {{70.2, 172.8}, {261.7, 28.3}}, label: 'رحم الله أمواتنا، وحفظ أحياءنا، وبارك في ذرياتنا'
+                            Other, 0x105f66db0, {{22.0, 241.0}, {323.3, 44.0}}, label: 'Söz türü'
+                              Button, 0x105f69430, {{22.0, 241.0}, {51.7, 44.0}}, identifier: 'phrase-dua', label: 'Dua', Selected
+                              Button, 0x105f69e50, {{81.7, 241.0}, {64.0, 44.0}}, identifier: 'phrase-hadith', label: 'Hadis'
+                              Button, 0x105f67800, {{153.7, 241.0}, {55.7, 44.0}}, identifier: 'phrase-verse', label: 'Ayet'
+                              Button, 0x105f6e9c0, {{217.3, 241.0}, {47.3, 44.0}}, identifier: 'phrase-poem', label: 'Şiir'
+                              Button, 0x105f6c720, {{272.7, 241.0}, {72.7, 44.0}}, identifier: 'phrase-none', label: 'Yazısız'
+                            Button, 0x105f69b00, {{40.0, 300.0}, {322.0, 144.0}}, label: 'رحم الله أمواتنا، وحفظ أحياءنا، وبارك في ذرياتنا, Allah ölmüşlerimize rahmet etsin, hayatta olanlarımızı korusun, neslimize bereket versin.', Selected
+                              Button, 0x105f6f400, {{40.0, 300.0}, {322.0, 144.0}}, label: 'رحم الله أمواتنا، وحفظ أحياءنا، وبارك في ذرياتنا, Allah ölmüşlerimize rahmet etsin, hayatta olanlarımızı korusun, neslimize bereket versin.'
+                                Other, 0x105f6f090, {{40.0, 361.0}, {22.0, 22.0}}
+                                StaticText, 0x105f70530, {{97.3, 308.0}, {264.7, 70.3}}, label: 'رحم الله أمواتنا، وحفظ أحياءنا، وبارك في ذرياتنا'
+                                StaticText, 0x105f70c30, {{74.0, 381.3}, {264.3, 54.7}}, label: 'Allah ölmüşlerimize rahmet etsin, hayatta olanlarımızı korusun, neslimize bereket versin.'
+                              Other, 0x105f708c0, {{40.0, 443.0}, {322.0, 1.0}}
+                            Button, 0x105f6fe30, {{40.0, 444.0}, {322.0, 144.0}}, label: 'اللهم ارحم من رحل من آبائنا، وبارك في أبنائنا، وألِّف بين قلوبنا, Allah’ım, göçüp giden atalarımıza rahmet eyle, evlatlarımıza bereket ver, kalplerimizi birleştir.'
+                              Button, 0x105f70fa0, {{40.0, 444.0}, {322.0, 144.0}}, label: 'اللهم ارحم من رحل من آبائنا، وبارك في أبنائنا، وألِّف بين قلوبنا, Allah’ım, göçüp giden atalarımıza rahmet eyle, evlatlarımıza bereket ver, kalplerimizi birleştir.'
+                                Other, 0x105f71670, {{40.0, 505.0}, {22.0, 22.0}}
+                                StaticText, 0x105f723d0, {{88.3, 452.0}, {273.7, 70.3}}, label: 'اللهم ارحم من رحل من آبائنا، وبارك في أبنائنا، وألِّف بين قلوبنا'
+                                StaticText, 0x105f71d20, {{74.0, 525.3}, {269.7, 54.7}}, label: 'Allah’ım, göçüp giden atalarımıza rahmet eyle, evlatlarımıza bereket ver, kalplerimizi birleştir.'
+                              Other, 0x105f72070, {{40.0, 587.0}, {322.0, 1.0}}
+                            Button, 0x105f72760, {{40.0, 588.0}, {322.0, 91.0}}, label: 'رحم الله من مضى منّا، وبارك فيمن بقي, Allah gidenlerimize rahmet etsin, kalanlarımıza bereket versin.'
+                              Other, 0x105f72ab0, {{40.0, 622.7}, {22.0, 22.0}}
+                              StaticText, 0x105f72e30, {{99.7, 596.0}, {262.3, 35.3}}, label: 'رحم الله من مضى منّا، وبارك فيمن بقي'
+                              StaticText, 0x105f73180, {{74.0, 634.3}, {210.0, 36.7}}, label: 'Allah gidenlerimize rahmet etsin, kalanlarımıza bereket versin.'
+                            StaticText, 0x105f734e0, {{22.0, 694.0}, {325.0, 43.7}}, label: 'Dua tabloya Arapça yazılır, değiştirilemez. Kendi sözünüzü yazmak için “Şiir”i seçin.'
+                          Other, 0x105f73830, {{369.0, 120.0}, {30.0, 650.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x105f73b70, {{396.0, 856.0}, {3.0, 7.0}}
+                          Other, 0x105f73ee0, {{369.0, 120.0}, {30.0, 650.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x105f74250, {{396.0, 856.0}, {3.0, 7.0}}
+                        Button, 0x105f745a0, {{22.0, 774.0}, {358.0, 54.0}}, identifier: 'next', label: 'Sonraki'
+                Other, 0x105f74900, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x105f74c50, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x105f74fb0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x105f75300, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x105f75680, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x105f6a1f0, pid: 71777, label: 'Arouma'
+Query chain:
+ →Find: Target Application 'com.arouma.app'
+  Output: {
+    Application, 0x10783fb40, pid: 71777, label: 'Arouma'
+  }

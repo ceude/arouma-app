@@ -1,0 +1,1184 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project Arouma.xcodeproj -scheme Arouma -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+
+Build settings from command line:
+    ARCHS = arm64
+    CODE_SIGNING_ALLOWED = NO
+    COMPILER_INDEX_STORE_ENABLE = NO
+    ONLY_ACTIVE_ARCH = NO
+    SDKROOT = iphonesimulator26.2
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  AroumaCore: /Users/runner/work/arouma-app/arouma-app/Core
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (4 targets)
+    Target 'AroumaUITests' in project 'Arouma'
+        ➜ Explicit dependency on target 'Arouma' in project 'Arouma'
+    Target 'Arouma' in project 'Arouma'
+        ➜ Explicit dependency on target 'AroumaCore' in project 'AroumaCore'
+    Target 'AroumaCore' in project 'AroumaCore'
+        ➜ Explicit dependency on target 'AroumaCore' in project 'AroumaCore'
+    Target 'AroumaCore' in project 'AroumaCore' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: d2c34a674583b989d58bce4aec2a7bbd
+Build description path: /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/XCBuildData/d2c34a674583b989d58bce4aec2a7bbd.xcbuilddata
+ClangStatCache /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -o /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-create-build-directory /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/empty-AroumaUITests.plist (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/empty-AroumaUITests.plist
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/ProductTypeInfoPlistAdditions.plist (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_const_extract_protocols.json (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftConstValuesFileList (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.LinkFileList (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-OutputFileMap.json (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyStaticMetadataFileList (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyMetadataFileList (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-project-headers.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-own-target-headers.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-generated-files.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-non-framework-target-headers.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-target-headers.hmap (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_const_extract_protocols.json (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftConstValuesFileList (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.LinkFileList (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-OutputFileMap.json (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.modulemap (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.modulemap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyStaticMetadataFileList (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyMetadataFileList (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyMetadataFileList
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/AroumaCore.modulemap /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.modulemap (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.modulemap /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator
+
+MkDir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /bin/mkdir -p /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest
+
+ProcessXCFramework /Users/runner/work/arouma-app/arouma-app/build/ArtEngine.xcframework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/libArtEngine.a ios simulator
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-process-xcframework --xcframework /Users/runner/work/arouma-app/arouma-app/build/ArtEngine.xcframework --platform ios --environment simulator --target-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_const_extract_protocols.json (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftConstValuesFileList (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.LinkFileList (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-OutputFileMap.json (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyStaticMetadataFileList (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyMetadataFileList (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-project-headers.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-own-target-headers.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-generated-files.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-target-headers.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-non-framework-target-headers.hmap (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibPath-normal-arm64.txt (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibInstallName-normal-arm64.txt (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    write-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibInstallName-normal-arm64.txt
+
+MkDir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /bin/mkdir -p /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+SwiftDriver AroumaCore normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-SwiftDriver -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaCore -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -package-name core -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_const_extract_protocols.json -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ptrauth-58B49IK5YQY5IQXAXTB8EYUSV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_SwiftConcurrencyShims-5NNAC52TR4AAK8GBIEFHSC1H7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_AvailabilityInternal-9KRLOI9PIV5R031VXW4ZNLLSI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stddef-F2F9XLKV9AKJ6P345SAF6ZJNK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdbool-7BLB1DSRKNEPHABMQJ6V4KI3Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ptrcheck-AOVJISBQPLZL9Z8BFJ92T2R2U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/SwiftShims-D0ETFNN1IO3BDEUB5W9FCGYLE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdarg-BZWE3HXLVNMBZTPP2ASIONS8X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_float-5QW74XFODZSEX0BVDVMTH473S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation1-6D6X8DQU221JDP6GIQQUH6AFO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_limits-CEZPUY6U57VN4G5PKD7TW1OUC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation2-2E8SLU1PMJW5NLXJ6U875XZA0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/sys_types-2DYSBZ7G939TK70LOKWRX44GA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdint-7TNLXX2XQKXY38NOXF2ZSMH6Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation3-E8FJPKU2BX55126SQJE11W6K3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_inttypes-3NVNEQEPYX40B4QS8UE4URGR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Darwin-CZQCTGV7V3NE5GZPFWYCAS1BD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ObjectiveC-1QWN5KSZZ5BN4UDICHZ1WNV3M.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/os_object-5ITHZUJOVDDNJX267C3GIMUH9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/os_workgroup-CFSRK2PSJXES731REQP0ZK0YW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Dispatch-AIP79AC036OWF4R0IODZ7KOZC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreFoundation-GRF3OI4CZ8QFW9Z7VPGPI1JG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/XPC-BS1Z9P87IRIKU8ZC8MV2OBN42.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CFNetwork-U5F088P7082FFNEMABYLT66S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Security-CEW9BM2BSQOD7HLQ10DV4TBF4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Foundation-DWXF6LTEP0E0QSKG3VRYV1SQ0.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ AroumaCore (in target 'AroumaCore' from project 'AroumaCore')
+
+EmitSwiftModule normal arm64 (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 Compiling\ ArabicLine.swift,\ ArabicRemarks.swift,\ ArabicSpelling.swift,\ ArrowLines.swift,\ ArtRequest.swift,\ Artworks.swift,\ BranchAnswer.swift,\ BranchText.swift,\ Branches.swift,\ CodePages.swift,\ Dates.swift,\ Editing.swift,\ EnglishSpelling.swift,\ EverydayLines.swift,\ FamilyFile.swift,\ FounderName.swift,\ GenerationLines.swift,\ Grammar.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicLine.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicRemarks.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicSpelling.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArrowLines.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArtRequest.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Artworks.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/BranchAnswer.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/BranchText.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Branches.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/CodePages.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Dates.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Editing.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/EnglishSpelling.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/EverydayLines.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/FamilyFile.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/FounderName.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/GenerationLines.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Grammar.swift (in target 'AroumaCore' from project 'AroumaCore')
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicLine.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicRemarks.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArabicSpelling.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArrowLines.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ArtRequest.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Artworks.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/BranchAnswer.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/BranchText.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Branches.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/CodePages.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Dates.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Editing.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/EnglishSpelling.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/EverydayLines.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/FamilyFile.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/FounderName.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/GenerationLines.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Grammar.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 Compiling\ HijriTable.swift,\ ImportEntry.swift,\ ImportProposal.swift,\ ImportSolver.swift,\ KinLines.swift,\ Kinship.swift,\ KnownNames.swift,\ Language.swift,\ Letters.swift,\ ListMarks.swift,\ Model.swift,\ NameList.swift,\ PastedTable.swift,\ Phrase.swift,\ PhraseTexts.swift,\ Print.swift,\ RegisterText.swift,\ Search.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/HijriTable.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportEntry.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportProposal.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportSolver.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/KinLines.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Kinship.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/KnownNames.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Language.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Letters.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ListMarks.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Model.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/NameList.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/PastedTable.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Phrase.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/PhraseTexts.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Print.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/RegisterText.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Search.swift (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/HijriTable.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportEntry.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportProposal.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ImportSolver.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/KinLines.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Kinship.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/KnownNames.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Language.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Letters.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/ListMarks.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Model.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/NameList.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/PastedTable.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Phrase.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/PhraseTexts.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Print.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/RegisterText.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Search.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 Compiling\ Sentences.swift,\ Shop.swift,\ SpellingSound.swift,\ SpokenRemarks.swift,\ SpokenWords.swift,\ Storage.swift,\ Table.swift,\ TableReader.swift,\ TextReader.swift,\ Tokens.swift,\ TurkishLines.swift,\ TurkishNames.swift,\ TurkishWords.swift,\ TypedNames.swift,\ Words.swift,\ XML.swift,\ Zip.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Sentences.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Shop.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpellingSound.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpokenRemarks.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpokenWords.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Storage.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Table.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TableReader.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TextReader.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Tokens.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishLines.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishNames.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishWords.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TypedNames.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Words.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/XML.swift /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Zip.swift (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Sentences.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Shop.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpellingSound.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpokenRemarks.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/SpokenWords.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Storage.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Table.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TableReader.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TextReader.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Tokens.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishLines.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishNames.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TurkishWords.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/TypedNames.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Words.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/XML.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/Core/Sources/AroumaCore/Zip.swift (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for AroumaCore (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftDriver\ Compilation\ Requirements AroumaCore normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaCore -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -package-name core -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_const_extract_protocols.json -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling HijriTable.swift, ImportEntry.swift, ImportProposal.swift, ImportSolver.swift, KinLines.swift, Kinship.swift, KnownNames.swift, Language.swift, Letters.swift, ListMarks.swift, Model.swift, NameList.swift, PastedTable.swift, Phrase.swift, PhraseTexts.swift, Print.swift, RegisterText.swift, Search.swift (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftMergeGeneratedHeaders /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/AroumaCore-Swift.h /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-Swift.h (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-Swift.h -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/GeneratedModuleMaps-iphonesimulator/AroumaCore-Swift.h
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftdoc (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.abi.json (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftsourceinfo (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+MkDir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/unthinned (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /bin/mkdir -p /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /bin/mkdir -p /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/actool /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets --compile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 17.0 --platform iphonesimulator --bundle-identifier com.arouma.app --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CompileAssetCatalogVariant thinned /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/actool /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets --compile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 17.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriverJobDiscovery normal arm64 Compiling Sentences.swift, Shop.swift, SpellingSound.swift, SpokenRemarks.swift, SpokenWords.swift, Storage.swift, Table.swift, TableReader.swift, TextReader.swift, Tokens.swift, TurkishLines.swift, TurkishNames.swift, TurkishWords.swift, TypedNames.swift, Words.swift, XML.swift, Zip.swift (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftDriver Arouma normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-SwiftDriver -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Arouma -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F build -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling ArabicLine.swift, ArabicRemarks.swift, ArabicSpelling.swift, ArrowLines.swift, ArtRequest.swift, Artworks.swift, BranchAnswer.swift, BranchText.swift, Branches.swift, CodePages.swift, Dates.swift, Editing.swift, EnglishSpelling.swift, EverydayLines.swift, FamilyFile.swift, FounderName.swift, GenerationLines.swift, Grammar.swift (in target 'AroumaCore' from project 'AroumaCore')
+
+SwiftDriver\ Compilation AroumaCore normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj
+    builtin-Swift-Compilation -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaCore -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -package-name core -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_const_extract_protocols.json -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app/Arouma.xcodeproj -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.o normal (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -r -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -O0 -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-linker-args.resp -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.o
+
+ExtractAppIntentsMetadata (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.7003.10.wDvsf1/Metal.xctoolchain --module-name AroumaCore --sdk-root /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk --xcode-version 17C529 --platform-family iOS --deployment-target 17.0 --bundle-identifier core.AroumaCore --output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.appintents --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.o --dependency-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore_dependency_info.dat --stringsdata-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftFileList --metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/AroumaCore.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.SwiftConstValuesFileList --force --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 09:54:24.631 appintentsmetadataprocessor[7191:23158] Starting appintentsmetadataprocessor export
+2026-12-26 09:54:24.838 appintentsmetadataprocessor[7191:23158] Extracted no relevant App Intents symbols, skipping writing output
+
+RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.o (in target 'AroumaCore' from project 'AroumaCore')
+    cd /Users/runner/work/arouma-app/arouma-app/Core
+    builtin-RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaCore.o
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/fonts /Users/runner/work/arouma-app/arouma-app/Engine/fonts (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/Engine/fonts /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+Ld /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/__preview.dylib normal (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -O0 -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Fbuild -install_name @rpath/Arouma.debug.dylib -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_dependency_info.dat -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/__preview.dylib
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Rooms /Users/runner/work/arouma-app/arouma-app/App/Resources/Rooms (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Rooms /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/PrivacyInfo.xcprivacy /Users/runner/work/arouma-app/arouma-app/App/Resources/PrivacyInfo.xcprivacy (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/PrivacyInfo.xcprivacy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSansArabic-SemiBold.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-SemiBold.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-SemiBold.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSansArabic-Regular.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-Regular.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-Regular.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSansArabic-OFL.txt /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-OFL.txt (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-OFL.txt /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSansArabic-Medium.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-Medium.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSansArabic-Medium.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSans-SemiBold.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-SemiBold.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-SemiBold.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSans-Regular.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-Regular.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-Regular.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CpResource /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/IBMPlexSans-Medium.ttf /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-Medium.ttf (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/arouma-app/arouma-app/App/Resources/Fonts/IBMPlexSans-Medium.ttf /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+CopyStringsFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/tr.lproj/InfoPlist.strings /Users/runner/work/arouma-app/arouma-app/App/Resources/tr.lproj/InfoPlist.strings (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/tr.lproj -- /Users/runner/work/arouma-app/arouma-app/App/Resources/tr.lproj/InfoPlist.strings
+/Users/runner/work/arouma-app/arouma-app/App/Resources/tr.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Arouma' from project 'Arouma')
+
+CopyStringsFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/en.lproj/InfoPlist.strings /Users/runner/work/arouma-app/arouma-app/App/Resources/en.lproj/InfoPlist.strings (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/en.lproj -- /Users/runner/work/arouma-app/arouma-app/App/Resources/en.lproj/InfoPlist.strings
+/Users/runner/work/arouma-app/arouma-app/App/Resources/en.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Arouma' from project 'Arouma')
+
+CopyStringsFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/ar.lproj/InfoPlist.strings /Users/runner/work/arouma-app/arouma-app/App/Resources/ar.lproj/InfoPlist.strings (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/ar.lproj -- /Users/runner/work/arouma-app/arouma-app/App/Resources/ar.lproj/InfoPlist.strings
+/Users/runner/work/arouma-app/arouma-app/App/Resources/ar.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Arouma' from project 'Arouma')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdbool-52O60WSFMAZQBBUJ85QW1Z0N9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdarg-3U4JK0FSZ3KMJDRYKCHR7OLAM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/SwiftShims-5ZHWP6CN8HC2JFPCOBMJVH7OE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_SwiftConcurrencyShims-DPKDBMO4696VIFSXVQASB2Y0C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_float-CGR1MQNW6VAAW7I2MH8TN07FJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stddef-7EV7T3EQGYFK8N9G19L5RDOCI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_AvailabilityInternal-6EM2HL4DH3NFG0FC4HKI0MA43.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/DeveloperToolsSupport-BAYO5ONNVW28K2L342VH7TPJI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ptrauth-2YGGOFE3ZGV8GIDIXZMG33R6W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ptrcheck-7OFLSQF5X2GI8W9I2AKA9KP22.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation1-D5HY6BO3PTMBUIOEJZHVK5V1M.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation2-1WN73JLY7438CD1BYTFIFY1D9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_limits-84DQRM1H8QP1XIK7KY5C67Q0A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ExtensionFoundation-81VCNE030R67VSK7SCQTN1IJY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_tgmath-9A0HQV1H2BFBN1GVNYMSO7PGZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/sys_types-9QCZAK1PP9Y1PZ1NY1DY3RRP3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdint-WNQ83AFAAVO6MTO0CJSRYUJO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_stdatomic-6FPMQMU5FY7II9QEBE24D4P20.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/ArtEngine-10C14XC8SHNA7LLGRLDCK12X3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_intrinsics-3ULQM0Q6PJBCXH1NHCX57TK7N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_DarwinFoundation3-8KM7XZFBF3LYOFDVPJ70ZD2TV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_Builtin_inttypes-7ZS7JE9IXGXOKHM501FE1KMIX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Darwin-6SLD3G6842FRNO3ZA295NMEKW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/simd-1PWZ45WKSTVNDJPZAQTFMAZ8U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ObjectiveC-3FE5S7G57G7U80BGN9PTU8OW4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/MachO-7T2L7IT88OF8G4O976R7KW720.pcm
+
+LinkAssetCatalog /Users/runner/work/arouma-app/arouma-app/App/Resources/Assets.xcassets (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-linkAssetCatalog --thinned /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app --plist-output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/AppIcon76x76@2x~ipad.png (in target 'Arouma' from project 'Arouma')
+note: Emplaced /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/AppIcon60x60@2x.png (in target 'Arouma' from project 'Arouma')
+note: Emplaced /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Assets.car (in target 'Arouma' from project 'Arouma')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/os_object-4P67GRJU7K6YPWR7XVH8XFGAZ.pcm
+
+ProcessInfoPlistFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Info.plist /Users/runner/work/arouma-app/arouma-app/App/Config/Info.plist (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-infoPlistUtility /Users/runner/work/arouma-app/arouma-app/App/Config/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/assetcatalog_generated_info.plist -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Info.plist
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Spatial-4J4HK9Q6MZQW9RTSIKSD79Z2G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/os_workgroup-DP4D5GB4UN51A2YUAP08T78GO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Dispatch-91OPQ9DHKYFO4532EP1XL8A94.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/dnssd-9LPV1LLY0O1FSSQXZHQ1E4A15.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreFoundation-CO7WXZWD5TKZ6SEG3URWC71LH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/XPC-30ZX9HGZDAFEHV0QNMHPERA80.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/os-8Z5DRC3G2DH8F20DUKFD31YTP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Security-AT9ES7GM9WNB3PEB8LHVWSVTJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreAudioTypes-CUJPHUZ988JQRYVXVAA2M17A1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreGraphics-40S9V5ZXLCLVBXUIQH8SLXICM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CFNetwork-30WKT4K123OSAQOFZQV8R8ZZN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreAudio-8XUC330RLBR7XZO1HJ0E165E2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Foundation-DP2WP8XM9OSLBD960RFGY86BL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/ImageIO-DL0ADYCNA1BZ3P1XFYFB4MZT8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreText-DZL9Q9OBVDSKZI7AD0D8A3OPZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/UniformTypeIdentifiers-6ILJDRH1XNNWNJ40RV9RNFFQ7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Symbols-90A0C3HPX1DHA5LKFI8OGFRZR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/DataDetection-EEB1BJRM6TQ8SM5O1NVCBGAGZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/UserNotifications-4QMJK74S7E6AWUUZVP02CRKXI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/UIUtilities-47LH345HUYNXQ0ZD14551SNMT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/OSLog-32EPIM2XK8P13MMAFOZS5SCB1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreMIDI-2U5AXHZJR1543W7VT1IQ07D2H.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreData-7LIBCIVS1TAMH814W7MDWIYYM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Accessibility-68DI2JG3INUEG4R0TPPWYL28W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/_LocationEssentials-DQZR3TTDYC9POADPEZVLJ42YQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/BackgroundAssets-7NACCCLDPB330IBLAPSZ8VZ7X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Network-BSG93JTV960YPEGWD0YVT1TD3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/AudioToolbox-99SNUYUS3VZZ99PW9PGJAFN99.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/LocalAuthentication-EFLZKRTXW4BGVDU6AJH6F6FUH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/IOSurface-EJYQO3EXKEVXG3AUXDXQ16ZKX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/AVRouting-ED4TEA6ZHLQPIWQO9HZOI4IM4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreLocation-73DNHNN90CTU1AKZEWE5722UT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreTransferable-84AR8DI2WW0PL0KIZCP4H18AG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Metal-C8M9SL3CO5UTUBJROXG4S34ET.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/OpenGLES-4RZLGFQJ8J94LQ85NA1JAPP9R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/FileProvider-8YOU9YGUNU2QM4D7HIBE43N4X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreVideo-8KVJVGWBXG3NFIJEK7PTNP2KY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreImage-BQ5EI2JM3QZD2I20F3LDT2OMP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/CoreMedia-3WT8TOMT0SIHKVG68UCYOM54S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/QuartzCore-4LTVYLKPG4U5JGDVTKY7SPKHU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/SwiftUICore-3D8EDBZDBM9GSVRH4O1PJPW62.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/UIKit-46Y1A06HWRATLQPDYFQA19CE0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/MediaToolbox-EWSV5ANXN5U6TKAFA8MFT2F7J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/AVFAudio-2SY0WBJ7DYBNV7A4NBYZ1T3RK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/AVFoundation-92SV4LPUZ1CSPQHSZLAHGU6FO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Photos-AJZKXAEN0WKTQNL8M04ARF9QI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Speech-5WJ5MKECHGRU8E1AYYE9HH886.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/StoreKit-6Z33QQX0XO22967U64SR132ZS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/SwiftUI-6V0FW92TZHRJU60UY349ABDTT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/PhotosUI-5DT1ZBXLHTADO3V6TZID1KVNE.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Arouma (in target 'Arouma' from project 'Arouma')
+
+EmitSwiftModule normal arm64 (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 Compiling\ Store.swift,\ Style.swift,\ TestStart.swift,\ Texts.swift,\ Tiles.swift,\ TreeModel.swift,\ TreeViews.swift,\ Voice.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Store.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/Style.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/TestStart.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Texts.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Tiles.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/TreeModel.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/TreeViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Voice.swift /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Arouma' from project 'Arouma')
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Store.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/Style.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/TestStart.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Texts.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Tiles.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/TreeModel.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/TreeViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Voice.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 Compiling\ OrderModel.swift,\ OrderViews.swift,\ PersonViews.swift,\ Pictures.swift,\ PrintPage.swift,\ Raster.swift,\ RootView.swift,\ Share.swift,\ Shopping.swift,\ StartViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/OrderModel.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/OrderViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/PersonViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/Pictures.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/PrintPage.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Raster.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/RootView.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Share.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Shopping.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/StartViews.swift (in target 'Arouma' from project 'Arouma')
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/OrderModel.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/OrderViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/PersonViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/Pictures.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/PrintPage.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Raster.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/RootView.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/System/Share.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Shopping.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/StartViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 Compiling\ AppModel.swift,\ AroumaApp.swift,\ ArtStudio.swift,\ BranchViews.swift,\ Demo.swift,\ Engine.swift,\ FilesViews.swift,\ Icon.swift,\ ImportViews.swift,\ Importing.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/AppModel.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/AroumaApp.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/ArtStudio.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/BranchViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Demo.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Engine.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/FilesViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Icon.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/ImportViews.swift /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Importing.swift (in target 'Arouma' from project 'Arouma')
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/AppModel.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/AroumaApp.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/ArtStudio.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/BranchViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Demo.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Engine.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/FilesViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Icon.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Views/ImportViews.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/Sources/Model/Importing.swift (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Arouma (in target 'Arouma' from project 'Arouma')
+
+SwiftDriver\ Compilation\ Requirements Arouma normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Arouma -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F build -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling AppModel.swift, AroumaApp.swift, ArtStudio.swift, BranchViews.swift, Demo.swift, Engine.swift, FilesViews.swift, Icon.swift, ImportViews.swift, Importing.swift (in target 'Arouma' from project 'Arouma')
+
+SwiftMergeGeneratedHeaders /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/Arouma-Swift.h /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-Swift.h (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-Swift.h -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/Arouma-Swift.h
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftdoc (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.abi.json (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftsourceinfo (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver AroumaUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-SwiftDriver -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaUITests -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2HIFQDU4L0MBFOG7KGW5ADFNG.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2OEXQAWW5Y4DQ.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-B9G6MF7WD0X9VA8I5XXNUS147.pcm
+
+SwiftDriverJobDiscovery normal arm64 Compiling Store.swift, Style.swift, TestStart.swift, Texts.swift, Tiles.swift, TreeModel.swift, TreeViews.swift, Voice.swift, GeneratedAssetSymbols.swift (in target 'Arouma' from project 'Arouma')
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-5D17WX3I7AV6.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ AroumaUITests (in target 'AroumaUITests' from project 'Arouma')
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/UITests/WalkTests.swift (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftCompile normal arm64 Compiling\ WalkTests.swift /Users/runner/work/arouma-app/arouma-app/App/UITests/WalkTests.swift (in target 'AroumaUITests' from project 'Arouma')
+
+SwiftCompile normal arm64 /Users/runner/work/arouma-app/arouma-app/App/UITests/WalkTests.swift (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for AroumaUITests (in target 'AroumaUITests' from project 'Arouma')
+
+SwiftDriver\ Compilation\ Requirements AroumaUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaUITests -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources/AroumaUITests-Swift.h /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-Swift.h (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-Swift.h -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources/AroumaUITests-Swift.h
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftdoc (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftdoc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.abi.json (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.abi.json /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftsourceinfo (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftsourceinfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling WalkTests.swift (in target 'AroumaUITests' from project 'Arouma')
+
+SwiftDriver\ Compilation AroumaUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-Swift-Compilation -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name AroumaUITests -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling OrderModel.swift, OrderViews.swift, PersonViews.swift, Pictures.swift, PrintPage.swift, Raster.swift, RootView.swift, Share.swift, Shopping.swift, StartViews.swift (in target 'Arouma' from project 'Arouma')
+
+SwiftDriver\ Compilation Arouma normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-Swift-Compilation -- /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Arouma -Onone -enforce-exclusivity\=checked @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F build -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C57-dc75598d0054f22ec865fa860f139d72e244bd9a5feaf902f95f61bf06266e52.sdkstatcache -output-file-map /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/arouma-app/arouma-app/build/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-generated-files.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-own-target-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma-39b6cf1499756e71b8ac20021d840320-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-project-headers.hmap -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-Swift.h -working-directory /Users/runner/work/arouma-app/arouma-app -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma.debug.dylib normal (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -O0 -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Fbuild -filelist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.LinkFileList -install_name @rpath/Arouma.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.swiftmodule @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma-linker-args.resp -Wl,-no_warn_duplicate_libraries -lc++ -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -lArtEngine -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma.debug.dylib -Xlinker -add_ast_path -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore.swiftmodule @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/AroumaCore.build/Debug-iphonesimulator/AroumaCore.build/Objects-normal/arm64/AroumaCore-linker-args.resp
+
+ConstructStubExecutorLinkFileList /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-ExecutorLinkFileList-normal-arm64.txt (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    construct-stub-executor-link-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma.debug.dylib /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Arouma' from project 'Arouma')
+
+Ld /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma normal (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -O0 -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -Fbuild -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/PackageFrameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma-ExecutorLinkFileList-normal-arm64.txt /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma.debug.dylib -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma
+
+ExtractAppIntentsMetadata (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.7003.10.wDvsf1/Metal.xctoolchain --module-name Arouma --sdk-root /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk --xcode-version 17C529 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.arouma.app --output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma --dependency-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma_dependency_info.dat --stringsdata-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftFileList --metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Objects-normal/arm64/Arouma.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 09:54:45.163 appintentsmetadataprocessor[7571:24280] Starting appintentsmetadataprocessor export
+2026-12-26 09:54:45.166 appintentsmetadataprocessor[7571:24280] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Arouma.debug.dylib --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Frameworks --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/PlugIns --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/SystemExtensions --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.7003.10.wDvsf1/Metal.xctoolchain --toolchain /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Info.plist --temp-dir-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/ssu --bundle-id com.arouma.app --product-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app --extracted-metadata-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app/Metadata.appintents --metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/Arouma.build/Arouma.DependencyMetadataFileList --archive-ssu-assets
+2026-12-26 09:54:45.209 appintentsnltrainingprocessor[7572:24281] Parsing options for appintentsnltrainingprocessor
+2026-12-26 09:54:45.210 appintentsnltrainingprocessor[7572:24281] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+Validate /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-validationUtility /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app (in target 'Arouma' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /usr/bin/touch -c /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
+
+ProcessInfoPlistFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Info.plist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/empty-AroumaUITests.plist (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-infoPlistUtility /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/empty-AroumaUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Info.plist
+
+Ld /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/AroumaUITests normal (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -O0 -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.swiftmodule @/Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/AroumaUITests
+
+ExtractAppIntentsMetadata (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.7003.10.wDvsf1/Metal.xctoolchain --module-name AroumaUITests --sdk-root /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk --xcode-version 17C529 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.arouma.app.uitests --output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/AroumaUITests --dependency-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests_dependency_info.dat --stringsdata-file /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftFileList --metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/Objects-normal/arm64/AroumaUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 09:54:45.501 appintentsmetadataprocessor[7606:24370] Starting appintentsmetadataprocessor export
+2026-12-26 09:54:45.502 appintentsmetadataprocessor[7606:24370] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/AroumaUITests --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Frameworks --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/PlugIns --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/SystemExtensions --scan-folder /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.7003.10.wDvsf1/Metal.xctoolchain --toolchain /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Info.plist --temp-dir-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/ssu --bundle-id com.arouma.app.uitests --product-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest --extracted-metadata-path /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Intermediates.noindex/Arouma.build/Debug-iphonesimulator/AroumaUITests.build/AroumaUITests.DependencyMetadataFileList --archive-ssu-assets
+2026-12-26 09:54:45.521 appintentsnltrainingprocessor[7612:24381] Parsing options for appintentsnltrainingprocessor
+2026-12-26 09:54:45.521 appintentsnltrainingprocessor[7612:24381] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /bin/mkdir -p /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app
+
+CopyAndPreserveArchs /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/AroumaUITests-Runner (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /Applications/Xcode_26.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/AroumaUITests-Runner -extract arm64
+
+CopyPlistFile /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Info.plist /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME AroumaUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.arouma.app.uitests.xctrunner --macro-expansion TESTPRODUCTNAME AroumaUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.arouma.app.uitests --copy-value UIDeviceFamily /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest/Info.plist --outdir /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app -- /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PkgInfo /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCUnit.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCTest.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    builtin-RegisterExecutionPolicyException /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest
+
+Touch /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest (in target 'AroumaUITests' from project 'Arouma')
+    cd /Users/runner/work/arouma-app/arouma-app
+    /usr/bin/touch -c /Users/runner/work/arouma-app/arouma-app/build/dd/Build/Products/Debug-iphonesimulator/AroumaUITests-Runner.app/PlugIns/AroumaUITests.xctest
+
+** TEST BUILD SUCCEEDED **
+
