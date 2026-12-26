@@ -92,6 +92,8 @@ struct TextReader {
             below = lines[(i + 1)...].prefix(3).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
             current = s
             next = ListMarks.next(lines, heads, after: i)
+            // the message of the app itself: «*الفهيد*», an empty line, «*مشاري*: سالم، خالد»
+            if reading.entries.isEmpty, i + 1 < lines.count, lines[i + 1].allSatisfy(\.isWhitespace), let n = boldTitle(s) { reading.familyName = reading.familyName ?? n; reading.skipped.append(SkippedLine(line: line, text: n, reason: .notNames)); continue }
             unsure = false; if places && i > end && (SpokenRemarks.isPlaceLine(raw, known) || SpokenRemarks.isDateLine(raw)) || SpokenWords.isTalk(s) || reading.entries.isEmpty && Letters.words(s) == ["سلام"] { reading.skipped.append(SkippedLine(line: line, text: Letters.clean(s), reason: .notNames)); continue }
             if sender != nil, case let w = Letters.words(s), w.count == 1, SpokenWords.chat.contains(w[0]), !known(w[0]) { skip(s, .notNames); continue }
             switch ArabicRemarks.closing(s, end: i >= end, titleWords: titleWords, known: known) {
@@ -104,6 +106,13 @@ struct TextReader {
             gap = s.allSatisfy(\.isWhitespace)
         }
         finishKin(); finish()
+    }
+    /// Not a first name, and not a name with his children below: that stays with the list.
+    private func boldTitle(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespaces), i = t.dropFirst().dropLast(), w = Letters.words(t)
+        guard t.count > 2, t.first == "*", t.last == "*", !i.contains(where: { $0 == "*" || $0 == ":" }), let b = below?.trimmingCharacters(in: .whitespaces), b.first == "*", b.contains("*:"), (1...4).contains(w.count) else { return nil }
+        guard !w.contains(where: { known($0) || Words.kids[$0] != nil || Words.turkishKid.contains($0) || Words.title.contains($0) }), !Letters.hasArabic(t) || w[0].hasPrefix("ال") else { return nil }
+        return Letters.clean(String(i))
     }
     /// "Adam, son of Nasir" and «آدم، ابن ناصر» say the same as without the comma.
     static func withoutCommaBeforeFather(_ s: String) -> String {

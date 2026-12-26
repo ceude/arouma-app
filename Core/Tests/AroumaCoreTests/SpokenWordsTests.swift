@@ -332,6 +332,17 @@ final class SpokenWordsTests: XCTestCase {
             ("اول واحد راشد\nثاني واحد فهد\nوابوهم: حمد", "حمد(راشد,فهد)", 0, 0)
         ])
     }
+    /// The bold first line of the app's own message is the family; a bold name above his children is their father.
+    func testBoldFirstLine() {
+        for (t, tree, title) in [("*الفهيد*\n\n*مشاري*: سالم، خالد\n*سالم بن مشاري*: فهد", "مشاري(سالم(فهد),خالد)", "الفهيد"), ("*Korkmazgil*\n\n*Hasan*: Ali, Veli", "Hasan(Ali,Veli)", "Korkmazgil")] {
+            let r = read(t); XCTAssertEqual(shape(r.family), tree); XCTAssertTrue(r.proposal.questions.isEmpty, t); XCTAssertEqual(r.proposal.suggestedFamilyName, title)
+        }
+        all([
+            ("*ناصر*\n- راشد\n- خالد", "ناصر(راشد,خالد)", 0, 0),
+            ("*سالم*\n\n*سالم*: راشد، خالد", "سالم(راشد,خالد)", 0, 0),
+            ("*سالم*\n\n*راشد*: علي، فهد", "راشد(علي,فهد)", 1, 0)
+        ])
+    }
     /// What is really open is asked, and both fathers are offered.
     func testOpenCasesAreAsked() {
         question("راشد\nالابن الأول: سالم\nعياله: علي\nالابن الثاني: ناصر\nعياله: فهد\nالبنت: هند", ["هند"], 2)
