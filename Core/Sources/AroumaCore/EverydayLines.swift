@@ -99,9 +99,24 @@ extension TextReader {
         func isCount(_ i: Int) -> Bool { i < t.count && (t[i].isNumber || t[i].isWord && (TurkishWords.numbers[t[i].key] != nil || SpokenWords.counts.contains(t[i].key))) }
         // "İdris Kaptan'ın 3 hanımdan 8 çocuğu var"
         if let i = t.indices.dropFirst().first(where: { t[$0].isWord && ["hanimdan", "esten", "esinden", "karidan", "evlilikten", "evliliginden"].contains(t[$0].key) && isCount($0 - 1) }), i > 1, t[i - 2].isWord { t.removeSubrange((i - 1)...i) }
+        // «وعندي أخوين سعد وفهد وأخت وحدة هيا»
+        for i in t.indices.reversed() where i + 2 < t.count && t[i].isWord && ["عندي", "وعندي", "لي", "ولي"].contains(t[i].key) {
+            var j = i + 1; while isCount(j) { j += 1 }
+            guard j + 1 < t.count, t[j].isWord, let r = ["اخوين": "اخواني", "اخوان": "اخواني", "اخوه": "اخواني", "خوان": "اخواني", "اخ": "اخوي", "اخو": "اخوي", "اخت": "اختي", "اختين": "خواتي", "اخوات": "خواتي", "خوات": "خواتي", "عمين": "عمامي", "عمام": "عمامي", "اعمام": "عمامي"][t[j].key] else { continue }
+            let and = t[i].key.first == "و"; var e = j + 1; if e < t.count, ["وحده", "واحده", "واحد"].contains(t[e].key) { e += 1 }
+            if e < t.count, t[e].isWord || t[e].isColon { t.replaceSubrange(i..<e, with: [word((and ? "و" : "") + r)]) }
+        }
+        for i in t.indices.dropLast(2).reversed() where t[i].isWord && ["واخت", "واخ", "واخو", "اخت", "اخ"].contains(t[i].key) && ["وحده", "واحده", "واحد"].contains(t[i + 1].key) && t[i + 2].isWord { t.replaceSubrange(i...(i + 1), with: [word((t[i].key.first == "و" ? "و" : "") + (t[i].key.hasSuffix("خت") ? "اختي" : "اخوي"))]) }
+        // «إخواتي سعيد وعلي»: brothers, as it is said in Egypt
+        for i in t.indices.dropLast() where t[i].isWord && ["اخواتي", "واخواتي"].contains(t[i].key) && t[(i + 1)...].first(where: \.isWord).map({ KnownNames.isKnown($0.key) && !KnownNames.isFemale($0.key) }) ?? false { t[i] = word(t[i].key.first == "و" ? "واخواني" : "اخواني") }
+        // «أبوي اسمه خالد», «وولدي اسمه فهد»
+        for i in t.indices.dropFirst().dropLast().reversed() where t[i].isWord && ["اسمه", "اسمها", "واسمه", "واسمها"].contains(t[i].key) && t[i - 1].isWord && t[i + 1].isWord {
+            let k = t[i - 1].key, bare = k.first == "و" ? String(k.dropFirst()) : k
+            if SpokenWords.mine[k] != nil || SpokenWords.mine[bare] != nil || ["ولدي", "ابني", "بنتي", "ابنتي", "زوجتي", "حرمتي"].contains(bare) || SpokenWords.ours.contains(bare) { t.remove(at: i) }
+        }
         // «جدي الكبير اسمه عيد، جاب عبدالله ومبارك»
         if t.count > 2, let i = t.indices.prefix(4).dropFirst().first(where: { t[$0].key == "اسمه" }), i + 1 < t.count, t[i + 1].isWord, SpokenWords.founder.contains(t[0].key), t[1..<i].allSatisfy({ SpokenWords.rank.contains($0.key) }) { t.remove(at: i) }
-        for i in t.indices.dropFirst(2).dropLast().reversed() where t[i].isWord && ["جاب", "وجاب", "انجب", "وانجب"].contains(t[i].key) && t[i + 1].isWord && t[i - 1].isSeparator && t[i - 2].isWord && !{ if case .stop = $0.kind { return true }; return false }(t[i - 1]) { t.remove(at: i - 1); break }
+        for i in t.indices.dropFirst(2).dropLast().reversed() where t[i].isWord && ["جاب", "وجاب", "انجب", "وانجب"].contains(t[i].key) && t[i + 1].isWord && t[i + 1].key != "الله" && t[i - 1].isSeparator && t[i - 2].isWord && !{ if case .stop = $0.kind { return true }; return false }(t[i - 1]) { t.remove(at: i - 1); break }
         // "onun da oğlu Mete var"
         if t.count > 3, let l = t.lastIndex(where: \.isWord), l > 2, l + 2 >= t.count, ["var", "vardi", "vardir"].contains(t[l].key), t[l - 1].isWord, ["oglu", "kizi", "cocugu"].contains(t[l - 2].key), !TurkishWords.kid.contains(t[l - 1].key), !isCount(l - 1) { t.remove(at: l) }
         // «محمد: ٣ عيال»

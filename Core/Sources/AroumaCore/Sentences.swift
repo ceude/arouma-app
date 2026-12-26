@@ -30,19 +30,39 @@ extension TextReader {
         }
         return t
     }
-    /// «عمي ناصر عنده فيصل وتركي، وعمي سعد ما تزوج، وابوي خالد عنده ماجد»: my people on one line, each with his children, as if everybody had a line of his own.
-    func myPeople(_ s: String) -> [String]? {
-        guard s.count < 1500, Letters.hasArabic(s) else { return nil }
+    /// Sentences of which one says that somebody has no children.
+    func ownSentences(_ s: String) -> [String]? {
+        guard s.count < 1500, Letters.hasArabic(s), s.contains(".") else { return nil }
         // «… عبدالله عياله عيد وفهد. مبارك ما جاه عيال. دخيل عنده عيد»: not a son of عبدالله
         let q = s.split(separator: ".").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if q.count > 1, q.allSatisfy({ $0.contains(" ") }), q.dropFirst().contains(where: { let w = Letters.words($0); return w.count > 2 && known(Letters.key(w[0])) && ["ما", "لم", "ليس", "ماله", "مالها", "بدون"].contains(w[1]) }) { return q }
-        if s.contains(":") { return nil }
+        return nil
+    }
+    /// «عمي ناصر عنده فيصل وتركي، وعمي سعد ما تزوج، وابوي خالد عنده ماجد»: my people on one line, each with his children, as if everybody had a line of his own.
+    func myPeople(_ s: String) -> [String]? {
+        guard s.count < 1500, Letters.hasArabic(s) else { return nil }
         func opens(_ x: Substring) -> (and: Bool, hit: Bool) {
             let w = Letters.words(String(x.prefix(60))); guard w.count > 1, known(Letters.key(w[1])) else { return (false, false) }
             return SpokenWords.mine[w[0]] != nil ? (false, true) : (true, w[0].first == "و" && SpokenWords.mine[String(w[0].dropFirst())] != nil)
         }
         let p = s.split(whereSeparator: { "،,؛;.".contains($0) }).map { $0.drop(while: \.isWhitespace) }.filter { !$0.isEmpty }
-        guard p.count > 1, opens(p[0]).hit, p.dropFirst().contains(where: { opens($0).hit }), Letters.words(s).contains(where: { Words.kids[$0] != nil }) else { return nil }
+        // «أبوي محمد وأمي نورة وعندي أخوين سعد وفهد وأنا ناصر وعيالي محمد وسارة»: no comma at all
+        let colon = s.contains(":"), sign = s.split(separator: " ").firstIndex { $0.contains(":") } ?? Int.max
+        if !s.contains(where: \.isNewline), p.count == 1 || colon && !s.split(separator: ":")[0].contains(where: { "،,؛;.".contains($0) }) {
+            let w = s.split(separator: " ").map(String.init), k = w.map { Letters.words($0).first ?? "" }
+            let have = ["عندي", "لي"], me = ["انا", "عيالي", "اولادي"]
+            func role(_ i: Int) -> Bool {
+                guard i + 1 < w.count, k[i].first == "و" else { return false }
+                let b = String(k[i].dropFirst())
+                return SpokenWords.mine[b] != nil || SpokenWords.ours.contains(b) || (have + me).contains(b) || ["اخت", "اخ"].contains(b) && ["وحده", "واحده", "واحد"].contains(k[i + 1])
+            }
+            let cuts = k.indices.dropFirst().filter(role)
+            guard !cuts.isEmpty, cuts.last! < sign, k.count > 1, SpokenWords.mine[k[0]] != nil || SpokenWords.ours.contains(k[0]) || (have + me).contains(k[0]) || k[0] == "اسمي" else { return nil }
+            // «أبوي خالد وعمي سعد» alone is read as it is
+            guard cuts.count > 1 || cuts.contains(where: { have.contains(String(k[$0].dropFirst())) }) else { return nil }
+            return zip([0] + cuts, cuts + [w.count]).map { a, b in w[a..<b].enumerated().map { $0 == 0 && a > 0 ? String($1.dropFirst()) : $1 }.joined(separator: " ") }
+        }
+        guard p.count > 1, !colon, opens(p[0]).hit, p.dropFirst().contains(where: { opens($0).hit }), Letters.words(s).contains(where: { Words.kids[$0] != nil }) else { return nil }
         var o = [String(p[0])]; for x in p.dropFirst() { let h = opens(x); if h.hit { o.append(String(h.and ? x.dropFirst() : x)) } else { o[o.count - 1] += "، " + x } }
         return o.count > 1 ? o : nil
     }

@@ -340,7 +340,7 @@ struct TextReader {
 
     // MARK: 4. one line
     mutating func read(line s: String) {
-        if let p = myPeople(s) { p.forEach { read(line: $0) }; return }
+        if let p = ownSentences(s) ?? myPeople(s) { p.forEach { read(line: $0) }; return }
         if generationLine(s) { return }
         var m: Mark; (m, doubtful) = marks.meant(Mark(s), s, line - 1) { o in stack.first { $0.style == o || $0.entry >= 0 }?.style == o }
         if labelLine(m, s) || belowBranch(m, s) || branchLine(m, s) { return }

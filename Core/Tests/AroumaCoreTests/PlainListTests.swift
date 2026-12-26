@@ -260,6 +260,213 @@ final class PlainListTests: XCTestCase {
         ])
     }
 
+    /// Spoken and unusual ones, written later.
+    func testSpokenArabic1() {
+        check(.ar, [
+            ("السلام عليكم\nهذي أسماء العايلة\nجدنا الكبير مرزوق رحمه الله\nخلف ثلاثة: عوض وعايض ومعيض\nعوض عنده مرزوق وسالم وبنت اسمها جواهر\nعايض ما عنده عيال\nمعيض عنده ولد واحد عوض\nمرزوق ولد عوض عنده تركي ومشاري", "مرزوق(عوض(مرزوق(تركي,مشاري),سالم,جواهر♀),عايض,معيض(عوض))", 0, 2),
+            ("عائلة الشمري\nمشعل\n  نواف\n    مشعل\n    فواز\n  ممدوح\n    نواف\n    عبدالعزيز", "مشعل(نواف(مشعل,فواز),ممدوح(نواف,عبدالعزيز))", 0, 1),
+            ("١. حميد بن راشد\nأولاده: راشد، سيف، محمد (متوفي)\n٢. راشد بن حميد\nأولاده: حميد، عبدالله\n٣. سيف بن حميد\nأولاده: حميد، ماجد، موزة", "راشد(حميد(راشد(حميد,عبدالله),سيف(حميد,ماجد,موزة♀),محمد))", 0, 0),
+            ("انا اسمي طلال وابوي بندر وجدي طلال وعمامي سعود وفيصل واخواني عبدالله ونايف واختي لطيفة\nسعود عنده طلال وبدر", "طلال(بندر(طلال,عبدالله,نايف,لطيفة♀),سعود(طلال,بدر),فيصل)", 0, 0),
+            ("يعقوب يوسف العنزي\nأبناءه\nيوسف\nداوود\nصالح\nأبناء يوسف\nيعقوب\nعيسى\nأبناء داوود\nيعقوب", "يوسف(يعقوب(يوسف(يعقوب,عيسى),داوود(يعقوب),صالح))", 0, 0),
+            ("جدنا الكبير مرزوق\nخلف ثلاثة: عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("مرزوق\nخلف ثلاثة: عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("مرزوق\nخلف ثلاثة عيال: عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("مرزوق خلف عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("مرزوق خلف ثلاثة عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("مرزوق عنده ثلاثة: عوض وعايض ومعيض", "مرزوق(عوض,عايض,معيض)", 0, 0),
+            ("يعقوب يوسف العنزي\nأبناؤه\nيوسف\nداوود", "يوسف(يعقوب(يوسف,داوود))", 0, 0),
+            ("يعقوب يوسف العنزي\nأبناؤه:\nيوسف\nداوود", "يوسف(يعقوب(يوسف,داوود))", 0, 0),
+            ("يعقوب\nأبناءه\nيوسف\nداوود", "يعقوب(يوسف,داوود)", 0, 0),
+            ("يعقوب يوسف العنزي\nأبناؤه: يوسف، داوود", "يوسف(يعقوب(يوسف,داوود))", 0, 0),
+            ("احنا اربع اخوان: طلال ونايف وبدر وانا فهد\nابونا سعد", "سعد(طلال,نايف,بدر,فهد)", 0, 0),
+            ("أبوي سعد\nاحنا اربعة: طلال ونايف وبدر وفهد", "سعد(طلال,نايف,بدر,فهد)", 0, 0),
+            ("رأس العائلة: سعد\nأبناؤه: فهد، بدر", "سعد(فهد,بدر)", 0, 0),
+            ("المؤسس: سعد\nأبناؤه: فهد، بدر", "سعد(فهد,بدر)", 0, 0),
+            ("سعد\nأكبرهم فهد ثم بدر ثم ناصر", "سعد(فهد,بدر,ناصر)", 0, 0),
+            ("سالم محمد\nأبناؤه: خالد، راشد", "محمد(سالم(خالد,راشد))", 0, 0),
+            ("سعد محمد فهد\nعياله: خالد، راشد", "فهد(محمد(سعد(خالد,راشد)))", 0, 0),
+            ("سعد العتيبي\nأبناؤه: خالد، راشد", "سعد(خالد,راشد)", 0, 0),
+            ("أبوي سعد\nاخواني: طلال ونايف", "سعد(طلال,نايف)", 0, 0),
+            ("أبوي سعد\nاخواني طلال ونايف وبدر", "سعد(طلال,نايف,بدر)", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenArabic2() {
+        check(.ar, [
+            ("اخواني طلال ونايف وبدر\nأبوي سعد", "سعد(طلال,نايف,بدر)", 0, 0),
+            ("ابونا سعد", "سعد", 0, 0),
+            ("ابونا سعد واعمامنا فهد وبدر وجدنا ناصر", "ناصر(سعد,فهد,بدر)", 0, 0),
+            ("سعد\nأكبرهم فهد، بدر، ناصر", "سعد(فهد,بدر,ناصر)", 0, 0),
+            ("سعد\nالأكبر فهد ثم بدر", "سعد(فهد,بدر)", 0, 0),
+            ("سعد\nعياله ثلاثة\nأكبرهم فهد ثم بدر ثم ناصر", "سعد(فهد,بدر,ناصر)", 0, 0),
+            ("سعد\nعياله: فهد، بدر\nأكبرهم فهد", "سعد(فهد,بدر)", 0, 0),
+            ("مؤسس العائلة: سعد\nأبناؤه: فهد، بدر", "سعد(فهد,بدر)", 0, 0),
+            ("جد العائلة: سعد\nأبناؤه: فهد، بدر", "سعد(فهد,بدر)", 0, 0),
+            ("هلا والله هذي شجرتنا\nالجد الأول: دغيم\nابنه الوحيد: فلاح\nفلاح جاب ٤ عيال: دغيم، مطلق، بندر، سعود\nدغيم توفى صغير\nمطلق عياله فلاح وعبدالإله\nبندر عنده بس بنات: ريم ولمى\nسعود عنده فلاح", "دغيم(فلاح(دغيم,مطلق(فلاح,عبدالإله),بندر(ريم♀,لمى♀),سعود(فلاح)))", 0, 1),
+            ("آل بو ناصر\nناصر بن علي بن ناصر\nأبناؤه خمسة\n1 علي\n2 حسين\n3 جاسم\n4 عباس\n5 زينب\nعلي بن ناصر\nأبناؤه\n1 ناصر\n2 محمود", "ناصر(علي(ناصر(علي(ناصر,محمود),حسين,جاسم,عباس,زينب♀)))", 0, 1),
+            ("جدي محمد عنده زوجتين\nمن الأولى: خالد وعلي\nمن الثانية: سلمان ومنى\nخالد عنده محمد\nعلي عنده محمد وسارة", "محمد(خالد(محمد),علي(محمد,سارة♀),سلمان,منى♀)", 0, 0),
+            ("سالم المري\n  ├ حمد\n  │   ├ سالم\n  │   └ جابر\n  └ راشد\n      └ سالم", "سالم المري(حمد(سالم,جابر),راشد(سالم))", 0, 0),
+            ("عمي ناصر عنده فيصل وتركي، وعمي سعد ما تزوج، وابوي خالد عنده انا ماجد واخوي ناصر واختي العنود، وجدي ناصر بن فيصل", "فيصل(ناصر(ناصر(فيصل,تركي),سعد,خالد(ماجد,ناصر,العنود♀)))", 0, 0),
+            ("عمر بن سالم الكثيري\nأبناؤه: سالم وأحمد وعوض\nسالم بن عمر خلف: عمر وعبدالله\nأحمد بن عمر خلف: عمر", "سالم(عمر(سالم(عمر,عبدالله),أحمد(عمر),عوض))", 0, 0),
+            ("عمر بن سالم\nأبناؤه: سالم وأحمد وعوض\nسالم بن عمر عياله: عمر وعبدالله", "سالم(عمر(سالم(عمر,عبدالله),أحمد,عوض))", 0, 0),
+            ("عمر بن سالم\nأبناؤه: سالم وأحمد وعوض\nسالم بن عمر: عمر وعبدالله", "سالم(عمر(سالم(عمر,عبدالله),أحمد,عوض))", 0, 0),
+            ("محمد - ٣ عيال\n١- سالم\n٢- علي العم", "محمد(سالم,علي العم)", 0, 0),
+            ("سالم خلف\nمطر\nراشد\n\nسيف خلف\nسالم\nمطر", "سيف(سالم(مطر,راشد),مطر)", 0, 0),
+            ("محمد: ٣ عيال\n١- سالم: محمد، علي\n٢- علي", "محمد(سالم(محمد,علي),علي)", 0, 0),
+            ("محمد - ٣ عيال\n١- سالم\n٢- علي", "محمد(سالم,علي)", 0, 0),
+            ("محمد عنده ٣ عيال\n١- سالم - عياله محمد، علي\n٢- علي", "محمد(سالم(محمد,علي),علي)", 0, 0),
+            ("جدنا الكبير: مطر بن سالم\nخلف ٣ عيال و بنتين\nسالم ، سيف ، عبيد ، موزة ، عوشة", "سالم(مطر(سالم,سيف,عبيد,موزة♀,عوشة♀))", 0, 0),
+            ("محمد - ٣ عيال\nسالم\nعلي", "محمد(سالم,علي)", 0, 0),
+            ("محمد: ثلاثة أبناء\nسالم\nعلي", "محمد(سالم,علي)", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenArabic3() {
+        check(.ar, [
+            ("عمي ناصر عنده فيصل وتركي\nوعمي سعد ما تزوج\nوابوي خالد عنده انا ماجد واخوي ناصر واختي العنود\nوجدي ناصر بن فيصل", "فيصل(ناصر(ناصر(فيصل,تركي),سعد,خالد(ماجد,ناصر,العنود♀)))", 0, 0),
+            ("سعد\nالبنات: عوشة، موزة، شما، ميثاء، حصة، شيخة، عفراء، مهرة، روضة، علياء، اليازية، غاية، سلامة، ظبية، ميرة، قماشة، موضي، نوف، العنود، الجازي، وضحى", "سعد(عوشة♀,موزة♀,شما♀,ميثاء♀,حصة♀,شيخة♀,عفراء♀,مهرة♀,روضة♀,علياء♀,اليازية♀,غاية♀,سلامة♀,ظبية♀,ميرة♀,قماشة♀,موضي♀,نوف♀,العنود♀,الجازي♀,وضحى♀)", 0, 0),
+            ("سعد\nعياله: عوشة، موزة، شما، ميثاء، حصة، شيخة، عفراء، مهرة، روضة، علياء، اليازية، غاية، سلامة، ظبية، ميرة، قماشة، موضي، نوف، العنود، الجازي، وضحى، بخيتة، مزنة، غزيل، شريفة، دلال، هيلة، منيرة، لولوة، سبيكة، طيبة، بدرية، غنيمة، نورية، أبرار، دانة، شوق، فجر، عوشه، اليازيه، ريانة، جود، لمار، لين، جوري، ترف، وجدان، بشاير، غلا، رهف، شهد، ديمة، العاتي، مشاعل، سارة", "سعد(عوشة♀,موزة♀,شما♀,ميثاء♀,حصة♀,شيخة♀,عفراء♀,مهرة♀,روضة♀,علياء♀,اليازية♀,غاية♀,سلامة,ظبية♀,ميرة♀,قماشة♀,موضي♀,نوف♀,العنود♀,الجازي♀,وضحى♀,بخيتة♀,مزنة♀,غزيل♀,شريفة♀,دلال♀,هيلة♀,منيرة♀,لولوة♀,سبيكة♀,طيبة♀,بدرية♀,غنيمة♀,نورية♀,أبرار♀,دانة♀,شوق♀,فجر♀,ريانة♀,جود,لمار♀,لين♀,جوري♀,ترف♀,وجدان♀,بشاير♀,غلا♀,رهف♀,شهد♀,ديمة♀,العاتي,مشاعل♀,سارة♀)", 2, 0),
+            ("جدي سعد عياله فهد وناصر وبدر\nابوي فهد\nعمي ناصر عنده سعد", "سعد(فهد,ناصر(سعد),بدر)", 0, 0),
+            ("سعد", "سعد", 0, 0),
+            ("السلام عليكم ورحمة الله وبركاته\nكيف حالكم يا أهلي\nهذي شجرة العايلة حسب ما قال لي أبوي الله يطول بعمره\n\nجدنا الكبير: مطر بن سالم\nخلف ٣ عيال و بنتين\nسالم ، سيف ، عبيد ، موزة ، عوشة\n\nسالم الله يرحمه خلف\nمطر\nراشد\nحمد\n\nسيف خلف\nسالم\nمطر\n\nعبيد ما خلف عيال\n\nمطر بن سالم خلف\nسالم\nسعيد\n\nراشد بن سالم خلف\nسالم\nموزة", "سالم(مطر(سالم(مطر,راشد(سالم,موزة♀),حمد),سيف(سالم,مطر),عبيد,موزة♀,عوشة♀))", 1, 3),
+            ("عيال خلف\nنواف\nعايد\nعيال نواف\nخلف\nعيال عايد\nخلف", "خلف(نواف(خلف),عايد(خلف))", 0, 0),
+            ("هذي شجرة بيت العم سلطان\nسلطان بن خالد\n١- خالد (٣ أولاد: سلطان، فهد، ناصر)\n٢- عبدالله (ولدين: سلطان، خالد)\n٣- نوف", "خالد(سلطان(خالد(سلطان,فهد,ناصر),عبدالله(سلطان,خالد),نوف♀))", 0, 1),
+            ("الاسم: حمد\nالأب: سالم\nالجد: حمد\nالإخوان: راشد، سعيد\nالأولاد: سالم، مايد\nالأعمام: خليفة، محمد", "حمد(سالم(حمد(سالم,مايد),راشد,سعيد),خليفة,محمد)", 0, 0),
+            ("جدي الكبير اسمه عيد، جاب عبدالله ومبارك ودخيل. عبدالله عياله عيد وفهد. مبارك ما جاه عيال. دخيل عنده عيد ومبارك وبنتين هيفاء وريم.", "عيد(عبدالله(عيد,فهد),مبارك,دخيل(عيد,مبارك,هيفاء♀,ريم♀))", 0, 0),
+            ("من نسل محمد بن حمد:\nحمد وله محمد وعلي\nراشد وله محمد\nسالم توفي صغيرا\nأحمد وله محمد وحمد وخليفة", "حمد(محمد(حمد(محمد,علي),راشد(محمد),سالم,أحمد(محمد,حمد,خليفة)))", 0, 0),
+            ("أحفاد جدي صالح رحمه الله من ابنه إبراهيم: صالح، ياسر، عمر\nومن ابنه عبدالعزيز: صالح، ريان\nومن بنته نورة: فيصل", "صالح(إبراهيم(صالح,ياسر,عمر),عبدالعزيز(صالح,ريان),نورة♀(فيصل))", 0, 0),
+            ("مبارك الدوسري - توفي ١٤٠٠\n|-- دوسري\n|   |-- مبارك\n|   |-- سعد\n|-- محمد - ت ١٤٣٠\n    |-- مبارك", "مبارك الدوسري(دوسري(مبارك,سعد),محمد(مبارك))", 0, 0),
+            ("جدي الكبير اسمه عيد، جاب عبدالله ومبارك ودخيل\nعبدالله عياله عيد وفهد\nدخيل عنده عيد ومبارك وبنتين هيفاء وريم", "عيد(عبدالله(عيد,فهد),مبارك,دخيل(عيد,مبارك,هيفاء♀,ريم♀))", 0, 0),
+            ("جدي عبدالله\nأبوي خالد\nأنا عبدالله", "عبدالله(خالد(عبدالله))", 0, 0),
+            ("جدي اسمه عبدالله\nأبوي اسمه خالد\nوعمي اسمه سعود\nوأنا اسمي عبدالله\nوولدي اسمه خالد", "عبدالله(خالد(عبدالله(خالد)),سعود)", 0, 0),
+            ("جدي اسمه سالم\nأبوي اسمه خالد\nوأنا اسمي عبدالله", "سالم(خالد(عبدالله))", 0, 0),
+            ("أبوي اسمه خالد\nوجدي اسمه عبدالله\nوأنا اسمي عبدالله", "عبدالله(خالد(عبدالله))", 0, 0),
+            ("أبوي اسمه خالد\nوأنا اسمي عبدالله", "خالد(عبدالله)", 0, 0),
+            ("عيال راشد: خلف الله، ضيف الله، جاب الله", "راشد(خلف الله,ضيف الله,جاب الله)", 0, 0),
+            ("أبوي اسمه خالد وجدي اسمه عبدالله وعندي ولد اسمه فهد وبنت اسمها نورة", "عبدالله(خالد)", 1, 0),
+            ("أنا عبدالله\nعندي ولد اسمه فهد وبنت اسمها نورة\nأبوي خالد", "خالد(عبدالله(فهد,نورة♀))", 0, 0),
+            ("اسمي خالد وولدي اسمه فهد", "خالد(فهد)", 0, 0),
+            ("أبوي خالد\nأنا عبدالله\nولدي فهد\nبنتي نورة", "خالد(عبدالله(فهد,نورة♀))", 0, 0),
+            ("أبويا اسمه محمد وجدي أحمد وإخواتي سعيد وعلي", "أحمد(محمد(سعيد,علي))", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenArabic4() {
+        check(.ar, [
+            ("والدي محمد رحمه الله\nوالدتي نورة\nأنا سعد وإخواني فهد وناصر وأختي هيا\nأولادي محمد وعبدالله", "محمد(سعد(محمد,عبدالله),فهد,ناصر,هيا♀)", 0, 0),
+            ("أبوي محمد وأمي نورة وعندي أخوين سعد وفهد وأخت وحدة هيا وأنا ناصر وعيالي محمد وسارة", "محمد(سعد,فهد,هيا♀,ناصر(محمد,سارة♀))", 0, 0),
+            ("أبوي محمد\nوعندي أخوين سعد وفهد وأخت وحدة هيا\nوأنا ناصر وعيالي محمد وسارة", "محمد(سعد,فهد,هيا♀,ناصر(محمد,سارة♀))", 0, 0),
+            ("أبوي محمد وعندي أخ واحد سعد", "محمد(سعد)", 0, 0),
+            ("أنا ناصر ولي ثلاث أخوات: نورة وهيا وريم\nأبوي سعد", "سعد(ناصر,نورة♀,هيا♀,ريم♀)", 0, 0),
+            ("أبويا محمد\nإخواتي سعيد وعلي ومنى\nأنا أحمد", "محمد(سعيد,علي,منى♀,أحمد)", 0, 0),
+            ("أبوي سعد\nأخواتي نورة وهيا وريم\nأنا ناصر", "سعد(نورة♀,هيا♀,ريم♀,ناصر)", 0, 0),
+            ("أنا ناصر وعندي أولاد: سعد، فهد، نورة\nأبوي سعد", "سعد(ناصر(سعد,فهد,نورة♀))", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenTurkish1() {
+        check(.tr, [
+            ("Merhaba, bizim aile şöyle:\nEn büyük dedemiz Halil İbrahim Aksoy\n4 çocuğu var: Mustafa, Ömer, Zeliha, Fadime\nMustafa'nın 2 oğlu: Halil, Yusuf\nÖmer'in çocukları Halil İbrahim ile Sultan\nZeliha evlenmedi\nFadime'nin oğlu Bekir", "Halil İbrahim Aksoy(Mustafa(Halil,Yusuf),Ömer(Halil İbrahim,Sultan),Zeliha♀,Fadime♀(Bekir))", 0, 1),
+            ("Dedemin adı Rasim. 3 oğlu var. En büyüğü Nihat sonra Cevat sonra Fikret. Nihat'ın Rasim ve Elif diye iki çocuğu var. Cevat'ın çocuğu olmadı. Fikret'in kızları Buse, Beyza.", "Rasim(Nihat(Rasim,Elif♀),Cevat,Fikret(Buse♀,Beyza♀))", 0, 0),
+            ("Osman Yıldız\n -Hasan Yıldız\n   -Osman Yıldız\n   -Zehra Yıldız (Kara)\n -Hüseyin Yıldız\n   -Ali Yıldız", "Osman Yıldız(Hasan Yıldız(Osman Yıldız,Zehra Yıldız♀),Hüseyin Yıldız(Ali Yıldız))", 0, 0),
+            ("babam selahattin annem hatice biz 4 kardeşiz: murat, serkan, ayla, ben (tolga). muratın kızı ela. serkanın oğulları kaan ve selahattin. dedem kadir", "Kadir(Selahattin(Murat(Ela♀),Serkan(Kaan,Selahattin),Ayla♀,Tolga))", 0, 0),
+            ("Kök: Şükrü\nŞükrü -> Ahmet, Mehmet\nAhmet -> Şükrü, Selma\nMehmet -> Derya", "Şükrü(Ahmet(Şükrü,Selma♀),Mehmet(Derya))", 0, 0),
+            ("İbrahim (1890 - 1965)\n  Mehmet Ali (1920 - 1999)\n    İbrahim (1950)\n      Mehmet Ali (1980)\n  Hatice (1925 - 2010)", "İbrahim(Mehmet Ali(İbrahim(Mehmet Ali)),Hatice♀)", 0, 0),
+            ("Dedemin adı Rasim. 3 oğlu var. En büyüğü Nihat sonra Cevat sonra Fikret.", "Rasim(Nihat,Cevat,Fikret)", 0, 0),
+            ("Dedem Rasim\nEn büyüğü Nihat, sonra Cevat, sonra Fikret", "Rasim(Nihat,Cevat,Fikret)", 0, 0),
+            ("Dedem Rasim. Çocukları Nihat, Cevat.\nNihat'ın Rasim ve Elif diye iki çocuğu var.", "Rasim(Nihat(Rasim,Elif♀),Cevat)", 0, 0),
+            ("Dedem Rasim. Çocukları Nihat, Cevat.\nCevat'ın çocuğu olmadı.", "Rasim(Nihat,Cevat)", 0, 0),
+            ("Dedem Rasim. Çocukları Nihat, Cevat.\nCevat'ın çocuğu yok.", "Rasim(Nihat,Cevat)", 0, 0),
+            ("babam selahattin\nbiz 4 kardeşiz: murat, serkan, ayla, ben (tolga)", "Selahattin(Murat,Serkan,Ayla♀,Tolga)", 0, 0),
+            ("babam selahattin\nbiz dört kardeşiz murat, serkan, ayla ve ben", "Selahattin(Murat,Serkan,Ayla♀)", 0, 1),
+            ("babam selahattin annem hatice\nkardeşlerim murat, serkan, ayla", "Selahattin(Murat,Serkan,Ayla♀)", 0, 0),
+            ("babam selahattin annem hatice kardeşlerim murat, serkan, ayla dedem kadir", "Kadir(Selahattin(Murat,Serkan,Ayla♀))", 0, 0),
+            ("babam selahattin annem hatice dedem kadir", "Kadir(Selahattin)", 0, 1),
+            ("Kök: Şükrü\nŞükrü -> Ahmet, Mehmet", "Şükrü(Ahmet,Mehmet)", 0, 0),
+            ("En büyük dede: Şükrü\nÇocukları: Ahmet, Mehmet", "Şükrü(Ahmet,Mehmet)", 0, 0),
+            ("Babamız Selahattin, dedemiz Kadir, amcalarımız Ali ve Veli", "Kadir(Selahattin,Ali,Veli)", 0, 0),
+            ("Babamız Selahattin\nAnnemiz Hatice\nBiz: Murat, Serkan, Tolga", "Selahattin(Murat,Serkan,Tolga)", 0, 0),
+            ("Dedemiz Kadir\nBabamız Selahattin\nKardeşlerimiz Murat, Serkan", "Kadir(Selahattin(Murat,Serkan))", 0, 0),
+            ("Ailenin büyüğü: Şükrü\nÇocukları: Ahmet, Mehmet", "Şükrü(Ahmet,Mehmet)", 0, 0),
+            ("Aile reisi: Şükrü\nÇocukları: Ahmet, Mehmet", "Şükrü(Ahmet,Mehmet)", 0, 0),
+            ("Selam kuzenler, listeyi yazıyorum eksik varsa söyleyin\nHacı Mehmet dede - 5 çocuk\n1) İsmail (rahmetli) - çocukları Mehmet, Fatma\n2) Rıza - çocuğu yok\n3) Hatice - oğlu Cemil\n4) Osman amca - Mehmet, Ayşegül, Tarık\n5) Emine hala - bekar", "Hacı Mehmet(İsmail(Mehmet,Fatma♀),Rıza,Hatice♀(Cemil),Osman(Mehmet,Ayşegül♀,Tarık),Emine♀)", 0, 1),
+            ("Dedem Arif, babaannem Naciye. Onların Sami, Hulusi ve Neriman isimli üç çocukları olmuş. Babam Sami. Amcam Hulusi'nin iki oğlu var; Arif ve Onur. Halam Neriman'ın kızı Pelin.", "Arif(Sami,Hulusi(Arif,Onur),Neriman♀(Pelin♀))", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenTurkish2() {
+        check(.tr, [
+            ("Veysel Kaplan'ın çocukları:\nDurmuş, Satılmış, Döne\n\nDurmuş Kaplan'ın çocukları:\nVeysel, İlknur\n\nSatılmış Kaplan'ın çocukları:\nVeysel, Emrah, Döne", "Veysel Kaplan(Durmuş(Veysel,İlknur♀),Satılmış(Veysel,Emrah,Döne♀),Döne♀)", 0, 0),
+            ("Ramazan + Hanife\n  Bayram + Songül\n    Ramazan\n    Hanife\n  Kurban + Nurten\n    Bayram", "Ramazan(Bayram(Ramazan,Hanife♀),Kurban(Bayram))", 0, 3),
+            ("1. nesil Yunus\n2. nesil Hamza, Davut\n3. nesil Yunus (Hamza oğlu), Sare (Hamza kızı), Yunus (Davut oğlu)", "Yunus(Hamza(Yunus,Sare♀),Davut(Yunus))", 0, 0),
+            ("Ben Cihan. Oğullarım Mete ve Yiğit. Babam Şeref, onun babası Mete. Dedem Mete'nin öbür oğlu Şevket, onun da oğlu Mete var.", "Mete(Şeref(Cihan(Mete,Yiğit)),Şevket(Mete))", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail\n2) Rıza", "Mehmet(İsmail,Rıza)", 0, 0),
+            ("Mehmet - 5 çocuk\n1) İsmail\n2) Rıza", "Mehmet(İsmail,Rıza)", 0, 0),
+            ("Hacı Mehmet: 5 çocuk\n1) İsmail\n2) Rıza", "Hacı Mehmet(İsmail,Rıza)", 0, 0),
+            ("Mehmet dede: 5 çocuk\n1) İsmail\n2) Rıza", "Mehmet(İsmail,Rıza)", 0, 0),
+            ("Dedem Arif. Dedemin Sami, Hulusi ve Neriman isimli üç çocuğu olmuş.", "Arif(Sami,Hulusi,Neriman♀)", 0, 0),
+            ("Dedem Arif. Sami, Hulusi ve Neriman isimli üç çocukları olmuş.", "Arif(Sami,Hulusi,Neriman♀)", 0, 0),
+            ("Mete'nin oğlu Şeref. Mete'nin diğer oğlu Şevket, onun da oğlu Mete var.", "Mete(Şeref,Şevket(Mete))", 0, 0),
+            ("Mete'nin oğlu Şevket, onun oğlu Mete.", "Mete(Şevket(Mete))", 0, 0),
+            ("Dedem Mete'nin diğer oğlu Şevket", "Mete(Şevket)", 0, 0),
+            ("Selam kuzenler\nHacı Mehmet dede - 5 çocuk\n1) İsmail\n2) Rıza", "Hacı Mehmet(İsmail,Rıza)", 0, 1),
+            ("Hacı Mehmet dede - 5 çocuk\n1) İsmail\n2) Rıza", "Hacı Mehmet(İsmail,Rıza)", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail (rahmetli) - çocukları Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail - çocukları Mehmet, Fatma\n2) Rıza - çocuğu yok", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail\n2) Hatice - oğlu Cemil\n3) Osman amca - Mehmet, Ayşegül, Tarık\n4) Emine hala - bekar", "Mehmet(İsmail,Hatice♀(Cemil),Osman(Mehmet,Ayşegül♀,Tarık),Emine♀)", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail\n2) Osman amca\n3) Emine hala", "Mehmet(İsmail,Osman,Emine♀)", 0, 0),
+            ("Mehmet: 5 çocuk\n1) İsmail - çocukları Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet - 5 çocuk\n1) İsmail - çocukları Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede: 5 çocuk\n1) İsmail: Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede:\n1) İsmail: Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede - 5 çocuk\n1) İsmail: Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Mehmet dede - 5 çocuk\nİsmail - çocukları Mehmet, Fatma\nRıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenTurkish3() {
+        check(.tr, [
+            ("Mehmet dede'nin 5 çocuğu var\n1) İsmail - çocukları Mehmet, Fatma\n2) Rıza", "Mehmet(İsmail(Mehmet,Fatma♀),Rıza)", 0, 0),
+            ("Dedem Arif, babaannem Naciye. Onların Sami, Hulusi ve Neriman isimli üç çocukları olmuş. Babam Sami.", "Arif(Sami,Hulusi,Neriman♀)", 0, 0),
+            ("Babam Mevlüt. Biz iki kardeşiz, ben Ziya, ablam Rukiye.", "Mevlüt(Ziya,Rukiye♀)", 0, 0),
+            ("Haluk'un çocukları Tevfik ben ve Pınar", "Haluk(Tevfik,Pınar♀)", 0, 0),
+            ("Mete'nin öbür oğlu Şevket", "Mete(Şevket)", 0, 0),
+            ("Mehmet'in 2 çocuğu var\nAli: Can\nVeli", "Mehmet(Ali(Can),Veli)", 0, 0),
+            ("Mehmet: 2 çocuk\nAli (Can)\nVeli (Mehmet)", "Mehmet(Ali,Veli)", 0, 0),
+            ("Dedem Arif. Çocukları Sami, Hulusi. Babam Sami.", "Arif(Sami,Hulusi)", 0, 0),
+            ("Dedem Arif, babaannem Naciye. Çocukları Sami, Hulusi. Babam Sami.", "Arif(Sami,Hulusi)", 0, 0),
+            ("Dedem Arif, babaannem Naciye. Sami, Hulusi isimli iki çocukları olmuş. Babam Sami.", "Arif(Sami,Hulusi)", 0, 0),
+            ("Hasan\nÇocukları: Satı, Döne, Dudu, Hacer, Elmas, Sultan, Gülizar, Zekiye, Nazlı, Ümmü, Huriye, Makbule, Melahat, Nebahat, Perihan, Şükran, Türkan, Gönül, Songül, Yıldız, Defne, Asya, Zümra, Eylül, Mira, Azra, Ecrin, Nehir, Duru, Lina, Ela, Bade, Naz, Hiranur, İkra", "Hasan(Satı♀,Döne♀,Dudu♀,Hacer♀,Elmas♀,Sultan,Gülizar♀,Zekiye♀,Nazlı♀,Ümmü♀,Huriye♀,Makbule♀,Melahat♀,Nebahat♀,Perihan♀,Şükran♀,Türkan♀,Gönül♀,Songül♀,Yıldız,Defne♀,Asya♀,Zümra♀,Eylül♀,Mira♀,Azra♀,Ecrin♀,Nehir♀,Duru,Lina♀,Ela♀,Bade,Naz♀,Hiranur♀,İkra♀)", 0, 0),
+            ("Dedem Arif. Çocukları Sami, Hulusi. Amcam Hulusi. Babam Sami. Amcamın oğlu Arif.", "Arif(Sami,Hulusi(Arif))", 0, 0),
+            ("Dedem Mete'nin oğlu Şevket, onun oğlu Mete.", "Mete(Şevket(Mete))", 0, 0),
+            ("Dedem Mete'nin oğlu Şevket, onun da oğlu Mete var.", "Mete(Şevket(Mete))", 0, 0),
+            ("Mete'nin oğlu Şevket, onun da oğlu Mete var.", "Mete(Şevket(Mete))", 0, 0),
+            ("Dedem Mete'nin oğlu Şevket. Onun da oğlu Mete var.", "Mete(Şevket(Mete))", 0, 0),
+            ("Musa'nın oğlu İdris, onun oğlu Musa, onun oğlu Emir\nMusa'nın diğer oğlu Yunus, onun kızı Esma", "Musa(İdris(Musa(Emir)))", 1, 0),
+            ("Hasan'ın çocukları: Ali, Veli\nAli'nin oğlu Hasan\nHasan'ın diğer oğlu Kemal", "Hasan(Ali(Hasan),Veli,Kemal)", 0, 0),
+            ("Salih 3 çocuk\nNuri 2 çocuk\nSalih\nHakan\nKamil çocuk yok", "Salih(Nuri(Salih,Hakan),Kamil)", 0, 0),
+            ("Musa'nın oğlu İdris, onun oğlu Musa, onun oğlu Emir\nMusa'nın diğer oğlu Yunus", "Musa(İdris(Musa(Emir)))", 1, 0),
+            ("Merhaba teyzecim aile ağacı için isimler:\nDedem Hüseyin Avni (d.1922 ö.1998)\nBabaannem Müzeyyen\nÇocuklar: Kenan, Sevim, Gülten, Orhan\nKenan amcanın çocukları Hüseyin Avni ve Ebru\nSevim halanın Tolga\nGülten hala hiç evlenmedi\nOrhan (babam) - ben ve Selin (benim adım Barış)", "Hüseyin Avni(Kenan(Hüseyin Avni,Ebru♀),Sevim♀,Gülten♀,Orhan(Selin♀))", 1, 2),
+            ("Aile: Demirci\nAta: Abdülkadir\n2. kuşak: Mahmut, Sadık\n3. kuşak: Abdülkadir (Mahmut), Remzi (Mahmut), Şevki (Sadık)", "Abdülkadir", 1, 1),
+            ("Tahir Efendi\noğlu Nazım, Kâzım, kızı Şerife\nNazım\noğlu Tahir, Cahit\nKâzım\nkızı Nermin", "Tahir Efendi(Nazım(Tahir,Cahit),Kâzım(Nermin♀),Şerife♀)", 0, 0),
+            ("annemin babası Süleyman, annemin annesi Zeynep. annemin kardeşleri Hasan, Hüsniye. annem Emine. ben Kerem, kız kardeşim Zeynep", "", 1, 4),
+            ("İdris Kaptan'ın 3 hanımdan 8 çocuğu var\nilk hanımı Fatma'dan: Temel, Dursun, Hatice\nikinci hanımı Ayşe'den: Cemal, İdris\nüçüncü hanımı Emine'den: Yaşar, Fadime, Osman\nTemel'in çocukları: İdris, Fatma", "İdris Kaptan(Temel(İdris,Fatma♀),Dursun,Hatice♀,Cemal,İdris,Yaşar,Fadime♀,Osman)", 0, 3),
+        ])
+    }
+
+    /// Spoken and unusual ones, written later.
+    func testSpokenTurkish4() {
+        check(.tr, [
+            ("İdris Kaptan'ın 3 hanımdan 8 çocuğu var\nilk hanımı Fatma'dan: Temel, Dursun, Hatice\nikinci hanımı Ayşe'den: Cemal, İdris\nTemel'in çocukları: İdris, Fatma", "İdris Kaptan(Temel(İdris,Fatma♀),Dursun,Hatice♀,Cemal,İdris)", 0, 2),
+            ("Dedemin adı Abdullah\nBabamın adı Halit\nBenim adım Abdullah\nOğlumun adı Halit", "Abdullah(Halit(Abdullah(Halit)))", 0, 0),
+        ])
+    }
 
     /// Only grandsons are named: whoever types the name of their father has them below their grandfather.
     func testFatherOfGrandsonsIsTyped() {
