@@ -77,6 +77,8 @@ enum Words {
     static let wife = set("زوجته زوجة الزوجة زوجاته زوجها الزوج حرمه حرم وزوجته أرملته طليقته eşi eşleri karısı hanımı kocası wife wives husband spouse")
     static let brother = set("أخوه أخوهم وأخوه أخوها kardeşi ağabeyi abisi brother"), sister = set("أخته أختهم وأخته أختها ablası kızkardeşi sister")
     static let nameLabel = set("الاسم اسم isim adı ad name الجد جد جدنا المؤسس الأصل dede dedemiz atamız kurucu ceddimiz grandfather founder ancestor")
+    /// Those of them that mean the oldest one.
+    static let founderLabel = nameLabel.subtracting(set("الاسم اسم isim adı ad name"))
     /// «الجد الأكبر:», "büyük dede:"
     static let greatest = set("الأكبر الكبير المؤسس الأول büyük en the great our")
     /// «عيال جدي صالح»: how the writer is related to him

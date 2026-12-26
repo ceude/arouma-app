@@ -19,6 +19,8 @@ struct Solver {
     var fathers: [Int: Int] = [:], oldest: Int?
     /// The names that were in an answered question.
     var members: [String: [Int]] = [:]
+    /// See `ImportReading.meant`.
+    var meant: [Int: Int] = [:]
     // one node per entry; merged nodes point to their representative
     private var e: [ImportEntry]
     private var key: [Int] = [], up: [Int] = [], rep: [Int] = [], kids: [[Int]] = []
@@ -48,6 +50,7 @@ struct Solver {
     mutating func run() {
         guard !e.isEmpty else { return }
         prepare()
+        for (r, c) in meant.sorted(by: { $0.key < $1.key }) { if let i = at[r].map(find), let k = at[c].map(find), i != k, !isBelow(i, k), !isBelow(k, i) { absorb(i, into: k) } }
         tieFounder()
         mergeMentions()
         buildKids()
@@ -80,6 +83,7 @@ struct Solver {
         for (q, a) in answers where "fhn".contains(q.first ?? " ") { for i in about(q) where q.first == "n" || sayings[i] == nil { sayings[i] = a } }
         namedAgain()
         speaksOf()
+        surnames()
         for i in e.indices { nodesByName[key[i], default: []].append(i) }
     }
     private var at: [Int: Int] = [:]
@@ -113,6 +117,24 @@ struct Solver {
         for i in e.indices where listed(i) {
             if fathers.contains(i), up[i] < 0 ? before.contains(key[i]) : below.contains(Child(father: up[i], key: key[i])) { e[i].isReference = true; headings.insert(e[i].id); continue }
             if !fathers.contains(i) { before.insert(key[i]); below.insert(Child(father: up[i], key: key[i])) }
+        }
+    }
+    /// «- Ali Kaya» and further down "Ali'nin oğlu Can": the first name with or without the name of the family is the same man, if only one fits.
+    private mutating func surnames() {
+        guard passed != nil, !isTable, e.contains(where: { $0.isReference }) else { return }
+        var name: [Int: String] = [:]; for p in family.allPeople { name[personKey[p.id]!] = Letters.key(p.name) }
+        for i in e.indices { name[key[i]] = Letters.key(e[i].name) }
+        var short: [Int: (first: String, last: String)] = [:], often: [String: Int] = [:]
+        for (k, n) in name { if let c = n.lastIndex(of: " ") { short[k] = (String(n[..<c]), String(n[n.index(after: c)...])) } }
+        guard !short.isEmpty else { return }
+        for (_, n) in short { often[n.last, default: 0] += 1 }
+        let title = Set(Letters.words(family.title)); func isSurname(_ s: String) -> Bool { !["ما", "لا", "لم", "مو"].contains(s) && (title.contains(s) || !KnownNames.isKnown(s) || often[s]! > 2) }
+        let there = Set(e.indices.filter { listed($0) || headings.contains(e[$0].id) }.map { key[$0] }).union(byName.keys), listedToo = Set(e.indices.filter(listed).map { key[$0] }).union(byName.keys)
+        var long: [String: [Int]] = [:]; for k in listedToo { if let n = short[k], isSurname(n.last) { long[n.first, default: []].append(k) } }
+        let byText = Dictionary(name.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        for i in e.indices where e[i].isReference && !listedToo.contains(key[i]) {
+            guard let n = name[key[i]] else { continue }
+            if let k = long[n]?.only { key[i] = k } else if let s = short[key[i]], isSurname(s.last), let k = byText[s.first], there.contains(k), listedToo.contains(k) { key[i] = k }
         }
     }
     /// The man of the first line, if he is the oldest ancestor of the tree or the one whose page is open.
@@ -226,13 +248,16 @@ struct Solver {
 
     /// «حمد بن راشد» in the list is the oldest ancestor of the tree, although راشد himself is not in the tree.
     private mutating func tieFounder() {
-        guard let r = family.rootID, let k = personKey[r] else { return }
+        guard let r = family.rootID, let k = personKey[r], answers["above"] != .childOf(r) else { return }
+        let first = e.indices.first(where: listed)
         for i in nodesByName[k] ?? [] where bound[i] == nil && father(i) >= 0 {
             // the father's name occurs below as well: this may be somebody else, see `mayBeFounder`
             let f = key[father(i)]; if !(byName[f] ?? []).isEmpty || (nodesByName[f] ?? []).contains(where: listed) { continue }
             var a = father(i), x = 0
             while a >= 0, x < founderExtra.count, founderExtra[x] == key[a] { a = father(a); x += 1 }
             if a < 0, x > 0 { cut(i, r) }                                                                         // all names agree with the plate
+            // «محمد: راشد», «Ali oğlu Ahmet» further down: a grandson with the name of his grandfather is as likely
+            else if x == 0, !isTable, listed(i), i != first || !restated.contains(e[i].id), overlap(i, r, 6) == 0 { continue }
             else if a >= 0, x == founderExtra.count, x > 0 || byName[k]?.count == 1 || overlap(i, r, 6) > 0 {      // the list knows even older names
                 if above == nil { above = father(i) }
                 cut(i, r)
@@ -284,7 +309,7 @@ struct Solver {
     /// If every lineage leads up to the same oldest man, and every father in them is listed with exactly that lineage
     /// himself, then lineages are never cut short, and an equal lineage is the same person.
     private mutating func matchPaths(_ tops: [Int]) -> Bool {
-        guard let t = tops.first, tops.allSatisfy({ key[$0] == key[t] }), tops.filter(listed).count < 2 else { return false }
+        guard meant.isEmpty, let t = tops.first, tops.allSatisfy({ key[$0] == key[t] }), tops.filter(listed).count < 2 else { return false }
         // «علي بن علي»: a son with the name of the oldest man. A lineage that ends with علي may have been cut at the son.
         if e.indices.contains(where: { key[$0] == key[t] && up[$0] >= 0 && up[up[$0]] < 0 && !below[$0].isEmpty }) { return false }
         struct Step: Hashable { let above: Int, key: Int }
@@ -326,7 +351,9 @@ struct Solver {
 
     /// Tables: the order of the rows says nothing, the longest lineages come first.
     private mutating func matchRows(_ order: [Int]) {
-        var open = order, asked: [Int: [Candidate]] = [:], held: Set<Int> = [], round = 0
+        // in a text a name points back to somebody who was introduced before, as long as there is one
+        var open = order, asked: [Int: [Candidate]] = [:], held: Set<Int> = [], round = 0, back = !isTable
+        if back { onlyOnes(order); open = order.enumerated().sorted { (e[$0.element].line, $0.offset) < (e[$1.element].line, $1.offset) }.map(\.element) }
         while true {
             var later: [Int] = [], order = open, at = 0, moved = false
             while at < order.count {
@@ -349,16 +376,20 @@ struct Solver {
                     switch fit(r, node: c) {
                     case .no: break
                     case .open: if listed(c) { open.append(c) }
-                    case .whole: if e[c].isReference, father(c) < 0, !long { twins.append(c) } else if !isEcho(c, of: r) { whole.append(c) }
+                    case .whole: if e[c].isReference, father(c) < 0, !long, isTable || !headings.contains(e[c].id) { if isTable || asked[c] == nil { twins.append(c) } } else if back && since[c] < since[r] || !isEcho(c, of: r) { whole.append(c) }
                     }
                 }
+                if back { whole = whole.filter { since[$0] < since[r] }; if case let sure = whole.filter({ !isEcho($0, of: r) }), !sure.isEmpty { whole = sure } }
+                whole = olderOnes(r, whole, twins)
                 let p = persons(r, besides: whole)
+                if back, p.all.isEmpty, !(whole + twins).contains(where: { since[$0] < since[r] }) { later.append(r); continue }
                 switch whole.count + p.others.count {
                 case 0: if let t = twins.min() { merge(r, into: t) } else if open.count == 1, p.all.isEmpty { merge(r, into: open[0]) }
                 case 1: if let c = whole.first { merge(r, into: c) } else { tie(r, p.others[0]) }
                 default: asked[r] = whole.map { .node($0) } + p.others.map { .person($0) }; later.append(r)
                 }
             }
+            if back { back = false; let left = Set(later); open = order.filter(left.contains) + later.filter { !order.contains($0) }; continue }
             // what was decided now may decide others
             if !moved && later.count == open.count || round > 20 { open = later; break }
             open = later; round += 1
@@ -386,6 +417,42 @@ struct Solver {
         }
     }
     private var origin: [Int: (node: Int, child: Int)] = [:], spare: [Int] = []
+    /// «خالد بن راشد بن سالم» after «سالم بن محمد بن سالم»: a lineage ends with the oldest man, not with a grandson who has his name. A grandson who is listed later cannot be meant either.
+    /// «خالد بن سالم» after the grandson may be the son of the one or of the other: then both stay. `tops`: other lineages that end with this name.
+    private func olderOnes(_ r: Int, _ fits: [Int], _ tops: [Int]) -> [Int] {
+        guard !isTable, father(r) < 0, !headings.contains(e[r].id), !fits.isEmpty else { return fits }
+        let far = !below[r].isEmpty && below[r].allSatisfy { e[$0].isReference }, people = Set((byName[key[r]] ?? []).filter { fit(r, $0) == .whole }); var o: [Int] = [], more: [Int] = []
+        for c in fits {
+            let up = (fits + tops).filter { $0 != c && isBelow(c, $0) }; var tied = false, x = father(c); while x >= 0 { if let b = bound[x], people.contains(b) { tied = true }; x = father(x) }
+            if up.isEmpty, !tied { o.append(c) } else if !far, since[c] < since[r] { o.append(c); more += up.filter { !fits.contains($0) && !more.contains($0) } }
+        }
+        return o + more
+    }
+    /// «مشعل بن سعود / سعود بن علي / علي بن مشعل»: a name only one man of the list has says who is meant wherever he stands, unless one of his own forefathers is called the same.
+    private mutating func onlyOnes(_ order: [Int]) {
+        var men: [Int: [Int]] = [:]; for i in e.indices where rep[i] == i && listed(i) { men[key[i], default: []].append(i) }
+        func isOwnForefather(_ c: Int) -> Bool {
+            var x = c, seen: Set<Int> = [c]
+            while true {
+                var f = father(x); if f < 0, x != c || e[x].isReference, let m = men[key[x]]?.only, m != x { if !seen.insert(m).inserted { return true }; x = m; f = father(m) }
+                if f < 0 { return false }; if key[f] == key[c] { return true }; if !seen.insert(f).inserted { return true }; x = f
+            }
+        }
+        var pairs: [(Int, Int)] = []
+        for r in order where waits(r) && !headings.contains(e[r].id) && answers["p\(e[r].id)"] == nil && (byName[key[r]] ?? []).isEmpty {
+            guard let c = men[key[r]]?.only, !headings.contains(e[c].id), fit(r, node: c) == .whole, !isOwnForefather(c) else { continue }
+            pairs.append((r, c))
+        }
+        // «سعود بن محمد / محمد بن سعود»: the second line is the son of the first, unless the list goes upwards
+        if pairs.filter({ since[$0.0] < since[$0.1] }).count * 2 <= pairs.count {
+            pairs.removeAll { r, c in
+                var names: Set<Int> = [], x = father(c); while x >= 0 { names.insert(key[x]); x = father(x) }
+                var s = below[r]; while let y = s.popLast() { if names.contains(key[y]) { return true }; s += below[y] }
+                return false
+            }
+        }
+        for (r, c) in pairs where waits(r) && fit(r, node: c) == .whole { merge(r, into: c) }
+    }
     /// The same mention once more, for one of the names below it.
     private mutating func copy(_ r: Int, for x: Int) -> Int {
         let n = e.count
@@ -419,6 +486,7 @@ struct Solver {
                     else if early { passing.append(c) }          // a forefather named inside a lineage
                 }
             }
+            before = olderOnes(r, before, passing)
             let p = persons(r, besides: before.isEmpty ? passing + after : before)
             if let c = context, p.all.contains(c), !long { tie(r, c); return }
             var nodes = before
@@ -539,6 +607,7 @@ struct Solver {
             case .childOf(let p)? where family.contains(p): child(t, of: p)
             case .person(let p)? where family.contains(p): align(t, p)
             case .separate?: apart.append(t)
+            case .leaveOut? where either.contains { $0.spouse && $0.children.contains(e[t].id) }: leave(t)
             default: open.append(t)
             }
         }
@@ -593,6 +662,10 @@ struct Solver {
     private var separateChoice: ImportQuestion.Choice { .init(id: "separate", title: Text3(ar: "ليسوا إخوة، اسأل عن كل اسم", tr: "Kardeş değiller, tek tek sor", en: "Not brothers, ask one by one"), answer: .separate) }
     private func eitherChoice(_ t: Int) -> [ImportQuestion.Choice]? {
         guard let q = either.first(where: { $0.children.contains(e[t].id) }) else { return nil }
+        if q.spouse, let f = q.fathers.first, let i = e.firstIndex(where: { $0.id == f }) {
+            let n = e[i].name
+            return [.init(id: "e\(f)", title: Text3(ar: "\(e[t].sex == .male ? "ابن" : "بنت") \(n)", tr: "\(Turkish.genitive(n)) çocuğu", en: "Child of \(n)"), answer: .entry(f)), .init(id: "no", title: SkippedLine.Reason.wife.text, answer: .leaveOut)]
+        }
         return ImportQuestion.Choice.distinct(q.fathers.compactMap { id in e.firstIndex { $0.id == id }.map { i in (.init(id: "e\(id)", title: text3 { written(find(i), 2, $0) }, answer: .entry(id)), e[i].line) } }, isTable: isTable)
     }
     /// The most likely father of names without one, unless the user looks for another.
@@ -611,7 +684,7 @@ struct Solver {
             default: break
             }
         }
-        if let p = said(t), case .childOf(let q) = p, family.contains(q) { child(t, of: q); return }
+        if let p = said(t) ?? (answers["above"].flatMap { a in founderBelow(t) == nil ? nil : a }), case .childOf(let q) = p, family.contains(q) { child(t, of: q); return }
         if let c = context, listed(t), key[t] != personKey[c] { child(t, of: c); return }
         var persons = candidates[t].map { $0.compactMap { if case .person(let p) = $0 { return p } else { return nil } } } ?? byName[key[t]] ?? []
         let nodes = (candidates[t] ?? []).compactMap { c -> Int? in if case .node(let i) = c { return find(i) } else { return nil } }
@@ -621,7 +694,8 @@ struct Solver {
         if persons.isEmpty && free.isEmpty {
             if let (x, r) = founderBelow(t) {
                 if !founderExtra.isEmpty, agreesWithPlate(x) { above = father(x); rootLinks = [:]; olderAsked = (t, x, r); alignFounder(x, r); return }
-                ask(question(t, .fatherMissing, id, [], extra: [.init(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)]), [t]); return
+                if let c = context, e.indices.contains(where: { $0 != t && rep[$0] == $0 && father($0) < 0 && key[$0] != key[t] && !absorbed.contains($0) }) { child(t, of: c); return }
+                ask(question(t, .fatherMissing, id, [], extra: founderChoice + [.init(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)]), [t]); return
             }
             if let c = context { child(t, of: c); return }
             ask(question(t, .fatherMissing, id, [], extra: founderChoice + oldestChoice()), [t]); return
@@ -670,7 +744,7 @@ struct Solver {
         default:
             let full = Lineage.join(names, sexes: Array(repeating: .male, count: names.count), family.language)
             questions.append(ImportQuestion(id: id, kind: .fatherMissing, subject: full, names: names, lines: lines([a]), sharedName: names[0], count: names.count, choices: [
-                .init(id: "above", title: Text3(ar: "أضفه فوق \(family.founder)", tr: "\(Turkish.genitive(family.founder)) üstüne ekle", en: "Add above \(family.founder)"), answer: .aboveFounder), .init(id: "no", title: Text3(ar: "لا تضفه", tr: "Ekleme", en: "Do not add"), answer: .leaveOut)], allowsSearch: false, isTable: isTable, isClosed: true))
+                .init(id: "above", title: Text3(ar: "أضفه فوق \(family.founder)", tr: "\(Turkish.genitive(family.founder)) üstüne ekle", en: "Add above \(family.founder)"), answer: .aboveFounder)] + founderChoice + [.init(id: "no", title: Text3(ar: "لا تضفه", tr: "Ekleme", en: "Do not add"), answer: .leaveOut)], allowsSearch: false, isTable: isTable, isClosed: true))
         }
     }
 

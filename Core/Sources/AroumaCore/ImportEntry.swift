@@ -51,7 +51,7 @@ public struct SkippedLine: Hashable, Sendable, Identifiable {
         public var text: Text3 {
             switch self {
             case .notNames, .empty, .noName: return Text3(ar: "لم نجد فيه اسمًا", tr: "İsim bulunamadı", en: "No name found")
-            case .wife: return Text3(ar: "زوجة، ولا تُكتب في الشجرة", tr: "Eş, ağaca yazılmaz", en: "A spouse, not written in the tree")
+            case .wife: return Text3(ar: "زوج أو زوجة، لا يُكتب في الشجرة", tr: "Eş, ağaca yazılmaz", en: "A spouse, not written in the tree")
             case .tooMuch: return Text3(ar: "أطول مما نستطيع قراءته مرة واحدة", tr: "Bir seferde okunamayacak kadar uzun", en: "Too long to read at once")
             case .column: return Text3(ar: "لم نعرف صلة هذه الأسماء بالباقين. اكتب فوق العمود: الاسم أو الأب أو الأبناء", tr: "Bu isimlerin diğerleriyle bağı anlaşılamadı. Sütunun üstüne İsim, Baba ya da Çocuklar yazın", en: "We could not tell how these names belong to the others. Write Name, Father or Children above the column")
             case .hidden: return Text3(ar: "ورقة مخفية لم نقرأها", tr: "Gizli sayfa, okunmadı", en: "A hidden sheet, not read")
@@ -94,6 +94,8 @@ public struct ImportReading: Sendable {
     var headings: Set<Int> = []
     /// People listed with their own lineage («حميد بن خلفان»): perhaps a second mention of somebody listed before.
     var restated: Set<Int> = []
+    /// Headings about somebody who stands in the list just above: the father of the heading → his entry in the list.
+    var meant: [Int: Int] = [:]
     /// «آل خليفه» behind the lineages, or «شجرة عائلة الفارس» above them.
     public internal(set) var familyName: String?
     /// Children of one of two people: «وعنده بنتان» below a list of brothers may mean the last of them or their father.
@@ -107,5 +109,7 @@ public struct ImportReading: Sendable {
         var girls = false
         /// «الأولاد: …» below a list with marks: the last one's, if the list goes on after it.
         var marked = false, goesOn = false
+        /// "Ali - Zehra" on one line of the list: his sister or his wife.
+        var spouse = false
     }
 }
