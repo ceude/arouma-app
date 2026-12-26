@@ -42,7 +42,12 @@ struct Solver {
     // MARK: basics
     private func find(_ i: Int) -> Int { var i = i; while rep[i] != i { i = rep[i] }; return i }
     private func father(_ i: Int) -> Int { let f = up[find(i)]; return f < 0 ? -1 : find(f) }
-    private func isBelow(_ a: Int, _ b: Int) -> Bool { var x = father(a); while x >= 0 { if x == b { return true }; x = father(x) }; return false }
+    /// «أحفاد حسن: حسن»: a grandson is below him, too.
+    private func isBelow(_ a: Int, _ b: Int) -> Bool {
+        var x = a, old = false
+        while x >= 0 { var f = father(x); if f < 0, !old, let g = e[x].grandfather, g >= 0, let i = at[g] { old = true; f = find(i) }; if f == b { return true }; x = f }
+        return false
+    }
     private func listed(_ i: Int) -> Bool { !e[i].isReference }
 
     mutating func run() {
@@ -493,7 +498,7 @@ struct Solver {
         // names in a row without any father share one question
         var bare: [[Int]] = []
         for t in tops where listed(t) && bound[t] == nil && kids[t].isEmpty {
-            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
+            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), (e[l].grandfather == nil) == (e[t].grandfather == nil), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
         }
         if isTable { bare = bare.flatMap { $0.count >= 3 ? [$0] : $0.map { [$0] } } }
         func gather(_ g: [Int]) { take(g); bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) }
@@ -503,7 +508,7 @@ struct Solver {
             for t in tops where bound[t] == nil && !unclear[t] && e[t].grandfather == nil && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
             for l in lists.keys.sorted() { let g = lists[l]!; if g.count > 1 { gather(g) } }
         }
-        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), size(t) > 1 || tops.count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
+        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), e[t].grandfather == nil, size(t) > 1 || tops.filter({ e[$0].grandfather == nil }).count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
             start(t, .root); take([t]); bare = bare.filter { $0 != [t] }; begun = t
         }
         for q in either { let g = tops.filter { q.children.contains(e[$0].id) }; if !g.isEmpty { gather(g) } }

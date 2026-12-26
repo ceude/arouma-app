@@ -25,6 +25,17 @@ enum SpokenRemarks {
     Almanya Avusturya Hollanda Fransa Belçika İsviçre İngiltere Londra Amerika Kanada Avustralya İsveç Norveç Danimarka Dubai Katar Kuveyt Suudi Arabistan Köln Berlin Hamburg Münih München Frankfurt Stuttgart Düsseldorf Dortmund Essen Duisburg Bremen Hannover Nürnberg Leipzig Dresden Mannheim Karlsruhe Augsburg Wiesbaden Mainz Kassel Bochum Wuppertal Bielefeld Bonn Münster Aachen Krefeld Gelsenkirchen Oberhausen Hagen Hamm Ulm Heilbronn Pforzheim Kiel Lübeck Ludwigshafen Offenbach Viyana Wien Linz Graz Salzburg Innsbruck Zürih Zürich Bern Cenevre Amsterdam Rotterdam Lahey Utrecht Brüksel Anvers Paris Lyon Strazburg Stockholm
     Germany Turkey Austria Netherlands Holland France Belgium Switzerland England London Manchester Birmingham America USA Canada Australia Sweden Denmark Norway Dubai Riyadh Jeddah Dammam Kuwait Muscat Bahrain Qatar Oman Cairo Beirut Damascus Baghdad Amman Istanbul Cologne Munich York
     """)
+    /// Towns of two words, and what may stand beside a town.
+    private static let towns: Set<String> = Set(["حفر الباطن", "رأس الخيمة", "خميس مشيط", "أم القيوين", "وادي الدواسر", "مكة المكرمة", "المدينة المنورة", "جدة البلد", "Suudi Arabistan", "New York"].map { Letters.words($0).joined(separator: " ") })
+    private static let beside = set("هـ ه م عام سنة في مدينة حرر بتاريخ دولة")
+    /// «الرياض», «مكة المكرمة», «الكويت 2025» on a line of its own.
+    static func isPlaceLine(_ s: Substring, _ known: (String) -> Bool) -> Bool {
+        guard s.count < 40, let f = s.first(where: { !$0.isWhitespace }), f.isLetter else { return false }
+        let w = Letters.words(String(s)).map { String($0.drop(while: \.isNumber)) }.filter { !$0.isEmpty && !beside.contains($0) }
+        return !w.isEmpty && w.count < 4 && (towns.contains(w.joined(separator: " ")) || w.allSatisfy { town.contains($0) && !known($0) })
+    }
+    /// «1446», «١٢/٣/١٤٤٦ هـ».
+    static func isDateLine(_ s: Substring) -> Bool { s.count < 24 && s.filter(\.isNumber).count > 3 && s.allSatisfy { $0.isNumber || $0.isWhitespace || "هـم/.-".contains($0) } }
     private static let place = set("في من ساكن أهل سكان حاليا الآن مدينة منطقة قرب يسكن şehri şehrinde ilçesi ilçesinde köyü köyünde merkez yanında in from near city")
     private static let verb = set("oldu gitti gitmiş gelmiş geldi göçtü göçmüş taşındı yerleşti yerleşmiş kaldı yaşadı yaşıyor oturuyor çalışıyor okuyor evlendi evlenmedi evlenmemiş düştü yaşamış")
     private static let life = set("hayatta sağ yaşıyor alive bekar bekâr evli dul nişanlı boşanmış")
@@ -34,7 +45,7 @@ enum SpokenRemarks {
     private static let tens = set("عشرين ثلاثين أربعين خمسين ستين سبعين ثمانين تسعين مئة مائة ميه عشر واحد اثنين ثلاث ثلاثة أربع أربعة خمس خمسة ست ستة سبع سبعة ثمان ثماني ثمانية تسع تسعة")
     private static let phone = set("جوال جواله جوالها الجوال جوالي هاتف هاتفه هاتفها الهاتف تلفون تلفونه تلفونها التلفون موبايل موبايله موبايلها واتس واتساب رقم رقمه رقمها الرقم tel telefon telefonu cep gsm numarası numara phone mobile whatsapp")
     private static let died = set("توفي توفيت مات ماتت متوفي توفت")
-    private static let none: Set<String> = Set(["مافي", "ما في", "مافيه", "ما فيه", "ماكو", "ما عنده", "ماعنده", "ما عندها", "ماعندها", "لا شيء", "لا شي", "لاشي", "لم يخلف", "لم تخلف", "لم يخلف احدا", "لم يرزق", "ما رزق", "ما جاب", "ماجاب", "ما ياب", "ما جابت", "ليس له", "ليس عنده"].map { Letters.words($0).joined(separator: " ") })
+    private static let none: Set<String> = Set(["مافي", "ما في", "مافيه", "ما فيه", "ماكو", "ما عنده", "ماعنده", "ما عنده احد", "ما له احد", "بدون", "ما عندها", "ماعندها", "لا شيء", "لا شي", "لاشي", "لم يخلف", "لم تخلف", "لم يخلف احدا", "لم يرزق", "ما رزق", "ما جاب", "ماجاب", "ما ياب", "ما جابت", "ليس له", "ليس عنده"].map { Letters.words($0).joined(separator: " ") })
     private static let alive: Set<String> = Set(["حي يرزق", "حيه ترزق", "حي", "على قيد الحياة", "عايش", "بصحة وعافية", "بخير", "بخير وعافية", "موجود", "موجودة", "حاليا موجود"].map { Letters.words($0).joined(separator: " ") })
     static func saysNone(_ w: [String]) -> Bool { none.contains(w.joined(separator: " ")) }
 
@@ -52,6 +63,7 @@ enum SpokenRemarks {
         }
         guard x.isWord else { return nil }
         let k = x.key
+        if k == "cok", ["kucukken", "kucuk", "gencken", "genc", "erken"].contains(key(i + 1)), i + 2 < a.count { return (2, .remark(dead: false)) }          // "çok küçükken öldü"
         if died.contains(k), let n = years(a, i + 1), a[(i + 1)..<(i + 1 + n)].contains(where: { age.contains($0.key) || $0.key == "عن" }) { return (n + 1, .remark(dead: true)) }
         if phone.contains(k), let n = number(a, i) { return (n, nil) }
         if ["توه", "توها", "حديثا"].contains(k) { if ["متزوج", "متزوجه", "مخطوب", "مخطوبه"].contains(key(i + 1)) { return (2, .remark(dead: false)) } }
@@ -64,7 +76,7 @@ enum SpokenRemarks {
         if alive.contains(all), sign || a[i - 1].isWord && words.count > 1 { return (e - i, .remark(dead: false)) }
         if sign, isRemark(Array(a[i..<e]), known) { return (e - i, .remark(dead: false)) }
         // "Veli askerde şehit oldu", "Ayşe, Bursa'ya gelin gitti"
-        if i > 0, sign || a[i - 1].isWord && !isKids(a[i - 1].key), !Letters.hasArabic(x.text), !Words.conj.contains(k), !known(k), x.text.first!.isLowercase || x.text.contains("'"), words.count > 1, verb.contains(words.last!), a[(i + 1)..<e].allSatisfy({ $0.isNumber || $0.text.first!.isLowercase && !Words.conj.contains($0.key) }), !died.contains(k) { return (e - i, .remark(dead: words.contains("sehit") || words.contains("vefat"))) }
+        if i > 0, sign || a[i - 1].isWord && !isKids(a[i - 1].key), !isKids(k), !Letters.hasArabic(x.text), !Words.conj.contains(k), !known(k), x.text.first!.isLowercase || x.text.contains("'"), words.count > 1, verb.contains(words.last!), a[(i + 1)..<e].allSatisfy({ $0.isNumber || $0.text.first!.isLowercase && !Words.conj.contains($0.key) }), !died.contains(k) { return (e - i, .remark(dead: words.contains("sehit") || words.contains("vefat"))) }
         guard i > 0, a[i - 1].isWord, !isKids(a[i - 1].key), !Words.sonJoin.contains(a[i - 1].key) else { return nil }
         // without a sign: «علي ساكن الدمام», «سعد من الرياض», "Ali Almanya'da yaşıyor", "Veli emekli öğretmen"
         if doing.contains(k) || k.first == "و" && doing.contains(String(k.dropFirst())) { return (e - i, .remark(dead: false)) }
@@ -106,7 +118,7 @@ enum SpokenRemarks {
     /// Words between two signs that name a job, a place or a state of life, and nobody.
     static func isRemark(_ t: [Token], _ known: (String) -> Bool) -> Bool {
         guard let f = t.first, f.isWord else { return false }
-        let w = t.filter(\.isWord), k = w.map(\.key)
+        let w = t.filter(\.isWord), k = w.map(\.key); if towns.contains(k.joined(separator: " ")) { return true }
         func isTown(_ x: Token) -> Bool { town.contains(x.key) && !known(x.key) || x.key.first == "ب" && x.key.dropFirst().hasPrefix("ال") && town.contains(String(x.key.dropFirst())) || isPlaceCase(x, known) }
         func isJob(_ k: String) -> Bool { job.contains(k) }
         if doing.contains(f.key), w.count > 1 || !known(f.key) { return true }

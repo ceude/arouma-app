@@ -165,6 +165,11 @@ struct Tokenizer {
             if case .group(let g) = x.kind { x.kind = .group(phrases(g, inside: true)); o.append(x); i += 1; continue }
             if x.isWord || x.isNumber, let r = SpokenRemarks.at(a, i, inside: inside, known: known) { if let k = r.kind { o.append(Token(kind: k, text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))) }; i += r.count; continue }
             guard x.isWord else { o.append(x); i += 1; continue }
+            // «1372هـ الموافق 1953م»: the same day in the other calendar
+            if ["الموافق", "الموافقه", "المصادف", "موافق"].contains(x.key), i > 0, i + 1 < a.count {
+                func day(_ t: Token?) -> Bool { switch t?.kind { case .date, .born, .died: return true; default: return false } }
+                if day(a[i + 1]) { i += day(o.last) ? 2 : 1; continue }
+            }
             let plain = x.key.first == "و" && x.key.count > 4 ? String(x.key.dropFirst()) : nil
             if let r = ArabicRemarks.about(a, i) { o.append(Token(kind: r.kind, text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))); i += r.count; continue }
             if let r = TurkishWords.remark(a, i) { o.append(Token(kind: .remark(dead: r.dead), text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))); i += r.count; continue }

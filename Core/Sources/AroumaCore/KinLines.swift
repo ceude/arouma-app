@@ -61,7 +61,7 @@ extension TextReader {
         // "Çocukları: …" alone goes on with the person of the line before
         if who.isEmpty, onlyKids, items[0].relation.several || kin[.his]?.head == nil { return t }
         // "Çocuklarım: …" of a writer who named nobody else
-        if who.isEmpty, items.count == 1, items[0].relation.path == "C", items[0].relation.several, kin[.mine] == nil { return t }
+        if who.isEmpty, items.count == 1, items[0].relation.path == "C", items[0].relation.several, kin[.mine] == nil, !(speaks && items[0].relation.speaker == .mine) { return t }
         // «Torunları: …» of the man the last list was about
         if who.isEmpty, items.count == 1, items[0].relation.path == "CC", items[0].relation.speaker != .mine, kin[.his]?.head == nil { return t }
         if who.isEmpty, items.count == 1, items[0].relation.path == "S", items[0].relation.speaker != .mine { return t }
