@@ -25,7 +25,7 @@ struct ArabicLine {
     /// The writer's own children.
     private static let own = set("عيالي أولادي أبنائي ابناءي بناتي يهالي بزراني ورعاني عيالنا أولادنا أبناؤنا أبنائنا بناتنا وعيالي وأولادي وأبنائي وبناتي"), have = set("عندي وعندي لدي ولدي"), me = set("أنا وأنا انا وانا احنا حنا نحن ونحن و")
     /// «سالم جاب بدر وجاسم». خلف and رزق are names of men as well and need more signs.
-    private static let begot = set("خلّف وخلّف خلفت وخلفت جاب ياب وجاب وياب جابت يابت وجابت ويابت رزق ورزق رزقه ورزقه جاه وجاه ترك وترك والد أنجب وأنجب أعقب وأعقب"), names = set("خلف وخلف رزق ورزق")
+    static let begot = set("خلّف وخلّف خلفت وخلفت جاب ياب وجاب وياب جابت يابت وجابت ويابت رزق ورزق رزقه ورزقه جاه وجاه ترك وترك والد أنجب وأنجب أعقب وأعقب"), names = set("خلف وخلف رزق ورزق")
     private static let both = set("كلا كل")
     /// Words between «عيال فلان» and his children: they say something about the list, not who he is.
     private static let about = set("حسب بحسب بالترتيب الترتيب ترتيب مرتبين بالعمر العمر الأكبر فالأكبر الكبير للصغير الصغير للكبير الكبار الصغار الأحياء الأموات المتوفين المتوفون الموجودين الحاليين كاملين كلهم جميعهم جميعا جميع فقط بس طبعا يعني الله أطال حفظه حفظهم كما كالتالي كالآتي التالي التالية الآتي مثل بالكامل الاثنين الثلاثة الأربعة الخمسة الستة السبعة الثمانية التسعة العشرة")
@@ -38,6 +38,8 @@ struct ArabicLine {
     private static let pair = set("طفلين ولدين ولدان ابنين ابنان بنتين بنتان ابنتين ابنتان"), single = set("ولد ابن بنت"), only = set("واحد واحدة وحدة وحده وحيد وحيدة فقط بس")
     private static let numerals: [String: Int] = { var d: [String: Int] = [:]; for (i, s) in ["واحد واحدة", "اثنين اثنان ثنين اثنتين ثنتين", "ثلاثة ثلاث", "أربعة أربع", "خمسة خمس", "ستة ست", "سبعة سبع", "ثمانية ثمان ثماني", "تسعة تسع", "عشرة عشر"].enumerated() { for w in set(s) { d[w] = i + 1 } }; return d }()
     private static let kunya = set("أبو ابي بو")
+    static let numberWords = Set(numerals.keys)
+    static func isKidNoun(_ k: String) -> Bool { boys.contains(k) || girls.contains(k) || children.contains(k) }
 
     private func w(_ i: Int) -> String { t.indices.contains(i) && t[i].isWord ? t[i].key : "" }
     private func kid(_ i: Int) -> Words.Kids? { let k = w(i); return k.isEmpty ? nil : Words.kids[k] ?? (k.first == "و" ? Words.kids[String(k.dropFirst())] : nil) }
@@ -224,11 +226,11 @@ struct ArabicLine {
         // «… ولدين محمد وعلي وثلاث بنات نورة وحصة ومها»
         var i = k + 2
         while i < t.count {
-            if w(i).first == "و", w(i - 1) != "", !Words.isNamed.contains(w(i + 1)), !isAnd(i) {
+            if w(i).first == "و", !t[i - 1].isColon, !Words.isNamed.contains(w(i + 1)), !isAnd(i) {
                 var one = self; one.t[i].key.removeFirst()
                 if var x = one.count(i, heading: false), !one.order.isEmpty || ArabicLine.numerals[one.w(i)] != nil {
                     if Words.isNamed.contains(w(x)) { x += 1 }
-                    if isName(x) { let s = Set(one.order); t.replaceSubrange(i..<x, with: [ArabicLine.word(s == [.female] ? "البنات" : s == [.male] ? "الذكور" : "الأبناء")]); order = [] }
+                    if isName(x) || x < t.count && t[x].isColon { let s = Set(one.order); t.replaceSubrange(i..<x, with: [ArabicLine.word(s == [.female] ? "البنات" : s == [.male] ? "الذكور" : "الأبناء")]); order = [] }
                 }
             }
             i += 1

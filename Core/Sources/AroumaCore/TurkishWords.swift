@@ -28,17 +28,17 @@ enum TurkishWords {
 
     /// way, sex | my … | of my … | his … | of his … | the word alone in front of a colon
     private static let table = """
-    F m|babam babamız|babamın babamızın|babası|babasının|baba father
-    FF m|dedem dedemiz büyükbabam|dedemin dedemizin|dedesi büyükbabası|dedesinin|dede büyükbaba grandfather
+    F m|babam babamız|babamın babamızın|babası|babasının|baba father dad daddy
+    FF m|dedem dedemiz büyükbabam|dedemin dedemizin|dedesi büyükbabası|dedesinin|dede büyükbaba grandfather grandpa granddad
     FFF m|büyükdedem büyükdedemiz|büyükdedemin|büyükdedesi|büyükdedesinin|büyükdede
-    M f|annem annemiz anam|annemin annemizin anamın|annesi anası|annesinin|anne ana mother
-    FM f|babaannem babaannemiz ninem nenem|babaannemin ninemin nenemin|babaannesi ninesi|babaannesinin ninesinin|babaanne nine grandmother
+    M f|annem annemiz anam|annemin annemizin anamın|annesi anası|annesinin|anne ana mother mom mum
+    FM f|babaannem babaannemiz ninem nenem|babaannemin ninemin nenemin|babaannesi ninesi|babaannesinin ninesinin|babaanne nine grandmother grandma granny
     MM f|anneannem anneannemiz|anneannemin|anneannesi|anneannesinin|anneanne
-    FFC m|amcam amcamız amcalarım+ amcalarımız+|amcamın|amcası amcaları+|amcasının|amca amcalar+
-    FFC f|halam halamız halalarım+ halalarımız+|halamın|halası halaları+|halasının|hala halalar+
+    FFC m|amcam amcamız amcalarım+ amcalarımız+|amcamın|amcası amcaları+|amcasının|amca amcalar+ uncle uncles+
+    FFC f|halam halamız halalarım+ halalarımız+|halamın|halası halaları+|halasının|hala halalar+ aunt aunts+
     MFC m|dayım dayımız dayılarım+ dayılarımız+|dayımın|dayısı dayıları+|dayısının|dayı dayılar+
     MFC f|teyzem teyzemiz teyzelerim+ teyzelerimiz+|teyzemin|teyzesi teyzeleri+|teyzesinin|teyze teyzeler+
-    FC -|kardeşim kardeşimiz kardeşlerim+ kardeşlerimiz+|kardeşimin|kardeşi kardeşleri+|kardeşinin|kardeş kardeşler+
+    FC -|kardeşim kardeşimiz kardeşlerim+ kardeşlerimiz+|kardeşimin|kardeşi kardeşleri+|kardeşinin|kardeş kardeşler+ sibling siblings+
     FC m|ağabeyim abim ağabeylerim+ abilerim+|ağabeyimin abimin|ağabeyi abisi ağabeyleri+|ağabeyinin abisinin|ağabey abi brother brothers+
     FC f|ablam ablalarım+|ablamın|ablası ablaları+|ablasının|abla sister sisters+
     C m|oğlum oğullarım+|oğlumun|oğlu oğulları+|oğlunun|
@@ -48,8 +48,8 @@ enum TurkishWords {
     S f|hanımım karım|hanımımın karımın|hanımı karısı|hanımının karısının|
     S m|kocam|kocamın|kocası|kocasının|
     S -|eşim|eşimin|eşi|eşinin|eş
-    FCC -|yeğenim yeğenlerim+||yeğeni yeğenleri+||yeğen yeğenler+
-    FFCC -|kuzenim kuzenlerim+||kuzeni kuzenleri+||kuzen kuzenler+
+    FCC -|yeğenim yeğenlerim+||yeğeni yeğenleri+||yeğen yeğenler+ nephew nephews+ niece nieces+
+    FFCC -|kuzenim kuzenlerim+||kuzeni kuzenleri+||kuzen kuzenler+ cousin cousins+
     CS f|gelinim gelinimiz||gelini||
     CS m|damadım||damadı||
     SF m|kayınpederim kayınbabam||kayınpederi||

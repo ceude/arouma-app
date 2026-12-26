@@ -154,7 +154,7 @@ struct Tokenizer {
     }
 
     // MARK: set phrases
-    private func phrases(_ a: [Token]) -> [Token] {
+    private func phrases(_ a: [Token], inside: Bool = false) -> [Token] {
         var o: [Token] = [], i = 0
         func match(_ list: [[String]]) -> Int? {
             let k = a[i].key; for p in list where p[0] == k && i + p.count <= a.count { if zip(p, a[i...]).allSatisfy({ $1.isWord && $1.key == $0 }) { return p.count } }
@@ -162,7 +162,8 @@ struct Tokenizer {
         }
         while i < a.count {
             var x = a[i]
-            if case .group(let g) = x.kind { x.kind = .group(phrases(g)); o.append(x); i += 1; continue }
+            if case .group(let g) = x.kind { x.kind = .group(phrases(g, inside: true)); o.append(x); i += 1; continue }
+            if x.isWord || x.isNumber, let r = SpokenRemarks.at(a, i, inside: inside, known: known) { if let k = r.kind { o.append(Token(kind: k, text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))) }; i += r.count; continue }
             guard x.isWord else { o.append(x); i += 1; continue }
             let plain = x.key.first == "و" && x.key.count > 4 ? String(x.key.dropFirst()) : nil
             if let r = ArabicRemarks.about(a, i) { o.append(Token(kind: r.kind, text: a[i..<(i + r.count)].map(\.text).joined(separator: " "))); i += r.count; continue }
@@ -173,6 +174,9 @@ struct Tokenizer {
             if let n = match(Words.deadTwo) { o.append(Token(kind: .dead(.two, before: false))); i += n; continue }
             if let n = match(Words.deadBefore) { o.append(Token(kind: .dead(.one, before: true))); i += n; continue }
             if let p = plain, Words.deadBefore.contains([p]) { o.append(Token(kind: .comma)); o.append(Token(kind: .dead(.one, before: true))); i += 1; continue }
+            // «توفى الله يرحمه»; «رحمة» with no man in front of it is a name
+            if ArabicRemarks.saysDied(x.key), i + 2 < a.count, a[i + 1].key == "الله", a[i + 2].key.hasPrefix("يرحم") || a[i + 2].key.hasPrefix("يغفر") { o.append(Token(kind: .dead(.one, before: false))); i += 1; continue }
+            if x.key == "رحمه", i + 1 >= a.count || a[i + 1].key != "الله", !(i == 0 ? inside : a[i - 1].isWord && Words.kids[a[i - 1].key] == nil && !Words.sonJoin.contains(a[i - 1].key)) { o.append(x); i += 1; continue }
             if let n = match(Words.deadOne) { o.append(Token(kind: .dead(.one, before: false))); i += n; continue }
             if let n = ArabicRemarks.wish(a, i) { i += n; continue }
             o.append(x); i += 1
