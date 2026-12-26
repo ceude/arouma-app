@@ -200,6 +200,8 @@ extension TextReader {
         // «Babam Kemal» is one of «Dedemin çocukları: Kemal, Orhan»
         let up = Relation.parent(r.path)
         for (q, l) in kin[k]!.at where q != r.path && Relation.parent(q) == up { if single || Kin.isLine(q), let e = l.first(where: { Letters.key(reading.entries[$0].name) == p.key }) { kin[k]!.at[r.path, default: []].append(e); _ = enter(m); note(p, e); if single { kin[k]!.head = e }; return e } }
+        // "Dedem Arif. Çocukları Sami, Hulusi. Babam Sami."
+        if p.up.isEmpty, single || r.path == up + "C", let g = kin[k]!.at[up]?.only, case let g = reading.meant[g] ?? g, let e = reading.entries.first(where: { !$0.isReference && $0.father == g && Letters.key($0.name) == p.key })?.id { kin[k]!.at[r.path, default: []].append(e); _ = enter(m); note(p, e); if single { kin[k]!.head = e }; return e }
         let i = enter(m); var f = father(i)
         if r.speaker == .his, ["FC", "FFC"].contains(r.path), let e = f.id, let q = kin[k]!.at[up]?.only, q != e { f = (nil, nil, nil) }
         // «عيال عمي فهد: / سعد، ماجد» and then «جدي: محمد»: the list has ended

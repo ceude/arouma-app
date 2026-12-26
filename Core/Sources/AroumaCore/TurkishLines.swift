@@ -239,7 +239,9 @@ extension TextReader {
         if !says(rest) {
             if !says(before), stack.isEmpty { skip(s, .noName); return [] }
             // the names stand on the lines below, unless these go on with somebody else
-            let own = below.map { l -> Bool in let b = Mark(l), w = tokenizer.tokens(b.rest); return b.indent == m.indent && m.style == .none && !w.contains { $0.isColon || isKid($0) } } ?? false
+            let own = below.map { l -> Bool in let b = Mark(l), w = tokenizer.tokens(b.rest); return m.style == .none && (b.indent == m.indent && !w.contains { $0.isColon || isKid($0) }
+                // "1) İsmail - çocukları Mehmet, Fatma", or the text has only begun: whoever stands below is his child
+                || (b.style != .none || reading.entries.isEmpty && b.indent >= m.indent) && !w.contains(where: \.genitive) && w.first.map { $0.isWord && !isKid($0) && !TurkishWords.opens($0.key) && !Words.wife.contains($0.key) && known($0.key) } ?? false) } ?? false
             announced = own ? c.n : 0
             return says(before) ? before + [Token(kind: .colon)] : [kids(c.sex), Token(kind: .colon)]
         }

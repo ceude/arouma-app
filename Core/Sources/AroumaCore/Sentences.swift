@@ -30,6 +30,22 @@ extension TextReader {
         }
         return t
     }
+    /// «عمي ناصر عنده فيصل وتركي، وعمي سعد ما تزوج، وابوي خالد عنده ماجد»: my people on one line, each with his children, as if everybody had a line of his own.
+    func myPeople(_ s: String) -> [String]? {
+        guard s.count < 1500, Letters.hasArabic(s) else { return nil }
+        // «… عبدالله عياله عيد وفهد. مبارك ما جاه عيال. دخيل عنده عيد»: not a son of عبدالله
+        let q = s.split(separator: ".").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if q.count > 1, q.allSatisfy({ $0.contains(" ") }), q.dropFirst().contains(where: { let w = Letters.words($0); return w.count > 2 && known(Letters.key(w[0])) && ["ما", "لم", "ليس", "ماله", "مالها", "بدون"].contains(w[1]) }) { return q }
+        if s.contains(":") { return nil }
+        func opens(_ x: Substring) -> (and: Bool, hit: Bool) {
+            let w = Letters.words(String(x.prefix(60))); guard w.count > 1, known(Letters.key(w[1])) else { return (false, false) }
+            return SpokenWords.mine[w[0]] != nil ? (false, true) : (true, w[0].first == "و" && SpokenWords.mine[String(w[0].dropFirst())] != nil)
+        }
+        let p = s.split(whereSeparator: { "،,؛;.".contains($0) }).map { $0.drop(while: \.isWhitespace) }.filter { !$0.isEmpty }
+        guard p.count > 1, opens(p[0]).hit, p.dropFirst().contains(where: { opens($0).hit }), Letters.words(s).contains(where: { Words.kids[$0] != nil }) else { return nil }
+        var o = [String(p[0])]; for x in p.dropFirst() { let h = opens(x); if h.hit { o.append(String(h.and ? x.dropFirst() : x)) } else { o[o.count - 1] += "، " + x } }
+        return o.count > 1 ? o : nil
+    }
     /// "dedem ismail vefat 1980 babam yaşar vefat 2015 ben ismail 1975 kardeşim hülya": no sign at all, each of my people begins a line.
     private func openers(_ t: [Token]) -> [[Token]]? {
         guard t.count > 6, family.language != .en, !t.contains(where: { $0.isSeparator || $0.isColon }), !t.contains(where: { $0.isWord && Letters.hasArabic($0.text) }) else { return nil }

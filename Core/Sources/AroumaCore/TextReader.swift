@@ -340,10 +340,11 @@ struct TextReader {
 
     // MARK: 4. one line
     mutating func read(line s: String) {
+        if let p = myPeople(s) { p.forEach { read(line: $0) }; return }
         if generationLine(s) { return }
         var m: Mark; (m, doubtful) = marks.meant(Mark(s), s, line - 1) { o in stack.first { $0.style == o || $0.entry >= 0 }?.style == o }
         if labelLine(m, s) || belowBranch(m, s) || branchLine(m, s) { return }
-        var t = misplaced(TextReader.plainWords(TextReader.withoutMyself(tokenizer.tokens(m.rest))))
+        var t = toldInPassing(sonsOfWhom(misplaced(TextReader.plainWords(TextReader.withoutMyself(tokenizer.tokens(m.rest))))))
         // «الجد: سعد / الجدة: موضي»
         if eldest != nil, t.count > 2, t[1].isColon, ["الجده", "babaanne", "nine", "grandmother"].contains(t[0].key) { t[0] = TextReader.word(Letters.hasArabic(s) ? "زوجته" : family.language == .en ? "wife" : "eşi") }
         if laterWife(t, m) || wifeLine(t, m, s) || saidOfLast(t) { return }
@@ -362,6 +363,7 @@ struct TextReader {
         if parts.count == 1 { tellOne(t, m, s) }
     }
     private mutating func tellOne(_ t: [Token], _ m: Mark, _ s: String) {
+        var t = t; let other = otherSon(&t); defer { if let o = other { settle(o) } }
         for t in everyday(t, m, s) { rememberWife(t); for t in spoken(TextReader.oneArrow(fatherInBrackets(t)), m, s) { read(t, m, s) } }
         sonsBetween()
         if let k = unsureSpouse { unsureSpouse = nil; childOrSpouse(k) }
@@ -576,7 +578,7 @@ struct TextReader {
     var pairSigns: Set<String> = [], lonePairs: Set<String> = [], unsureSpouse: String?
     var kin: [Relation.Speaker: Kin] = [:], closed: [Kin] = [], ownKin: Set<Int> = [], cousins: Int?, namesake: [String: (entry: Int, line: Int)] = [:], mentioned: [(path: String, key: String)] = [], bareRoles = false, plusCouples = false
     /// See TurkishLines.swift: names of the line before, number of children a line has announced.
-    var recent: [Int] = [], announced: Int?, blankLists = false, bracketLists = false, bracketHead = false, owners: [String: Bool] = [:], branchHead: (n: Int, line: Int)?, card: Int?, grandOf: Int?
+    var recent: [Int] = [], announced: Int?, blankLists = false, bracketLists = false, bracketHead = false, owners: [String: Bool] = [:], leaves = 0, grandName: [Token] = [], branchHead: (n: Int, line: Int)?, card: Int?, grandOf: Int?
     var lastListed: Int? { reading.entries.last { !$0.isReference }?.id }
 
     private func isTitle(_ w: [Token], _ t: [Token]) -> Bool {
@@ -1161,7 +1163,7 @@ struct TextReader {
     }
 
     /// Words of names grouped: «عبد الله» and «صلاح الدين» are one.
-    private func units(_ w: [Token]) -> [[Token]] {
+    func units(_ w: [Token]) -> [[Token]] {
         var o: [[Token]] = [], i = 0
         while i < w.count {
             var u = [w[i]]
