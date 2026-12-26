@@ -120,8 +120,11 @@ struct Solver {
     private mutating func namedAgain() {
         guard passed != nil, !isTable else { return }
         struct Child: Hashable { let father: Int, key: Int }
-        let fathers = Set(up); var before: Set<Int> = [], below: Set<Child> = []
+        let fathers = Set(up); var before: Set<Int> = [], below: Set<Child> = [], names: [String] = []
         for i in e.indices where listed(i) {
+            // "1- Ali Kaya", and further down "Ali" with his children: see `surnames`
+            let n = Letters.key(e[i].name); if fathers.contains(i), up[i] < 0, !before.contains(key[i]), names.filter({ $0.hasPrefix(n + " ") }).count == 1 { e[i].isReference = true; headings.insert(e[i].id); continue }
+            if !fathers.contains(i) { names.append(n) }
             if fathers.contains(i), up[i] < 0 ? before.contains(key[i]) : below.contains(Child(father: up[i], key: key[i])) { e[i].isReference = true; headings.insert(e[i].id); continue }
             if !fathers.contains(i) { before.insert(key[i]); below.insert(Child(father: up[i], key: key[i])) }
         }
@@ -188,12 +191,15 @@ struct Solver {
     private mutating func belowHead(_ t: Int, _ tops: [Int]) -> [Int] {
         guard listed(t), !e.indices.contains(where: { up[$0] == t && listed($0) }) else { return [] }
         var o: [Int] = [], seen: Set<Int> = [key[t]]
-        for x in tops where x > t && x < entries.count {
+        // only names on their own line and headings, no father who is just named in «علي بن محمد»
+        for x in tops where x > t && x < entries.count && (listed(x) || headings.contains(e[x].id)) {
             if bound[x] != nil || unclear[x] || e[x].grandfather != nil || either.contains(where: { $0.children.contains(e[x].id) }) || said(x) != nil { continue }
             let gap = (entries[x - 1].line + 1..<max(entries[x - 1].line + 1, e[x].line)).contains { !(passed ?? []).contains($0) }
             // every name after an empty line: that is only the way the list is written
             let apart = e[x].line - entries[x - 1].line, even = apart == e[o.first ?? x].line - e[t].line && zip(o.dropFirst(), o).allSatisfy { e[$0].line - e[$1].line == apart }
             if gap && !even && !o.isEmpty && kids[x].isEmpty || !seen.insert(key[x]).inserted { break }
+            // «علي بن محمد» in between: the list goes on with other people
+            if ((o.last ?? t) + 1..<x).contains(where: { i in listed(i) && find(i) != t && !isBelow(i, t) && !o.contains { find(i) == $0 || isBelow(i, $0) } }) { break }
             o.append(x)
         }
         return o
@@ -651,7 +657,7 @@ struct Solver {
         // «راشد بن محمد المطوع» on the first line and names alone on the next ones
         var besideHead: [Int] = []
         if head == nil, headAsked == nil, let h = headWithFather() {
-            let g = belowHead(h, tops.filter { listed($0) || headings.contains(e[$0].id) }), old = bound[h].map { Set(family.childIDs(of: $0).map { personKey[$0]! }) }
+            let g = belowHead(h, tops), old = bound[h].map { Set(family.childIDs(of: $0).map { personKey[$0]! }) }
             if let old, let p = bound[h], p == context || old.isEmpty || g.contains(where: { old.contains(key[$0]) }) { for x in g { up[x] = h }; kids[h] += g; take(g) } else { besideHead = g }
         }
         // names in a row without any father share one question

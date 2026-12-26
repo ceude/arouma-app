@@ -69,6 +69,7 @@ final class SameNameTests: XCTestCase {
         check("İsmail Kaya\n- Ali Kaya\nAli'nin oğlu Can", "İsmail Kaya(Ali Kaya(Can))")
         check("İsmail Kaya\n- Ali\nAli Kaya'nın çocukları: Can, Cem", "İsmail Kaya(Ali(Can,Cem))")
         check("Mehmet Kaya\nAli (Mehmet'in oğlu)", "Mehmet Kaya(Ali)")
+        check("Hüseyin Kaya\n1- Ali Kaya\n2- Veli Kaya\nAli\n- Can\n- Cem\nVeli\n- Efe", "Hüseyin Kaya(Ali Kaya(Can,Cem),Veli Kaya(Efe))")
     }
 
     /// «راشد بن محمد» above names alone.
@@ -79,6 +80,11 @@ final class SameNameTests: XCTestCase {
         check("راشد بن محمد بن سعد\nسالم\nفهد\nعيال سالم: علي", "راشد(سالم(علي),فهد)", into: "راشد", questions: 1)
         check("جد العائلة راشد\nسالم\nفهد", "راشد(سالم,فهد)")
         check("Ahmet oğlu Mehmet\nAli\nVeli", "Mehmet(Ali,Veli)", into: "Mehmet", questions: 1)
+    }
+
+    /// Somebody else in between: then nothing is certain.
+    func testHeadAndOtherLineages() {
+        for (t, n) in [("راشد\nعلي بن محمد\nخالد", 2), ("راشد بن محمد\nعلي بن محمد\nخالد", 3)] { let p = ImportProposal(text: t, into: family("راشد")); XCTAssertEqual(p.additions.count, 0, t); XCTAssertEqual(p.questions.count, n, t) }
     }
 
     /// Pasted on the page of a person: a new father is his son, also when a grandson has his name.
