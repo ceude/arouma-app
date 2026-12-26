@@ -130,7 +130,7 @@ extension TextReader {
         // «خالد بن محمد: لم يخلف», «سعد: متزوج ولا عنده عيال»: about him, nobody's name
         if let c = t.firstIndex(where: \.isColon), c > 0, c + 1 < t.count, case let r = t[(c + 1)...], t[..<c].contains(where: \.isWord), !t[..<c].contains(where: { isKin($0.key) && !Words.sonJoin.contains($0.key) && !Words.daughterJoin.contains($0.key) }) {
             func said(_ x: Token) -> Bool { switch x.kind { case .remark, .dead, .died, .born: return true; default: return false } }
-            let w = r.filter { !said($0) }, more = w.enumerated().map { $0 == 0 && $1.key.first == "و" ? String($1.text.dropFirst()) : $1.text }.joined(separator: " ")
+            let w = r.filter { !said($0) }, more = w.enumerated().map { $0 == 0 && $1.key == "ولا" ? "ما" : $0 == 0 && $1.key.first == "و" ? String($1.text.dropFirst()) : $1.text }.joined(separator: " ")
             if w.count < r.count, w.isEmpty || w.allSatisfy(\.isWord) && ArabicRemarks.saysChildless(more) {
                 if !w.isEmpty { t.replaceSubrange((c + 1)..., with: [Token(kind: .remark(dead: false), text: text(r))]) }
                 t.remove(at: c); t.append(Token(kind: .colon)); lone = line; none = true
