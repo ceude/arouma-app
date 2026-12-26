@@ -58,7 +58,12 @@ import Observation
         check = c; checked = j.layoutKey; refused = nil
     }
     /// The piece of the sheet for the page "One last look": around the smallest name.
-    func closest(in s: Sheet) -> Spot? { check?.smallestID.flatMap { id in s.spots.first { $0.id == id } } ?? s.spots.dropFirst().min { $0.w * $0.h < $1.w * $1.h } }
+    /// Of names as small as that one, the one that lies flattest: an upright one would be cut at both ends of the window.
+    func closest(in s: Sheet) -> Spot? {
+        guard let a = check?.smallestID.flatMap({ id in s.spots.first { $0.id == id } }) ?? s.spots.dropFirst().min(by: { $0.w * $0.h < $1.w * $1.h }) else { return nil }
+        func tall(_ p: Spot) -> Double { p.w * abs(sin(p.ang)) + p.h * abs(cos(p.ang)) }
+        return s.spots.dropFirst().filter { $0.h <= a.h * 1.06 }.min { tall($0) < tall($1) } ?? a
+    }
 }
 
 /// Files that the family has bought: made on the phone, kept in the app's documents, made again whenever a name changes.

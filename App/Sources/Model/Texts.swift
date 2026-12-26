@@ -143,8 +143,8 @@ enum T {
     static let branchFileNote = t("هذا فرعكم من شجرة العائلة. حمّل تطبيق «أرومة» من App Store، ثم اضغط الملف المرفق، فزر المشاركة، واختر أرومة. أكمل الأسماء وأعده إليّ.", "Aile ağacımızın sizin dalınız. App Store’dan “Arouma” uygulamasını indirin, ekteki dosyaya dokunup paylaş düğmesinden Arouma’yı seçin. İsimleri tamamlayıp bana geri yollayın.", "This is your branch of our family tree. Get the app “Arouma” from the App Store, tap the attached file, then the share button, and choose Arouma. Complete the names and send it back to me.")
     static let branchBackNote = t("هذا الفرع بعد إكماله. اضغط الملف، ثم زر المشاركة، واختر أرومة لتعتمده.", "Dal tamamlandı. Dosyaya dokunup paylaş düğmesinden Arouma’yı seçin, onaylayın.", "The branch is complete. Tap the file, then the share button, and choose Arouma to approve it.")
     static let noKidsYet = t("بلا أبناء بعد", "Henüz çocuk yok", "No children yet")
-    static let addHisKids = t("أضف أبناءه", "Çocuklarını ekle", "Add children")
-    static let addHerKids = t("أضف أبناءها", "Çocuklarını ekle", "Add children")
+    static let addHisKids = t("أضف أبناءه", "Çocuk ekle", "Add children")
+    static let addHerKids = t("أضف أبناءها", "Çocuk ekle", "Add children")
     static let onlyThisBranch = t("لا ترى إلا هذا الفرع، ولا تحتاج إلى حساب.", "Yalnız bu dalı görürsünüz. Hesap açmanız gerekmez.", "You see only this branch. No account is needed.")
     static let sendBackTo = t("أعده إلى المُرسل", "Gönderene geri yolla", "Send it back")
     static let yourName = t("اسمك", "İsminiz", "Your name")
@@ -420,8 +420,8 @@ enum T {
     static func showAll(_ n: Int, _ l: Language) -> String { t("اعرض الكل (\(n))", "Hepsini göster (\(n))", "Show all (\(n))")[l] }
     static func nextKids(_ who: String, _ l: Language) -> String { t("التالي: \(who)", "Sıradaki: \(who)", "Next: \(who)")[l] }
     /// On the page of a father without children: the way on to the next one, and the answer is remembered.
-    static func noKids(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس له أبناء", "Çocuğu yok", "He has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ", ") }
-    static func noKidsF(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس لها أبناء", "Çocuğu yok", "She has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ", ") }
+    static func noKids(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس له أبناء", "Çocuğu yok", "He has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ". ") }
+    static func noKidsF(_ who: String?, _ l: Language) -> String { let n = who.map { nextKids($0, l) }; return [t("ليس لها أبناء", "Çocuğu yok", "She has no children")[l], n].compactMap { $0 }.joined(separator: l == .ar ? "، " : ". ") }
     static func addedBelow(_ name: String, _ father: String, _ l: Language) -> String { t("أُضيف «\(name)» إلى أبناء \(father)", "\(name), \(Turkish.genitive(father)) çocuğu olarak eklendi", "\(name) was added as a child of \(father)")[l] }
     static func foreignChild(_ typed: String, _ father: String, _ l: Language) -> String { t("كتبت «\(typed)»، وهذه صفحة أبناء \(father). إن كان من أبنائه فاكتب اسمه وحده، وإلا فافتح صفحة أبيه.", "“\(typed)” yazdınız; burası \(Turkish.genitive(father)) çocukları. Onun çocuğuysa yalnız ismini yazın, değilse babasının sayfasını açın.", "You wrote “\(typed)”; this page is for the children of \(father). If this is one of them, write the first name only; otherwise open the page of the father.")[l] }
     static func childrenOfDaughters(_ names: [String], _ l: Language) -> String { let n = Grammar.list(Array(names.prefix(6)), l) + (names.count > 6 ? " +\(names.count - 6)" : ""); return t("أبناء البنات لا يظهرون أيضًا في نسخة المجلس: \(n). تجدونهم في نسخة البيت.", "Kızların çocukları da bu nüshada yer almaz: \(n).", "The children of daughters are left off this copy too: \(n).")[l] }

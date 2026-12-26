@@ -65,7 +65,7 @@ struct PersonEditPage: View {
         let l = app.language
         if let f = app.family, let p = f[id] {
             let him = p.sex == .male, d = Binding(get: { draft ?? PersonDraft(p, l) }, set: { draft = $0 })
-            Page(spacing: 12) { Header(T.edit[l]) { Button { save(back: true) } label: { Text(T.save[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(minWidth: 48, minHeight: 48) }.accessibilityIdentifier("save") } } content: {
+            Page(spacing: 12) { Header(T.edit[l]) { Button { save(back: true) } label: { Text(T.save[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(minWidth: 48, minHeight: 48, alignment: .trailing).padding(.trailing, 10) }.accessibilityIdentifier("save") } } content: {
                 Field(T.name[l], d.name).accessibilityIdentifier("person-name")
                 if f.script == .arab, !Letters.hasArabic(d.wrappedValue.name) { Field(T.arabicSpelling[l], d.spelling, sample: ArabicSpelling.propose(d.wrappedValue.name, f.language).first ?? "") }
                 Segments([(Sex.male, T.son[l]), (Sex.female, T.daughter[l])], d.sex, label: T.sonOrDaughter[l])

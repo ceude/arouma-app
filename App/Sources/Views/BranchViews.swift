@@ -81,7 +81,7 @@ struct BranchInPage: View {
                         let n = f.branchCount(p.id)
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(Lineage.text(p.id, in: f, l, names: 2)).amiri(20.5)
+                                Text(Lineage.text(p.id, in: f, l, names: 1)).amiri(20.5)
                                 Text([p.passedAway ? (p.sex == .male ? T.lateM : T.lateF)[l] : "", n == 1 ? T.noKidsYet[l] : Grammar.count(n, .name, l)].filter { !$0.isEmpty }.joined(separator: " · ")).plex(14.5)
                             }
                             .foregroundStyle(Color.ink)
