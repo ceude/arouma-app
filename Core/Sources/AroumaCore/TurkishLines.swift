@@ -46,8 +46,14 @@ extension TextReader {
 
     /// "Hüseyin: Kemal Orhan" in a text that elsewhere writes "Mustafa: Hüseyin Ali Zeliha": two children, unless it can be one name.
     func twoNames(_ p: Mention) -> (names: [String], sure: Bool)? {
-        guard blankLists, p.up.isEmpty else { return nil }
+        guard p.up.isEmpty else { return nil }
         let w = p.name.split(separator: " ").map(String.init), k = w.map(Letters.key)
+        // "Hüseyin'in çocukları Kemal Orhan": the word says more than one
+        if !blankLists {
+            let l: [String] = Letters.words(current)
+            func said(_ i: Int) -> Bool { i > 1 && l[i] == k[1] && l[i - 1] == k[0] && TurkishWords.severalKids.contains(l[i - 2]) }
+            guard k.count == 2, !TurkishWords.surnames.contains(k[1]), l.filter({ $0 == k[1] }).count == 1, l.indices.contains(where: said) else { return nil }
+        }
         guard k.count == 2, k.allSatisfy(known), !KnownNames.isDouble(k[0], k[1]), !known(Letters.key(p.name)) else { return nil }
         return (w, !TurkishWords.oftenFirst.contains(k[0]))
     }

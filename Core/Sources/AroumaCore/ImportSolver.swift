@@ -148,6 +148,8 @@ struct Solver {
     /// the names below him are his children (`belowHead`).
     private mutating func speaksOf() {
         guard passed != nil, !isTable, let p = context ?? family.rootID, up[0] < 0, bound[0] == nil, isName(e[0].name, of: p) else { return }
+        // «محمد مات صغير»: nobody who has children, so this is a son with the same name
+        if listed(0), !e.indices.contains(where: { up[$0] == 0 }), ArabicRemarks.saysYoung(e[0].note), answers["p\(e[0].id)"] != .person(p) { return }
         let k = personKey[p]!, mine = Set(family.childIDs(of: p).map { personKey[$0]! }), others = (byName[k] ?? []).filter { $0 != p }
         func father(_ i: Int) -> Int? { up[i] < 0 ? nil : key[up[i]] == key[0] || key[up[i]] == k ? k : key[up[i]] }
         // his children, as far as they are written: below him, «سالم بن راشد», or on the lines after a name that stands alone
@@ -752,7 +754,7 @@ struct Solver {
         if persons.isEmpty && free.isEmpty {
             if let (x, r) = founderBelow(t) {
                 if !founderExtra.isEmpty, agreesWithPlate(x) { above = father(x); rootLinks = [:]; olderAsked = (t, x, r); alignFounder(x, r); return }
-                if let c = context, e.indices.contains(where: { $0 != t && rep[$0] == $0 && father($0) < 0 && key[$0] != key[t] && !absorbed.contains($0) }) { child(t, of: c); return }
+                if let c = context, overlap(x, r, 6) == 0 || e.indices.contains(where: { $0 != t && rep[$0] == $0 && father($0) < 0 && key[$0] != key[t] && !absorbed.contains($0) }) { child(t, of: c); return }
                 ask(question(t, .fatherMissing, id, [], extra: founderChoice + [.init(id: "above", title: Text3(ar: "هو فوق \(family.founder)", tr: "\(family.founder) üstünde", en: "Above \(family.founder)"), answer: .aboveFounder)]), [t]); return
             }
             if let c = context { child(t, of: c); return }

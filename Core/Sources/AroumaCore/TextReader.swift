@@ -504,7 +504,7 @@ struct TextReader {
     private var gap = false
     /// The line below is one step deeper (only looked up for «&»).
     var nested: Bool { below.map { let a = Mark(current), b = Mark($0); return b.indent > a.indent || a.style == .none && b.style != .none } ?? false }
-    private var current = ""
+    var current = ""
     /// The next line that is not empty.
     var below: String?
     /// See KinLines.swift.
@@ -863,6 +863,10 @@ struct TextReader {
         if under { bareBelow = true }
         let f = father(at)
         if at >= 0, stack[at].waits { for x in c { if case .person(let p) = x { reading.unread.append(ImportEntry(id: 1_000_000 + reading.unread.count, name: p.name, line: line)) } }; push(m, -1); return }
+        // «فهد توفي 1420», "Ali 1935 doğumlu" after the list in which he stands: only something about him
+        if f.id == nil, m.style == .none, at < 0 || !stack[at].open, generation == nil, c.count == 1, case .person(let p) = c[0], let q = spokenOf(p, m) {
+            note(p, q); if reading.entries[q].note.isEmpty { reading.entries[q].note = p.note }; if let h = trail, line == h.line + 1 { trail!.line = line }; push(m, q); return
+        }
         if f.id == nil, m.style == .none, at < 0 || !stack[at].open, generation == nil, listGoesOn(t, c, m) { return }
         if unsure, let x = f.id { let made = list(t, father: nil, sex: f.sex, line: s, alone: true); leaveOpen(made, x, x); push(m, -1); return }
         let outer = brotherOrSon(at), made = list(t, father: outer == nil ? f.id : nil, sex: f.sex, mother: f.mother, line: s, alone: true)
@@ -874,6 +878,14 @@ struct TextReader {
         if at >= 0 { grandchildren(made, of: stack[at].elder) }
         push(m, made.count == 1 ? made[0] : -1); if wife != nil, made.count == 1 { stack[stack.count - 1].mother = wife }
     }
+    /// The listed man a line with a name and only a date or a remark speaks about.
+    private func spokenOf(_ p: Mention, _ m: Mark) -> Int? {
+        guard p.up.isEmpty, p.dead || p.birth != nil || p.death != nil || !p.note.isEmpty, let q = listedAlready(p.key, [], m, told: true) else { return nil }
+        // «محمد (سالم)»: that is no remark
+        if Letters.words(p.note).contains(where: known) { return nil }
+        let e = reading.entries[q]; if e.father == nil || p.birth != nil && e.birth != nil || p.death != nil && e.death != nil { return nil }
+        return q
+    }
     /// The heading «عيال سالم: محمد» above bare names: the last one of its kind, its line, and whether it asks for more names.
     private var trail: (entry: Int, indent: Int, line: Int, more: Bool)?
     /// A name on a line of its own that nobody was announced for.
@@ -882,7 +894,7 @@ struct TextReader {
         if c.count == 1, next == .label, case .person(let p) = c[0] { let e = reference(p, p.up[...]); reading.headings.insert(e); note(p, e); if reading.entries[e].note.isEmpty { reading.entries[e].note = p.note }; push(m, e); stack[stack.count - 1].alone = true; if wife != nil { stack[stack.count - 1].mother = wife }; return true }
         guard let h = trail, h.indent == m.indent, !gap, line == h.line + 1 else { return false }
         // «سالم» after «عيال راشد: سالم وفهد» is the same سالم, his children follow
-        if c.count == 1, case .person(let p) = c[0], p.up.isEmpty, let e = named["\(h.entry)|\(p.key)"] { note(p, e); if reading.entries[e].note.isEmpty { reading.entries[e].note = p.note }; push(m, e); return true }
+        if c.count == 1, case .person(let p) = c[0], p.up.isEmpty, let e = named["\(h.entry)|\(p.key)"] { note(p, e); if reading.entries[e].note.isEmpty { reading.entries[e].note = p.note }; trail!.line = line; push(m, e); return true }
         guard c.allSatisfy({ if case .person(let p) = $0 { return p.up.isEmpty }; return false }) else { return false }
         let and = t.first(where: \.isWord).map { $0.key.first == "و" && conjunction($0) } ?? false
         let made = list(t, father: h.more || and ? h.entry : nil, line: "", alone: true); if !(h.more || and) { leaveOpen(made, h.entry, h.entry) }
