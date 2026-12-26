@@ -551,7 +551,7 @@ struct Solver {
     private mutating func copy(_ r: Int, for x: Int) -> Int {
         let n = e.count
         e.append(ImportEntry(id: 2_000_000 + e[x].id, name: e[r].name, isReference: true, sex: e[r].sex, passedAway: e[r].passedAway, line: e[x].line))
-        key.append(key[r]); rep.append(n); since.append(since[r]); up.append(up[r]); bound.append(nil); unclear.append(false)
+        at[e[n].id] = n; key.append(key[r]); rep.append(n); since.append(since[r]); up.append(up[r]); bound.append(nil); unclear.append(false)
         return n
     }
 
