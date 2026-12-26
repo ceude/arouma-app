@@ -19,7 +19,8 @@ extension TextReader {
             if t.contains(where: isPlus), let c = couple(of: t), c.woman != nil { pairs += 1 }
             tallyPair(t, Mark(String(l)).indent, &tally, &single)
         }
-        bareRoles = roles.count > 1; plusCouples = pairs > 1
+        // "Dede: Hasan / Babaanne: Fatma" and then their children: the head of the tree and his wife
+        bareRoles = roles.count > (roles.isDisjoint(with: ["babaanne", "nine", "grandmother", "grandma"]) || roles.isDisjoint(with: ["dede", "buyukbaba", "grandfather", "grandpa"]) ? 1 : 2); plusCouples = pairs > 1
         for (s, n) in tally where n.sure > 0 && n.same == 0 { if n.sure + n.open > 1 { pairSigns.insert(s) } else if !single.isDisjoint(with: n.at) { lonePairs.insert(s) } }
     }
 

@@ -23,6 +23,7 @@ extension TextReader {
             while i + n < t.count, names < 4, t[i + n].isWord, !isKid(i + n) || n > 0 && Words.sonJoin.contains(t[i + n].key), n == 0 || !conjunction(t[i + n]) {
                 n += 1; names = Words.sonJoin.contains(t[i + n - 1].key) ? 1 : names + 1
                 var j = i + n; if t[j - 1].genitive { while j < t.count, counts(j) { j += 1 } }
+                if j < t.count, t[j].key == "babasi", t[j - 1].genitive { return (n, false) }          // "Rasim'in babası Hurşit"
                 if isKid(j), !(Words.sonJoin.contains(t[j].key)) { return t[i + n - 1].genitive || Words.kids[t[j].key]?.form == .possessive && Letters.hasArabic(t[j].text) && t[(j + 1)...].contains(where: \.isWord) ? (n, t[i..<(i + n)].dropFirst().contains { Words.sonJoin.contains($0.key) }) : nil }
             }
             return nil

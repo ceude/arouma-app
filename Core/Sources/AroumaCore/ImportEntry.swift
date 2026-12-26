@@ -94,6 +94,8 @@ public struct ImportReading: Sendable {
     var headings: Set<Int> = []
     /// People listed with their own lineage («حميد بن خلفان»): perhaps a second mention of somebody listed before.
     var restated: Set<Int> = []
+    /// «ابوي سعود» after «عمي خالد عياله سعود»: somebody else with the same name, no second mention.
+    var others: Set<Int> = []
     /// Headings about somebody who stands in the list just above: the father of the heading → his entry in the list.
     var meant: [Int: Int] = [:]
     /// Tables: the place among the brothers as it is written in the father's row.

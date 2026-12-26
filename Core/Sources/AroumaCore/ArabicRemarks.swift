@@ -31,9 +31,10 @@ enum ArabicRemarks {
         j += 1; if his.contains(key(t, j)) { j += 1 }
         return j - i
     }
+    static func saysDied(_ k: String) -> Bool { died.contains(k) || k == "توفت" }
     /// Does this remark say that nobody stands below him?
     static func saysChildless(_ s: String) -> Bool {
-        let w = Letters.words(s); if Words.childless.contains(w) { return true }
+        let w = Letters.words(s); if Words.childless.contains(w) || SpokenRemarks.saysNone(w) { return true }
         let t = w.map { Token(kind: .word, text: $0, key: $0) }; return about(t, 0)?.count == t.count
     }
     /// Does this remark say that he died as a child?
@@ -76,6 +77,7 @@ enum ArabicRemarks {
     enum Closing: Equatable { case no, talk, surname(String), unsure }
     /// `titleWords`: the name of the family, if it is known. `end`: nothing but such lines follows.
     static func closing(_ s: String, end: Bool, titleWords: Set<String>, known: (String) -> Bool) -> Closing {
+        if SpokenWords.isTalk(s) { return .talk }
         guard s.count < 80, Letters.hasArabic(s) else { return .no }
         let w = Letters.words(s); guard let f = w.first else { return .no }
         if w.allSatisfy({ titleWords.contains($0) && !known($0) }) { return .talk }

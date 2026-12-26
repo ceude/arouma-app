@@ -10,7 +10,7 @@ struct Solver {
     let entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int], either: [ImportReading.Either]
     /// Lines that hold no names; they do not separate the lines around them. Nil: names that waited, they are no list.
     let passed: Set<Int>?
-    private var headings: Set<Int>, restated: Set<Int>
+    private var headings: Set<Int>, restated: Set<Int>, others: Set<Int>
     // result
     var additions: [ImportProposal.NewPerson] = [], updates: [ImportProposal.Update] = [], groups: [ImportProposal.Group] = [], questions: [ImportQuestion] = []
     var there: [Int: Person.ID] = [:], waiting: [ImportEntry] = [], known: [String] = [], leftOut: Set<Int> = [], rootLinks: [Int: Person.ID] = [:]
@@ -38,8 +38,8 @@ struct Solver {
     /// Older forefathers named above the oldest ancestor of the tree: lowest node.
     private var above: Int?
 
-    init(entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int] = [:], either: [ImportReading.Either] = [], headings: Set<Int> = [], restated: Set<Int> = [], passed: Set<Int>? = []) {
-        self.passed = passed; self.headings = headings; self.restated = restated
+    init(entries: [ImportEntry], family: Family, context: Person.ID?, answers: [String: ImportAnswer], isTable: Bool, peers: [Int: Int] = [:], either: [ImportReading.Either] = [], headings: Set<Int> = [], restated: Set<Int> = [], others: Set<Int> = [], passed: Set<Int>? = []) {
+        self.passed = passed; self.headings = headings; self.restated = restated; self.others = others
         self.peers = peers; self.either = either.filter { !$0.children.isEmpty }
         self.entries = entries; self.family = family; self.context = context.flatMap { family.contains($0) ? $0 : nil }; self.answers = answers; self.isTable = isTable; e = entries
     }
@@ -47,7 +47,12 @@ struct Solver {
     // MARK: basics
     private func find(_ i: Int) -> Int { var i = i; while rep[i] != i { i = rep[i] }; return i }
     private func father(_ i: Int) -> Int { let f = up[find(i)]; return f < 0 ? -1 : find(f) }
-    private func isBelow(_ a: Int, _ b: Int) -> Bool { var x = father(a); while x >= 0 { if x == b { return true }; x = father(x) }; return false }
+    /// «أحفاد حسن: حسن»: a grandson is below him, too.
+    private func isBelow(_ a: Int, _ b: Int) -> Bool {
+        var x = a, old = false
+        while x >= 0 { var f = father(x); if f < 0, !old, let g = e[x].grandfather, g >= 0, let i = at[g] { old = true; f = find(i) }; if f == b { return true }; x = f }
+        return false
+    }
     private func listed(_ i: Int) -> Bool { !e[i].isReference }
 
     mutating func run() {
@@ -121,7 +126,7 @@ struct Solver {
         guard passed != nil, !isTable else { return }
         struct Child: Hashable { let father: Int, key: Int }
         let fathers = Set(up); var before: Set<Int> = [], below: Set<Child> = [], names: [String] = []
-        for i in e.indices where listed(i) {
+        for i in e.indices where listed(i) && !others.contains(e[i].id) {
             // "1- Ali Kaya", and further down "Ali" with his children: see `surnames`
             let n = Letters.key(e[i].name); if fathers.contains(i), up[i] < 0, !before.contains(key[i]), names.filter({ $0.hasPrefix(n + " ") }).count == 1 { e[i].isReference = true; headings.insert(e[i].id); continue }
             if !fathers.contains(i) { names.append(n) }
@@ -452,7 +457,7 @@ struct Solver {
     /// Nobody is older than his father, and nobody is his own forefather. «فهد | سالم», «سالم | راشد», «راشد | حمد», «حمد | سالم»: the fathers run in a circle, so one سالم is another man, above all of them.
     private mutating func openCircles(_ order: [Int]) -> [Int] {
         var more: [Int] = [], men: [Int: [Int]] = [:]; for i in e.indices where rep[i] == i && listed(i) { men[key[i], default: []].append(i) }
-        func isOpen(_ r: Int) -> Bool { waits(r) && e[r].isReference && father(r) < 0 && !headings.contains(e[r].id) && !elders.contains(r) && answer(for: r) == nil && (byName[key[r]] ?? []).isEmpty }
+        func isOpen(_ r: Int) -> Bool { waits(r) && e[r].isReference && father(r) < 0 && (isTable || !headings.contains(e[r].id)) && !elders.contains(r) && answer(for: r) == nil && (byName[key[r]] ?? []).isEmpty }
         for r in order where isOpen(r) {
             guard let m = men[key[r]], m.allSatisfy({ year($0) != nil }) else { continue }
             let old = sons(r).filter { x in year(x).map { y in m.allSatisfy { year($0)! + 8 > y } } ?? false }; if old.isEmpty { continue }
@@ -468,6 +473,36 @@ struct Solver {
             let ring = Array(path[a...]), upwards = ring.filter { e[next($0)!].line > e[$0].line }, odd = upwards.count == ring.count - 1 ? ring.first { !upwards.contains($0) } : upwards.count == 1 ? upwards[0] : nil
             guard let y = odd else { continue }; let r = father(y)
             if sons(r).count < 2 { elders.insert(r) } else if let n = part([y], from: r).first { more.append(n); elders.insert(n) }
+        }
+        // Two columns only. «سعد | محمد», «سعد | فهد», «محمد | سعد» (father, son): the grandson has the name of his grandfather, so nobody of that name in the list can be the first سعد.
+        guard !e.indices.contains(where: { e[$0].isReference && father($0) >= 0 }) else { return more }
+        // what has been answered already does not change the order of the rows
+        func isTop(_ r: Int) -> Bool { waits(r) && e[r].isReference && father(r) < 0 && !elders.contains(r) && (byName[key[r]] ?? []).isEmpty }
+        let used = order.filter { isTop($0) && men[key[$0]] != nil && !sons($0).isEmpty }; func row(_ i: Int) -> Int { e[i].line }
+        func descends(_ x: Int, _ r: Int, _ way: Set<Int>) -> Bool {
+            let f = father(x); if f == r { return true }; guard f >= 0, !way.contains(f) else { return false }
+            if listed(f) { return descends(f, r, way.union([f])) }
+            return isTop(f) && men[key[f]].map { $0.allSatisfy { descends($0, r, way.union([f])) } } ?? false
+        }
+        // From the fathers down to the sons, or up: everybody but the first one has a row of his own above (below) those of his sons.
+        func tops(_ down: Bool) -> [Int]? {
+            let o = used.filter { r in let m = men[key[r]]!.map(row), s = sons(r).map(row); return down ? m.min()! > s.min()! : m.max()! < s.max()! }
+            return !o.isEmpty && o.allSatisfy { r in men[key[r]]!.allSatisfy { descends($0, r, [r]) } } ? o : nil
+        }
+        for down in [true, false] {
+            guard let o = tops(down) else { continue }
+            for r in o where isOpen(r) {
+                let edge = down ? men[key[r]]!.map(row).min()! : men[key[r]]!.map(row).max()!, old = sons(r).filter { down ? row($0) < edge : row($0) > edge }; guard let y = old.first else { continue }
+                if old.count == sons(r).count { elders.insert(r) } else if let n = part([y], from: r).first { more.append(n); elders.insert(n); for x in old.dropFirst() where parted.insert(x).inserted { up[x] = n; below[n].append(x) } }
+            }
+            return more
+        }
+        // «سعد | », «محمد | سعد», «فهد | سعد», «سعد | محمد» (name, father): فهد was written before there was a second سعد
+        guard used.count > 1, used.allSatisfy({ r in men[key[r]]!.map(row).min()! < sons(r).map(row).min()! }), order.allSatisfy({ men[key[$0]] != nil }) else { return more }
+        for r in used where isOpen(r) {
+            let m = men[key[r]]!.sorted { row($0) < row($1) }; guard m.count > 1, row(m[1]) > row(m[0]), !isTooYoung(m[0], for: r) else { continue }
+            let old = sons(r).filter { row($0) < row(m[1]) }; guard let y = old.first else { continue }
+            if old.count == sons(r).count { merge(r, into: m[0]) } else if let n = part([y], from: r).first { for x in old.dropFirst() where parted.insert(x).inserted { up[x] = n; below[n].append(x) }; merge(n, into: m[0]) }
         }
         return more
     }
@@ -663,7 +698,7 @@ struct Solver {
         // names in a row without any father share one question
         var bare: [[Int]] = []
         for t in tops where listed(t) && bound[t] == nil && kids[t].isEmpty {
-            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
+            if let l = bare.last?.last, e[t].line - e[l].line <= (isTable ? 1 : 2), (e[l].grandfather == nil) == (e[t].grandfather == nil), find(e[l].grandfather.flatMap { at[$0] } ?? l) == find(e[t].grandfather.flatMap { at[$0] } ?? l), tops.firstIndex(of: l).map({ tops[($0 + 1)...].first == t }) ?? false { bare[bare.count - 1].append(t) } else { bare.append([t]) }
         }
         if isTable { bare = bare.flatMap { $0.count >= 3 ? [$0] : $0.map { [$0] } } }
         func gather(_ g: [Int]) { take(g); bare = bare.map { $0.filter { !g.contains($0) } }.filter { !$0.isEmpty }; bare.append(g) }
@@ -674,7 +709,7 @@ struct Solver {
             for t in tops where bound[t] == nil && !unclear[t] && e[t].grandfather == nil && e[t].id != oldest && answers["p\(e[t].id)"] == nil && (byName[key[t]] ?? []).isEmpty { if let l = peers[e[t].id] { lists[l, default: []].append(t) } }
             for l in lists.keys.sorted() { let g = lists[l]!; if g.count > 1 { gather(g) } }
         }
-        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), size(t) > 1 || tops.count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
+        if family.rootID == nil, bound.allSatisfy({ $0 == nil }), let t = oldestTop(tops), e[t].grandfather == nil, size(t) > 1 || tops.filter({ e[$0].grandfather == nil }).count == 1 || e[t].id == oldest, e[t].id == oldest || !areBrothers(tops) {
             start(t, .root); take([t]); bare = bare.map { $0.filter { $0 != t } }.filter { !$0.isEmpty }; begun = t
         }
         for q in either { let g = tops.filter { q.children.contains(e[$0].id) }; if !g.isEmpty { gather(g) } }
@@ -755,6 +790,8 @@ struct Solver {
     /// Who begins an empty tree: the one the user chose; in a list of lineages the only man without a father; else the one with most names below him.
     private func oldestTop(_ tops: [Int]) -> Int? {
         if let o = oldest, let t = tops.first(where: { e[$0].id == o }) { return t }
+        // of whom it is asked which of two men is his father, he is not the first, unless both are below him
+        let tops = tops.filter { t in !either.contains { $0.children.contains(e[t].id) && !$0.fathers.contains { id in at[id].map { let i = find($0); return i == t || isBelow(i, t) } ?? false } } }
         if rows, let t = tops.filter({ listed($0) }).only, !unclear[t] { return t }
         return tops.filter { !unclear[$0] }.max { (size($0), -$0) < (size($1), -$1) }
     }

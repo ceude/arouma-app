@@ -159,4 +159,48 @@ final class SameNameTests: XCTestCase {
         XCTAssertEqual(shape(table([h, ["سالم", "", "حمد وزيد وسعد"], ["زيد", "سالم", ""], ["حمد", "سالم", "بدر"]]).family), "سالم(حمد(بدر),زيد,سعد)")
         XCTAssertEqual(shape(table([h, ["سالم", "", "حمد وزيد وسعد"], ["سعد", "سالم", ""], ["حمد", "سالم", ""]]).family), "سالم(حمد,زيد,سعد)")
     }
+
+    // MARK: found by the walk of ordinary users
+    /// The grandson has the name of his grandfather: usual in the Gulf, and the table has only two columns.
+    func testGrandsonWithTheNameOfTheGrandfather() {
+        let son = ["الأب", "الابن"]
+        XCTAssertEqual(shape(table([son, ["سعد", "محمد"], ["سعد", "فهد"], ["محمد", "سعد"]]).family), "سعد(محمد(سعد),فهد)")
+        XCTAssertEqual(shape(table([son, ["سعد", "محمد"], ["سعد", "فهد"], ["محمد", "سعد"], ["محمد", "علي"], ["فهد", "سعد"]]).family), "سعد(محمد(سعد,علي),فهد(سعد))")
+        XCTAssertEqual(shape(table([["Baba", "Oğul"], ["Ali", "Veli"], ["Ali", "Can"], ["Veli", "Ali"]]).family), "Ali(Veli(Ali),Can)")
+        XCTAssertEqual(shape(read("الاسم\tالأبناء\nسعد\tمحمد، فهد\nمحمد\tسعد، ناصر").family), "سعد(محمد(سعد,ناصر),فهد)")
+        XCTAssertEqual(shape(read("İsim\tÇocukları\nAli\tVeli, Can\nVeli\tEce").family), "Ali(Veli(Ece♀),Can)")
+        // from the sons up to the fathers
+        XCTAssertEqual(shape(table([["الابن", "الأب"], ["خالد", "ناصر"], ["سعد", "محمد"], ["علي", "محمد"], ["ناصر", "سعد"], ["محمد", "سعد"]]).family), "سعد(ناصر(خالد),محمد(سعد,علي))")
+        // every father above his sons: the uncles were written before there was a second سعد
+        let t = table([head, ["سعد", ""], ["محمد", "سعد"], ["فهد", "سعد"], ["ناصر", "سعد"], ["سعد", "محمد"], ["علي", "محمد"], ["سعد", "فهد"]])
+        XCTAssertEqual(shape(t.family), "سعد(محمد(سعد,علي),فهد(سعد),ناصر)"); XCTAssertEqual(t.proposal.questions.count, 0)
+        // written behind the grandson he may be a son of either
+        XCTAssertEqual(table([head, ["سعد", ""], ["محمد", "سعد"], ["سعد", "محمد"], ["بدر", "سعد"]]).proposal.questions.map(\.names), [["بدر"]])
+    }
+    /// «ابوي سعود» is no son of my uncle, although the uncle has a son of that name.
+    func testMyFatherIsNoCousin() {
+        for t in ["عمي خالد عياله سعود وفهد\nابوي سعود عياله انا فهد ومحمد", "عمي خالد عياله سعود وفهد\nوابوي سعود\nوانا فهد"] { let q = read(t).proposal.questions; XCTAssertEqual(q.first?.names, ["خالد", "سعود"], t) }
+        XCTAssertEqual(shape(read("جدي محمد\nعمي خالد عياله محمد وفهد\nابوي سعود عياله انا فهد ومحمد").family), "محمد(خالد(محمد,فهد),سعود(فهد,محمد))")
+        XCTAssertEqual(read("عيال عمي\nخالد وعياله: سعود وفهد\nوابوي: سعود وعياله انا فهد ومحمد").proposal.questions.first?.names, ["سعود"])
+        XCTAssertEqual(read("Amcam Halit, çocukları: Suat ve Fahri\nBabam Suat, çocukları: Fahri ve Mehmet").proposal.questions.first?.names, ["Halit", "Suat"])
+    }
+    func testTheOldestAndHisWife() {
+        XCTAssertEqual(shape(read("جدنا الكبير سعد\nسعد خلف محمد وعبدالله\nمحمد خلف سعد وفهد\nفهد خلف محمد وسلمان").family), "سعد(محمد(سعد,فهد(محمد,سلمان)),عبدالله)")
+        XCTAssertEqual(shape(read("الجد: سعد\nالجدة: موضي\nمحمد\nفهد").family), "سعد(محمد,فهد)")
+        for t in ["Dede: Hasan\nBabaanne: Fatma\nAli\nVeli", "Baba: Hasan\nAnne: Fatma\nAli\nVeli", "Dedem Hasan\nAli\nVeli"] { XCTAssertEqual(shape(read(t).family), "Hasan(Ali,Veli)", t) }
+        XCTAssertEqual(shape(read("Dede: Hasan\nBaba: Ali\nVeli\nCan").family), "Hasan(Ali(Veli,Can))")
+    }
+    func testNamesOfTheWriterAndByNames() {
+        XCTAssertEqual(shape(read("Babam Suat, çocukları: ben Fahri ve Mehmet").family), "Suat(Fahri,Mehmet)")
+        XCTAssertEqual(shape(read("Suat'ın çocukları: ben (Hakan), Mehmet").family), "Suat(Hakan,Mehmet)")
+        XCTAssertEqual(shape(read("سعود عياله: فهد (انا)، محمد").family), "سعود(فهد,محمد)")
+        // the by-name behind the lineage is his, not his father's
+        for t in ["سعد بن محمد (أبو فهد)\nخالد بن محمد", "سعد بن محمد أبو فهد\nخالد بن محمد"] { XCTAssertEqual(read(t).family.allPeople.filter { !$0.note.isEmpty }.map(\.name), ["سعد"], t) }
+        XCTAssertEqual(shape(read("سالم: ابو خالد\nعياله: خالد").family), "سالم(خالد)")
+    }
+    func testSentencesBehindEachOther() {
+        XCTAssertEqual(shape(read("Hikmet'in 2 oğlu 1 kızı var. Büyük oğlu Selçuk, küçük oğlu Tarık, kızı Filiz. Selçuk'un oğlu Doruk.").family), "Hikmet(Selçuk(Doruk),Tarık,Filiz♀)")
+        XCTAssertEqual(shape(read("Cemil'in babası Rasim. Rasim'in babası Hurşit. Cemil'in oğlu Tarık.").family), "Hurşit(Rasim(Cemil(Tarık)))")
+        XCTAssertEqual(read("عيال راشد:\nسالم\nفهد\n(توفي)").family.allPeople.filter(\.passedAway).map(\.name), ["فهد"])
+    }
 }

@@ -44,7 +44,7 @@ enum PastedTable {
         guard c.count > 1, !c.contains(where: { $0.contains(":") || $0.count > 40 }) else { return false }
         let g = c.compactMap(TableReader.role).filter { $0 != .unknown }
         // names may look like titles: every word has to be known, or nearly
-        return g.count * 3 >= c.count * 2 && g.contains { switch $0 { case .name, .nameAt, .generation, .child, .daughter: return true; default: return false } } && g.contains { switch $0 { case .father, .fatherID, .generation, .birth, .death, .mother, .grandfather, .id, .sex, .late: return true; default: return false } }
+        return g.count * 3 >= c.count * 2 && g.contains { switch $0 { case .name, .nameAt, .generation, .child, .daughter: return true; default: return false } } && g.contains { switch $0 { case .father, .fatherID, .generation, .birth, .death, .mother, .grandfather, .id, .sex, .late: return true; case .child, .daughter: return g.contains(.name); default: return false } }          // «الاسم | الأبناء»
             && !c.allSatisfy { Letters.words($0).allSatisfy { KnownNames.isKnown(Letters.key($0)) } }
     }
 }

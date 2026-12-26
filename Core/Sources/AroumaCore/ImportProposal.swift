@@ -328,7 +328,7 @@ public struct ImportProposal: Sendable {
             let about = q.hasPrefix("p") ? Int(q.dropFirst()).map { [$0] } ?? [] : members[q] ?? []
             if case .childOfEntry(let f) = a { for m in about where m != f { fathers[m] = f } } else if a == .oldest { oldest = about.first }
         }
-        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated, passed: { if case .entries = source { return nil }; return Set(reading.skipped.map(\.line)) }())
+        var s = Solver(entries: reading.entries, family: family, context: context, answers: answers, isTable: reading.isTable, peers: reading.peers, either: reading.either, headings: reading.headings, restated: reading.restated, others: reading.others, passed: { if case .entries = source { return nil }; return Set(reading.skipped.map(\.line)) }())
         s.fathers = fathers; s.oldest = oldest; s.members = members; s.meant = reading.meant; s.rank = reading.rank
         s.run()
         additions = s.additions; updates = s.updates; groups = s.groups; alreadyThere = s.there; known = s.known; waiting = s.waiting; leftOut = s.leftOut; rootLinks = s.rootLinks

@@ -752,7 +752,7 @@ extension TextReader {
         reading.unread += o.unread.enumerated().map { var x = $1; x.id = 1_000_000 + u + $0; x.father = x.father.map { $0 + n }; return x }
         reading.skipped += o.skipped; reading.spacedLines += o.spacedLines; if reading.spacedExample.isEmpty { reading.spacedExample = o.spacedExample }
         reading.assumedDaughters.formUnion(o.assumedDaughters.map { $0 + n }); reading.unclearSex.formUnion(o.unclearSex.map { $0 + n })
-        reading.headings.formUnion(o.headings.map { $0 + n }); reading.restated.formUnion(o.restated.map { $0 + n })
+        reading.headings.formUnion(o.headings.map { $0 + n }); reading.restated.formUnion(o.restated.map { $0 + n }); reading.others.formUnion(o.others.map { $0 + n })
         for (i, x) in o.numbers { reading.numbers[i + n] = x }; for (i, x) in o.peers { reading.peers[i + n] = x + l }; for (i, x) in o.rank { reading.rank[i + n] = x }
         return o.either.map { .init(children: $0.children.map { $0 + n }, fathers: $0.fathers.map { $0 + n }, reason: $0.reason) }
     }
