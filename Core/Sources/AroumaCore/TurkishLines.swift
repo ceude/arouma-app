@@ -3,7 +3,7 @@ import Foundation
 /// The way Turkish families tell it: "Hüseyin'in eşi Fatma, çocukları …", "Ahmet + Fatma: Ali, Veli", "Hüseyin: 3 çocuk", "Mehmet'in Ahmet ve Ayşe adında iki çocuğu var".
 /// Such a line is brought to the forms the reader knows («Hüseyin'in çocukları: …»). Wives are reported and become the mother of the children.
 extension TextReader {
-    private func kids(_ x: Sex?) -> Token { let w = x == nil ? "çocukları" : x == .male ? "oğulları" : "kızları"; return Token(kind: .word, text: w, key: Letters.fold(w), blank: true) }
+    func kids(_ x: Sex?) -> Token { let w = x == nil ? "çocukları" : x == .male ? "oğulları" : "kızları"; return Token(kind: .word, text: w, key: Letters.fold(w), blank: true) }
     private func isKid(_ x: Token) -> Bool { x.isWord && (Words.turkishKid.contains(x.key) || Words.kids[x.key] != nil) }
     private func says(_ x: some Sequence<Token>) -> Bool { x.contains { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) } }
 
@@ -19,6 +19,15 @@ extension TextReader {
             if t.contains(where: isPlus), let c = couple(of: t), c.woman != nil { pairs += 1 }
             tallyPair(t, Mark(String(l)).indent, &tally, &single)
         }
+        findOwners(lines)
+        // «فهد (بدر، سلطان) / وليد (سعد)»: in such a list one name in brackets is a son as well
+        bracketLists = lines.prefix(400).contains { l in
+            guard l.count < 200, l.contains("("), !l.contains(":") else { return false }
+            return tokenizer.tokens(Mark(String(l)).rest).contains { if case .group(let g) = $0.kind { return g.contains(where: \.isSeparator) && inBrackets(g) != nil }; return false }
+        }
+        // «سعد / فهد (بدر، سلطان) / وليد (ناصر)»: the one above, without brackets, is their father
+        let l = lines.prefix(400).filter { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
+        if bracketLists, l.count > 2, case let f = tokenizer.tokens(Mark(l[0]).rest), case .person(let p)? = chunks(f).only, p.up.isEmpty, known(p.key), !f.contains(where: { $0.isColon || $0.isSeparator || isKid($0) || $0.genitive }), l.dropFirst().allSatisfy({ s in s.count < 200 && Mark(s).indent == Mark(l[0]).indent && { if case .group(let g)? = tokenizer.tokens(Mark(s).rest).last?.kind { return inBrackets(g) != nil }; return false }() }) { bracketHead = true }
         // "Dede: Hasan / Babaanne: Fatma" and then their children: the head of the tree and his wife
         bareRoles = roles.count > (roles.isDisjoint(with: ["babaanne", "nine", "grandmother", "grandma"]) || roles.isDisjoint(with: ["dede", "buyukbaba", "grandfather", "grandpa"]) ? 1 : 2); plusCouples = pairs > 1
         for (s, n) in tally where n.sure > 0 && n.same == 0 { if n.sure + n.open > 1 { pairSigns.insert(s) } else if !single.isDisjoint(with: n.at) { lonePairs.insert(s) } }
@@ -32,7 +41,9 @@ extension TextReader {
             // "bir de Recep", "en büyük Mustafa"
             while let i = t.indices.dropLast(2).first(where: { t[$0].key == "bir" && t[$0 + 1].key == "de" && t[$0 + 2].isWord || t[$0].key == "bir" && t[$0 + 1].key == "de" && { if case .remark = $0.kind { return true }; return false }(t[$0 + 2]) }) { t.replaceSubrange(i...(i + 1), with: [Token(kind: .comma)]) }
             if t.count > 2, t[0].key == "en", ["buyuk", "buyugumuz", "yasli", "bas"].contains(t[1].key), t[2].isWord, !isKid(t[2]), !TurkishWords.opens(t[2].key) { t.removeFirst(2) }
-            t = withoutWives(t); if t.isEmpty { return [] }
+            // "Mustafa'nın çocukları ve torunları:"
+            if let i = t.indices.dropLast(2).first(where: { isKid(t[$0]) && t[$0 + 1].isWord && Words.conj.contains(t[$0 + 1].key) && t[$0 + 2].key == "torunlari" }), i > 0, !says(t[(i + 3)...]) { t.removeSubrange((i + 1)...(i + 2)) }
+            t = withoutWives(marriedTo(t)); if t.isEmpty { return [] }
         }
         t = withoutCouples(t, m)
         if Letters.hasArabic(s) { return [t] }
@@ -46,11 +57,11 @@ extension TextReader {
     }
 
     /// "Hüseyin: Kemal Orhan" in a text that elsewhere writes "Mustafa: Hüseyin Ali Zeliha": two children, unless it can be one name.
-    func twoNames(_ p: Mention) -> (names: [String], sure: Bool)? {
+    func twoNames(_ p: Mention, several: Bool = false) -> (names: [String], sure: Bool)? {
         guard p.up.isEmpty else { return nil }
         let w = p.name.split(separator: " ").map(String.init), k = w.map(Letters.key)
         // "Hüseyin'in çocukları Kemal Orhan": the word says more than one
-        if !blankLists {
+        if !blankLists || several {
             let l: [String] = Letters.words(current)
             func said(_ i: Int) -> Bool { i > 1 && l[i] == k[1] && l[i - 1] == k[0] && TurkishWords.severalKids.contains(l[i - 2]) }
             guard k.count == 2, !TurkishWords.surnames.contains(k[1]), l.filter({ $0 == k[1] }).count == 1, l.indices.contains(where: said) else { return nil }
@@ -59,7 +70,36 @@ extension TextReader {
         return (w, !TurkishWords.oftenFirst.contains(k[0]))
     }
 
+    /// "Çocukları Erol Erdal ve Emel", and further down "Erdal'ın kızı": the first two are two, although a comma is missing.
+    func areTwo(_ p: Mention, _ all: [Chunk], _ t: [Token]) -> Bool {
+        guard let n = twoNames(p, several: true), !t.contains(where: { if case .comma = $0.kind { return true }; return false }), all.allSatisfy({ if case .person(let q) = $0 { return q.key == p.key || !q.name.contains(" ") }; return false }) else { return false }
+        let k = n.names.map(Letters.key); return owners[k[1]] ?? false || owners[k[0]] != nil && !reading.entries.contains { Letters.key($0.name) == k[0] }
+    }
+    /// Names whose children the text tells: "Erdal'ın kızı", "erdalın çocukları"; false: another name stands before each of them.
+    mutating func findOwners(_ lines: [Substring]) {
+        for l in lines.prefix(400) where l.count < 400 && !Letters.hasArabic(String(l.prefix(40))) {
+            let t = withBareEndings(TextReader.withEndings(tokenizer.tokens(Mark(String(l)).rest)))
+            for i in t.indices.dropLast() where t[i].isWord && t[i].genitive && (TurkishWords.kid.contains(t[i + 1].key) || t[i + 1].isNumber || t[i + 1].isWord && TurkishWords.numbers[t[i + 1].key] != nil) { owners[t[i].key] = owners[t[i].key] ?? false || !(i > 0 && t[i - 1].isWord && known(t[i - 1].key) && !Words.conj.contains(t[i - 1].key)) }
+        }
+    }
+
     // MARK: wives and husbands
+    /// "Elif - Mehmet ile evli", "Hüseyin Döndü'yle evlendi", "Hüseyin ile Döndü evlendi": the one who was listed first stays.
+    private mutating func marriedTo(_ t: [Token]) -> [Token] {
+        guard let v = t.indices.first(where: { t[$0].isWord && ["evli", "evlidir", "evlendi", "evlenmis"].contains(t[$0].key) || { if case .remark = $0.kind { return ["evli", "evlidir"].contains(Letters.fold($0.text)) }; return false }(t[$0]) }), v > 1, v + 1 == t.count || !t[v + 1].isWord || isKid(t[v + 1]) else { return t }
+        var e = v - 1, name = t[e]
+        if name.key == "ile", e > 0 { e -= 1; name = t[e] } else if let c = name.text.lastIndex(of: "'"), ["le", "la", "yle", "yla"].contains(Letters.fold(String(name.text[name.text.index(after: c)...]))) { name.text = String(name.text[..<c]); name.key = Letters.fold(name.text) } else {
+            guard let c = couple(of: Array(t[..<v])), let w = c.woman, !c.hers else { return t }
+            skip(w, .wife); spouse = w; return c.man + t[(v + 1)...]
+        }
+        guard e > 0, name.isWord else { return t }
+        var a = e; while a > 0, t[a - 1].isWord, !Words.conj.contains(t[a - 1].key), !t[a - 1].genitive, !isKid(t[a - 1]) { a -= 1 }
+        var from = a
+        if a > 0, t[a - 1].isSeparator { from = a - 1 } else if a < e, case let f = KnownNames.isFemale(name.key) || KnownNames.isFemale(t[e - 1].key) && e - 1 > a, KnownNames.isFemale(t[a].key) != f { from = a + 1; a = from } else { return t }
+        guard from > 0 else { return t }
+        let who = (t[a..<e] + [name]).map(\.text).joined(separator: " "); skip(who, .wife); if KnownNames.isFemale(Letters.key(who)) || KnownNames.isFemale(name.key) { spouse = who }
+        return Array(t[..<from]) + Array(t[(v + 1)...])
+    }
     /// "Hüseyin'in eşi Fatma, çocukları: …" → "Hüseyin'in çocukları: …"
     private mutating func withoutWives(_ t0: [Token]) -> [Token] {
         var t = t0, i = 1, found: [String] = [], husband = false
@@ -192,6 +232,8 @@ extension TextReader {
             var y = x; y.kind = .group(g); return g.isEmpty ? nil : y
         }
         guard let i = t.indices.first(where: { count(t, $0) != nil }), let c = count(t, i), !t.contains(where: { $0.isWord && TurkishWords.named.contains($0.key) }) else { return t }
+        // "Ömer'in de bir kızı var, adı Zeynep"
+        if let a = t[c.end...].firstIndex(where: \.isWord), ["adi", "ismi", "adlari", "isimleri"].contains(t[a].key), t[(a + 1)...].contains(where: \.isWord), let g = t[..<i].lastIndex(where: \.genitive), t[(g + 1)..<i].allSatisfy({ $0.isWord && TurkishWords.too.contains($0.key) }) { return t[...g] + [kids(c.sex), Token(kind: .colon)] + t[(a + 1)...].drop { $0.isColon } }
         var before = Array(t[..<i]); while let l = before.last, l.isColon || l.isSeparator { before.removeLast() }
         let rest = Array(t[c.end...].drop { $0.isColon || $0.isSeparator || $0.isArrow })
         if !says(rest) {
@@ -212,7 +254,18 @@ extension TextReader {
     // MARK: sentences
     private func sentence(_ t: [Token]) -> [[Token]] {
         guard !t.contains(where: \.isColon) else { return [t] }
-        var t = t; if let i = t.indices.first(where: { t[$0].isWord && $0 + 1 < t.count }), !t[i].genitive, t.contains(where: { $0.isWord && TurkishWords.named.contains($0.key) }), let b = bareName(t[i]) { t[i].text = b; t[i].key = Letters.fold(b); t[i].genitive = true }
+        var t = t
+        // "Nuri, Kamil ve Yaşar adında 3 oğlu oldu": of the one the text speaks about
+        if !t.contains(where: \.genitive), let n = t.firstIndex(where: { $0.isWord && TurkishWords.named.contains($0.key) }), n > 0, stack.last.map({ $0.entry >= 0 }) ?? false, let k = t[n...].firstIndex(where: { $0.isWord && TurkishWords.kid.contains($0.key) }), !t[(k + 1)...].contains(where: { $0.isWord && !TurkishWords.were.contains($0.key) }), t[(n + 1)..<k].allSatisfy(isRank), t[..<n].allSatisfy({ $0.isSeparator || $0.isWord && !isKid($0) && !TurkishWords.opens($0.key) }) {
+            return [[kids(TurkishWords.boy.contains(t[k].key) ? .male : TurkishWords.girl.contains(t[k].key) ? .female : nil), Token(kind: .colon)] + t[..<n]]
+        }
+        if let g = t.firstIndex(where: \.genitive) {
+            // "Nuri'nin büyük oğlu Salih küçük oğlu Hakan"
+            for i in t.indices.reversed() where i > g + 2 && t[i].isWord && TurkishWords.rank.contains(t[i].key) && t[i - 1].isWord && !t[i - 1].genitive && !TurkishWords.rank.contains(t[i - 1].key) && TurkishWords.numbers[t[i - 1].key] == nil && !Words.conj.contains(t[i - 1].key) && !isKid(t[i - 1]) {
+                if let k = t[i...].first(where: { !TurkishWords.rank.contains($0.key) }), ["oglu", "kizi", "cocugu"].contains(k.key) { t.insert(Token(kind: .comma, text: ","), at: i) }
+            }
+        }
+        if let i = t.indices.first(where: { t[$0].isWord && $0 + 1 < t.count }), !t[i].genitive, t.contains(where: { $0.isWord && TurkishWords.named.contains($0.key) }), let b = bareName(t[i]) { t[i].text = b; t[i].key = Letters.fold(b); t[i].genitive = true }
         func isRank(_ x: Token) -> Bool { x.isNumber || x.isWord && (TurkishWords.rank.contains(x.key) || TurkishWords.numbers[x.key] != nil) }
         func owns(_ x: Token) -> Bool { x.genitive || x.isWord && x.key.hasSuffix("in") && TurkishWords.relation([x.key, "adi"], bare: false)?.end == 2 }
         // "Mehmet'in Ahmet, Ali isimli iki oğlu, Ayşe adında bir kızı var"

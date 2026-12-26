@@ -10,14 +10,6 @@ final class SameNameTests: XCTestCase {
         XCTAssertEqual(p.questions.count, questions, "\(p.questions.map { $0.names })", file: file, line: line); XCTAssertEqual(p.skipped.count, skipped, "\(p.skipped.map(\.text))", file: file, line: line)
         for k in 0...1 { complete(p, f, k, text, file: file, line: line) }
     }
-    @discardableResult func complete(_ start: ImportProposal, _ f: Family, _ k: Int, _ text: String, file: StaticString = #filePath, line: UInt = #line) -> Family {
-        var p = start, n = 0, e = FamilyEditor(f)
-        while let q = p.questions.first, case let c = q.choices.filter({ $0.answer != .leaveOut }), !c.isEmpty, n < 20 { p.answer(q.id, c[min(k, c.count - 1)].answer); n += 1 }
-        XCTAssertEqual(p.questions.count, 0, text, file: file, line: line)
-        XCTAssertNoThrow(try p.apply(to: &e), file: file, line: line); let there = Set(e.family.allPeople.map { Letters.key($0.name) })
-        for x in p.reading.entries where !x.isReference { XCTAssertTrue(there.contains(Letters.key(x.name)) || there.contains { $0.hasPrefix(Letters.key(x.name) + " ") || Letters.key(x.name).hasPrefix($0 + " ") }, "\(x.name) is lost: \(text)", file: file, line: line) }
-        return e.family
-    }
 
     /// Lineages one below the other: the order says who is meant, and two short lines are better than a long one.
     func testLineagesWithNamesakes() {

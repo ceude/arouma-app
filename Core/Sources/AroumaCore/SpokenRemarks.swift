@@ -69,6 +69,8 @@ enum SpokenRemarks {
         if ["توه", "توها", "حديثا"].contains(k) { if ["متزوج", "متزوجه", "مخطوب", "مخطوبه"].contains(key(i + 1)) { return (2, .remark(dead: false)) } }
         // the words up to the next sign, or to «وعنده …»
         var e = i + 1; while e < a.count, a[e].isWord || a[e].isNumber, !isKids(a[e].key) { e += 1 }
+        // "Seda evli 2 çocuk": the number counts the children
+        if e < a.count, e - 1 > i, isKids(a[e].key), a[e - 1].isNumber || TurkishWords.numbers[a[e - 1].key] != nil { e -= 1 }
         let sign = i == 0 ? inside : a[i - 1].isSeparator || { switch a[i - 1].kind { case .remark, .dead, .born, .died, .date, .group: return true; default: return false } }()
         let words = a[i..<e].map(\.key), all = words.joined(separator: " ")
         if none.contains(all), e < a.count, ["عيال", "اولاد", "ذريه", "ابناء", "احد"].contains(a[e].key) { return nil }          // «ما عنده عيال»
@@ -76,8 +78,11 @@ enum SpokenRemarks {
         if alive.contains(all), sign || a[i - 1].isWord && words.count > 1 { return (e - i, .remark(dead: false)) }
         if sign, isRemark(Array(a[i..<e]), known) { return (e - i, .remark(dead: false)) }
         // "Veli askerde şehit oldu", "Ayşe, Bursa'ya gelin gitti"
-        if i > 0, sign || a[i - 1].isWord && !isKids(a[i - 1].key), !isKids(k), !Letters.hasArabic(x.text), !Words.conj.contains(k), !known(k), x.text.first!.isLowercase || x.text.contains("'"), words.count > 1, verb.contains(words.last!), a[(i + 1)..<e].allSatisfy({ $0.isNumber || $0.text.first!.isLowercase && !Words.conj.contains($0.key) }), !died.contains(k) { return (e - i, .remark(dead: words.contains("sehit") || words.contains("vefat"))) }
+        if i > 0, sign || a[i - 1].isWord && !isKids(a[i - 1].key), !isKids(k), !Letters.hasArabic(x.text), !Words.conj.contains(k), !known(k), x.text.first!.isLowercase || x.text.contains("'"), words.count > 1, verb.contains(words.last!), !(words.last == "evlendi" && ["'le", "'la", "'yle", "'yla"].contains(where: x.text.hasSuffix)), a[(i + 1)..<e].allSatisfy({ $0.isNumber || $0.text.first!.isLowercase && !Words.conj.contains($0.key) }), !died.contains(k) { return (e - i, .remark(dead: words.contains("sehit") || words.contains("vefat"))) }
         guard i > 0, a[i - 1].isWord, !isKids(a[i - 1].key), !Words.sonJoin.contains(a[i - 1].key) else { return nil }
+        // "Mustafa Sivas doğumlu", "Ömer sağ"
+        if ["dogumlu", "dogumludur"].contains(key(i + 1)) { return (2, .remark(dead: false)) }
+        if life.contains(k), x.text.first!.isLowercase, known(a[i - 1].key), e == i + 1 || isRemark(Array(a[i..<e]), known) { return (e - i, .remark(dead: false)) }
         // without a sign: «علي ساكن الدمام», «سعد من الرياض», "Ali Almanya'da yaşıyor", "Veli emekli öğretmen"
         if doing.contains(k) || k.first == "و" && doing.contains(String(k.dropFirst())) { return (e - i, .remark(dead: false)) }
         if ["في", "من"].contains(k), words.count > 1, town.contains(words[1]), !known(words[1]) || k == "في" { return (e - i, .remark(dead: false)) }

@@ -60,3 +60,19 @@ func bigFamily(_ n: Int, _ l: Language = .ar) -> Family {
 }
 /// Seconds a piece of work takes.
 func seconds(_ w: () throws -> Void) rethrows -> Double { let a = DispatchTime.now().uptimeNanoseconds; try w(); return Double(DispatchTime.now().uptimeNanoseconds - a) / 1e9 }
+
+extension XCTestCase {
+    /// Answers every question, with the first or the second choice: afterwards nothing may be open, and no name may be lost.
+    @discardableResult func complete(_ start: ImportProposal, _ f: Family, _ k: Int, _ text: String, file: StaticString = #filePath, line: UInt = #line) -> Family {
+        var p = start, n = 0, e = FamilyEditor(f)
+        while let q = p.questions.first, n < 20 {
+            // nobody to choose: he types the name of the father
+            if case let c = q.choices.filter({ $0.answer != .leaveOut }), !c.isEmpty { p.answer(q.id, c[min(k, c.count - 1)].answer) } else if q.allowsNewFather { p.answer(q.id, .childOfNew(Letters.hasArabic(text) ? "عمر" : "Ömer")) } else { break }
+            n += 1
+        }
+        XCTAssertEqual(p.questions.count, 0, text, file: file, line: line)
+        XCTAssertNoThrow(try p.apply(to: &e), file: file, line: line); let there = Set(e.family.allPeople.map { Letters.key($0.name) })
+        for x in p.reading.entries where !x.isReference { XCTAssertTrue(there.contains(Letters.key(x.name)) || there.contains { $0.hasPrefix(Letters.key(x.name) + " ") || Letters.key(x.name).hasPrefix($0 + " ") }, "\(x.name) is lost: \(text)", file: file, line: line) }
+        return e.family
+    }
+}

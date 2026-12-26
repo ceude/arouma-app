@@ -10,6 +10,10 @@ struct Relation {
     var several = false
     /// Index behind the words.
     var end = 0
+    /// «amcamın oğlu»: the one whose child he is was named, unlike «kuzenim».
+    var direct = false
+    /// The words themselves: "abim"; "abim" of «abimin», and whether that is a man or a woman.
+    var word = "", owner = "", ownerSex: Sex?
 
     /// The son of the father is one step back, not a new person.
     static func shorter(_ p: String) -> String { var p = p; while let r = p.range(of: "CF") { p.removeSubrange(r) }; return p }
@@ -75,10 +79,10 @@ enum TurkishWords {
     /// Reads «babam», «Babasının Babası», «dedemin adı», «büyük amcam» at the start of these words.
     /// - Parameter bare: «Baba», «Dede» alone count as well, because a colon follows.
     static func relation(_ w: [String], bare: Bool) -> Relation? {
-        var i = 0, path = "", who: Relation.Speaker?, great = false, sex: Sex?
+        var i = 0, path = "", who: Relation.Speaker?, great = false, led = false, owner = "", ownerSex: Sex?, sex: Sex?
         while i < w.count, rank.contains(w[i]) || w[i] == "my" || w[i] == "our" { great = great || w[i] == "buyuk"; if w[i] == "my" || w[i] == "our" { who = .mine }; i += 1 }
-        while i < w.count, let g = leads[w[i]] { path += great && g.path == "FF" ? "FFF" : g.path; great = false; who = who ?? g.speaker; sex = g.sex; i += 1 }
-        func done(_ several: Bool = false) -> Relation { var e = i; if e < w.count, called.contains(w[e]) { e += 1 }; return Relation(path: Relation.shorter(path), sex: sex, speaker: who ?? .bare, several: several, end: e) }
+        while i < w.count, let g = leads[w[i]] { path += great && g.path == "FF" ? "FFF" : g.path; led = true; owner = String(w[i].dropLast(2)); ownerSex = g.sex; great = false; who = who ?? g.speaker; sex = g.sex; i += 1 }
+        func done(_ several: Bool = false) -> Relation { var e = i; if e < w.count, called.contains(w[e]) { e += 1 }; return Relation(path: Relation.shorter(path), sex: sex, speaker: who ?? .bare, several: several, end: e, direct: led, word: i > 0 ? w[i - 1] : "", owner: owner, ownerSex: ownerSex) }
         guard i < w.count else { return nil }
         // «kız kardeşim»
         var own: Sex?; if i + 1 < w.count, w[i] == "kiz" || w[i] == "erkek", let k = ends[w[i + 1]], k.path == "FC" { own = w[i] == "kiz" ? .female : .male; i += 1 }
@@ -109,6 +113,7 @@ enum TurkishWords {
     /// First names that are much more often the name of a family when they stand behind another name.
     static let surnames = set("kaya yıldız aydın demir şahin polat aslan arslan yıldırım çetin tekin doğan kurt koç çelik kılıç bulut güneş aksoy özgür turan ateş korkmaz bozkurt duman toprak")
 
+    static let ordinals = ["birinci", "ikinci", "ucuncu", "dorduncu", "besinci", "altinci", "yedinci", "sekizinci"]
     /// Words for more than one child.
     static let severalKids = Set(["çocukları", "oğulları", "kızları", "evlatları", "evlatlarının"].map(Letters.key))
 
@@ -131,9 +136,13 @@ enum TurkishWords {
         if j < c.count, c[j] == "." { j += 1 }
         return l
     }
+    private static let yearEnd: Set<String> = ["de", "da", "te", "ta"]
     /// "1901 doğumlu", "1970 yılında öldü", unless the word opens the next date: "1901 vefat 1970". `end`: behind the words.
     static func saidBehind(_ t: [Token], _ i0: Int) -> (died: Bool, end: Int)? {
         var i = i0; if i < t.count, ["yilinda", "senesinde", "tarihinde"].contains(t[i].key) { i += 1 }
+        if i < t.count, t[i].isWord, yearEnd.contains(t[i].key), i + 1 < t.count, ["dogdu", "vefat", "oldu", "dogmus"].contains(t[i + 1].key) { i += 1 }          // "2001 de vefat etti"
+        // "1932 yılında Rize'de doğdu"
+        if i + 1 < t.count, t[i].isWord, t[i].text.contains("'"), let c = t[i].text.lastIndex(of: "'"), yearEnd.contains(Letters.fold(String(t[i].text[t[i].text.index(after: c)...]))), ["dogdu", "dogmus", "vefat", "oldu"].contains(t[i + 1].key) { i += 1 }
         guard i < t.count, t[i].isWord else { return nil }
         if ["dogumlu", "dogum", "dogdu", "dogmus"].contains(t[i].key) { return (false, i + 1) }
         guard ["vefat", "oldu"].contains(t[i].key), t[i].key == "vefat" || i > i0, !(i + 1 < t.count && (t[i + 1].isNumber || t[i + 1].isColon)) else { return nil }
@@ -152,7 +161,7 @@ enum TurkishWords {
 
     /// Remarks of several words that stay with the name; `dead`: they say that he has passed away.
     private static let dead = phrases("küçükken ölen|çocukken ölen|bebekken ölen|bebek iken ölen|genç yaşta ölen|küçük yaşta ölen|küçükken vefat eden|çocukken vefat eden|bebekken vefat eden|genç yaşta vefat eden|vefat eden|çocuğu olmadan vefat|çocuksuz vefat")
-    private static let childless = phrases("çocuğu olmadı|çocuğu olmamış|çocuğu olmamıştır|çocuğu olmuyor|çocukları olmadı|çocukları olmamış|hiç çocuğu olmadı|hiç çocuğu olmamış|hiç çocuğu yok|hiç çocuğu yoktu|çocuğu yoktu|çocuğu yokmuş|çocukları yok|çocukları yoktu|çocuk yok|evlatları olmadı|evladı olmadı|evladı yok|hiç evlenmemiş|çocuğu olmayan|çocuksuz vefat")
+    private static let childless = phrases("çocuğu olmadı|çocuğu olmamış|çocuğu olmamıştır|çocuğu olmuyor|çocukları olmadı|çocukları olmamış|hiç çocuğu olmadı|hiç çocuğu olmamış|hiç çocuğu yok|hiç çocuğu yoktu|çocuğu yoktu|çocuğu yoktur|çocukları yoktur|evladı yoktur|hiç çocuğu yoktur|çocuğu olmamıştı|çocuğu yokmuş|çocukları yok|çocukları yoktu|çocuk yok|evlatları olmadı|evladı olmadı|evladı yok|hiç evlenmemiş|çocuğu olmayan|çocuksuz vefat")
     static func remark(_ a: [Token], _ i: Int) -> (count: Int, dead: Bool)? {
         let k = a[i].key
         func match(_ l: [[String]]) -> Int? { l.first { p in p[0] == k && i + p.count <= a.count && zip(p, a[i...]).allSatisfy { $1.isWord && $1.key == $0 } }?.count }

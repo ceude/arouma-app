@@ -94,7 +94,9 @@ struct ArabicLine {
         // «خلف خلّف سالم وفهد»
         let twice = ArabicLine.names.contains(w(0)) && ArabicLine.begot.contains(w(man(0)))
         guard let v = twice ? man(0) : t.indices.first(where: { ArabicLine.begot.contains(w($0)) || w($0) == "ابو" }), w(v + 1) != "الله" || w(v).contains("رزق"), !t[..<v].contains(where: { $0.isSeparator || $0.isColon }) else { return }
-        let key = w(v), firm = t[v].text.contains("\u{0651}"); var n = v + 1
+        // «خلف منها: إبراهيم»
+        let hers = ["منها", "منهن"].contains(w(v + 1)) && v + 2 < t.count && (t[v + 2].isColon || isName(v + 2)); if hers { t.remove(at: v + 1) }
+        let key = w(v), firm = hers || t[v].text.contains("\u{0651}"); var n = v + 1
         // رزق بـ …
         if key.hasSuffix("رزق") || key.hasSuffix("رزقه") {
             var b = v + 1; if w(b) == "الله" { b += 1 }
@@ -111,7 +113,7 @@ struct ArabicLine {
             guard isName(t.firstIndex(where: \.isWord)!), man(0) == v, colon || of || isName(n) && !Words.sonJoin.contains(w(n + 1)) || isName(n) && firm else { return }
             let me = nameKey(t.firstIndex(where: \.isWord)!), him = said(me) || me.first == "و" && said(String(me.dropFirst()))
             switch key {
-            case "ابو": guard him, several, !t.contains(where: \.isSeparator), known(w(n)), v == 1 else { return }          // «سالم ابو بدر» alone is his by-name
+            case "ابو": guard him, several, !t.contains(where: \.isSeparator), known(w(n)), v == 1, !t.indices[n...].contains(where: { kid($0) != nil }) else { return }          // «سالم ابو بدر» alone is his by-name
             case "خلف" where !twice: guard firm || of || !said("خلف") && (him || several || colon) else { return }
             case "وخلف", "ورزق": return
             default: break
@@ -220,6 +222,7 @@ struct ArabicLine {
         guard let k = t.indices.first(where: { kid($0)?.form == .possessive }) else { return }
         var n = self; guard var e = n.count(k + 1, heading: false) else { return }
         if ArabicLine.joint.contains(w(e)) || Words.isNamed.contains(w(e)) { e += 1 }
+        if e + 1 < t.count, case .comma = t[e].kind { e += 1 }          // «عنده ثلاث عيال، فهد ووليد»
         guard e == t.count || t[e].isColon || t[e].isDash || isName(e) || known(w(e)) else { return }          // «ولد اسمه زايد وبنت اسمها ميرة» is read as a list with labels
         order = n.order; let girls = t[(k + 1)..<e].contains { ArabicLine.girls.contains($0.key) || ArabicLine.girls.contains(String($0.key.dropFirst())) }, mixed = t[(k + 1)..<e].contains { x in [ArabicLine.boys, ArabicLine.children].contains { $0.contains(x.key) || $0.contains(String(x.key.dropFirst())) } }
         t.removeSubrange((k + 1)..<e)

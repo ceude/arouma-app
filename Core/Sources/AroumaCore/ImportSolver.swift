@@ -692,7 +692,7 @@ struct Solver {
         // «راشد بن محمد المطوع» on the first line and names alone on the next ones
         var besideHead: [Int] = []
         if head == nil, headAsked == nil, let h = headWithFather() {
-            let g = belowHead(h, tops), old = bound[h].map { Set(family.childIDs(of: $0).map { personKey[$0]! }) }
+            let g = belowHead(h, tops).filter { !isBelow(h, $0) }, old = bound[h].map { Set(family.childIDs(of: $0).map { personKey[$0]! }) }
             if let old, let p = bound[h], p == context || old.isEmpty || g.contains(where: { old.contains(key[$0]) }) { for x in g { up[x] = h }; kids[h] += g; take(g) } else { besideHead = g }
         }
         // names in a row without any father share one question

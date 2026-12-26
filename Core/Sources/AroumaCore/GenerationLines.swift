@@ -30,7 +30,10 @@ extension TextReader {
         let rest = Array(t[end...].drop { $0.isSeparator || $0.isColon })
         if let f = rest.first, f.isWord, Words.fill[f.key] != nil || Words.prose.contains(f.key) { return false }
         stack = []; generation = g
+        // "Kurucu: Mehmet / 1. kuşak: Ali, Osman": his sons
+        let founder = g == 1 ? reading.entries.only.flatMap { $0.isReference || $0.father != nil ? nil : $0 } : nil, n = reading.entries.count
         if rest.contains(where: { $0.isWord || { if case .group = $0.kind { return true }; return false }($0) }) { tell(rest, Mark(""), s) }
+        if let f = founder, case let l = reading.entries[n...], !l.isEmpty, l.allSatisfy({ $0.father == nil && !$0.isReference && Letters.key($0.name) != Letters.key(f.name) }) { for e in l { reading.entries[e.id].father = f.id; reading.peers[e.id] = nil } }
         return true
     }
     /// "3. kuşak: Kemal (Hüseyin), Yusuf (Ali)": in brackets stands the father, if he is one of the generation before.

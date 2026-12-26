@@ -33,7 +33,7 @@ struct Tokenizer {
     let known: (String) -> Bool
 
     /// Folded, so that MEHMET'İN counts like Mehmet'in.
-    private static let suffixes: Set<String> = ["in", "un", "nin", "nun", "s"], yearEnds: Set<String> = ["de", "da", "te", "ta", "den", "dan", "ten", "tan"]
+    private static let suffixes: Set<String> = ["in", "un", "nin", "nun", "s"], isEnds: Set<String> = ["dir", "dur", "tir", "tur", "di", "du", "ydi", "ydu"], yearEnds: Set<String> = ["de", "da", "te", "ta", "den", "dan", "ten", "tan"]
 
     func tokens(_ line: String) -> [Token] { phrases(TurkishWords.withoutLooseDates(dates(raw(Array(line))))) }
 
@@ -62,7 +62,7 @@ struct Tokenizer {
                 if j + 1 < c.count, "'’`´‘ʼ".contains(c[j]), c[j + 1].isLetter {
                     var k = j + 1; while k < c.count, c[k].isLetter { k += 1 }
                     let tail = String(c[(j + 1)..<k])
-                    if Tokenizer.suffixes.contains(Letters.fold(tail)) { genitive = true } else { t += "'" + tail }
+                    if Tokenizer.suffixes.contains(Letters.fold(tail)) { genitive = true } else if !Tokenizer.isEnds.contains(Letters.fold(tail)) { t += "'" + tail }
                     j = k
                 }
                 t = Letters.clean(t)
@@ -114,6 +114,7 @@ struct Tokenizer {
             var j = i, words = 0
             while j < t.count, t[j].isWord, Words.diedWords.contains(t[j].key) || Words.bornWords.contains(t[j].key) || Words.dateFill.contains(t[j].key) || Words.about.contains(t[j].key) || t[j].key == "d" || (t[j].key.first == "و" && Words.diedWords.contains(String(t[j].key.dropFirst()))) { j += 1; words += 1 }
             if j < t.count, t[j].isColon, words > 0 { j += 1 }
+            if words == 0, isNamedMonth(t, j) || t[j].isNumber && isNamedMonth(t, j + 1, numbered: true) { o.append(t[i]); i += 1; continue }
             guard j < t.count, let end = dateEnd(t, j) else { o.append(t[i]); i += 1; continue }
             let lead = Array(t[i..<j]).filter(\.isWord).map(\.key)
             let body = t[i..<end].filter { !($0.isWord && (Words.diedWords.contains($0.key) || Words.bornWords.contains($0.key) || $0.key == "d") && !Words.era.contains($0.key)) }
@@ -122,6 +123,7 @@ struct Tokenizer {
             if lead.contains(where: { Words.diedWords.contains($0) || Words.diedWords.contains(String($0.dropFirst())) && $0.first == "و" }) { kind = .died(d) }
             else if lead.contains(where: Words.bornWords.contains) { kind = .born(d) }
             else if lead.contains("d") { kind = language == .en ? .died(d) : .born(d) }
+            else if end + 1 < t.count, t[end].isWord, ["dogumlu", "dogumludur"].contains(t[end + 1].key), TurkishWords.saidBehind(t, end) == nil { o.append(Token(kind: .born(d))); o.append(Token(kind: .remark(dead: false), text: t[end].text + " " + t[end + 1].text)); i = end + 2; continue }          // "1928 Sivas doğumlu"
             else if let b = TurkishWords.saidBehind(t, end) { o.append(Token(kind: b.died ? .died(d) : .born(d))); i = b.end; continue }          // "1901 doğumlu", "1970'te öldü"
             // 1340-1420: born and died
             if case .date = kind, end + 1 < t.count, t[end].isDash || ["الى", "الي", "to"].contains(t[end].key), let e2 = dateEnd(t, end + 1), let d2 = LifeDate.parse(text(Array(t[(end + 1)..<e2])), turkish: language == .tr) {
@@ -131,6 +133,14 @@ struct Tokenizer {
             o.append(Token(kind: kind)); i = end
         }
         return o
+    }
+    /// "Şaban 1938", «رجب 1360», "Eylül 2010": somebody called like a month, and the year of birth. The month of such a name never goes with a year of the other calendar.
+    private func isNamedMonth(_ t: [Token], _ j: Int, numbered: Bool = false) -> Bool {
+        guard j < t.count, t[j].isWord, let m = Hijri.monthNumbers[t[j].key], known(t[j].key) else { return false }
+        let year = j + 1 < t.count && isYear(t[j + 1]) ? Int(t[j + 1].text) : nil
+        if m.1 == .hijri, let y = year, y > 1600 { return true }
+        guard !numbered, j == 0 || t[j - 1].isSeparator || t[j - 1].isColon || t[j - 1].isWord && (Words.conj.contains(t[j - 1].key) || Words.turkishKid.contains(t[j - 1].key) || Words.kids[t[j - 1].key] != nil), let y = year else { return false }
+        return m.1 != .hijri || y < 1440
     }
     private func text(_ t: [Token]) -> String { t.map { x in switch x.kind { case .slash: return "/"; case .dash: return "-"; case .stop: return "."; default: return x.text } }.joined(separator: " ") }
     /// End of the date that starts here: 1445, 1445هـ, 12/7/1375, 12 رجب 1375هـ, 1956-02-24.

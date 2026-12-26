@@ -21,8 +21,10 @@ enum SpokenWords {
     static let correction = set("تصحيح للتصحيح التصحيح تعديل للتعديل عفوا العفو معذرة المعذرة اعذروني آسف آسفة اسف سوري نسيت ناسي ناسين نسينا فاتني düzeltme düzeltiyorum pardon unuttum unutmuşum unutmuşuz unutuldu correction sorry oops forgot"), withCorrection = set("أضيف اضيف أذكر انا أنا لكم الاسم özür dilerim kusura bakmayın bakma i to add")
 
     // MARK: talk
+    static let branch = set("الفرع فرع القسم kol kolu dal dalı branch")
+    static let severalWives = set("زوجاته زوجاتها زوجتيه زوجات حريمه نساؤه نسائه نسوانه حرمتيه eşleri hanımları karıları wives")
     private static let talk = set("""
-    اللهم واسمحوا اسمحوا اسمحولي اسمحولنا سامحونا سامحوني اعذرونا واعذرونا التقصير تقصير أدري مدري ماادري ندري أعرف نعرف ماعرف أتذكر متذكر نتذكر غلط غلطان خطأ صح صحيح اوكي اوك ممكن ياليت ليت أتمنى نتمنى الرجاء رجاء بكمل نكمل كملوا انتظروا انتظروني دعواتكم تقبلوا عساكم وعساكم عشان علشان شوفوا طالعوا اكتبوا كتبت أكتب بكتب برسل أرسلت راسلوني بالتوفيق موفقين خلصت خلصنا
+    اللهم واسمحوا اسمحوا اسمحولي اسمحولنا سامحونا سامحوني اعذرونا واعذرونا التقصير تقصير أدري مدري ماادري ندري أعرف نعرف ماعرف أتذكر متذكر نتذكر غلط غلطان خطأ صح صحيح اوكي اوك ممكن ياليت ليت أتمنى نتمنى الرجاء رجاء بكمل نكمل كملوا انتظروا انتظروني دعواتكم تقبلوا عساكم وعساكم عشان علشان شوفوا طالعوا اكتبوا كتبت أكتب بكتب برسل أرسلت راسلوني بالتوفيق موفقين خلصت خلصنا الفاتحة
     kadar gerisi gerisini kalanı kalanını kalanlar diğerleri diğerlerini devamı devamını saygılar saygılarımla saygılarımızla sevgiler sevgilerimle sevgilerle selamlar emanet atıyorum atarım atacağım gönderiyorum gönderdim göndereceğim yazıyorum yazdım yazarım yazacağım listeyi listemiz köyümüz memleketimiz aslımız bilir biliyor bilmiyorum bilmiyoruz bilmiyom hatırlamıyorum hatırlamıyoruz hatırlayamadım hatırladığım sanırım galiba herhalde inşallah görüşürüz görüşmek dualarınızı dualarınız duanızı tamam tamamdır evet hayır yanlış yanlışlık yanlışım kimdi kimdir kimler kimlerdi kimin hangisi neydi nedir bekliyorum şimdilik maalesef ederim ederiz soracağım sorayım sorup eklerim ekleyeceğim ekleyin düzeltin düzeltirsiniz aşağıda aşağıdadır ektedir ekte aşağıdaki bilgilerimiz kökenimiz iyiyim canım nasılsın nasılsınız yukarıda yukarıdaki helal ellerinize
     دمتم ودمتم تنسون تنسونا تنسوني تنسوا لاتنسون لاتنسونا لاتنسوا iletildi forwarded
     regards cheers attached below don't dont remember sincerely that's thats
@@ -43,6 +45,8 @@ enum SpokenWords {
         if ["صباح", "مساء", "مسا"].contains(f), w.count > 1, morning.contains(w[1]) { return true }
         if ["iyi", "hayirli", "good"].contains(f), w.count > 1, w.count < 5, wish.contains(w[1]) { return true }
         if f == "هلا", w.count == 1 || Words.daughterJoin.contains(w[1]) { return false }          // a girl's name
+        // «السلام عليكم يا عيال العم», «هلا يا آل فهد»
+        if hello.contains(f), let y = w.firstIndex(of: "يا"), y + 1 < w.count, w.count < y + 5, !w[(y + 1)...].contains(where: { $0.hasPrefix("هذ") || $0.hasPrefix("اسما") }) { return isGreeting(Array(w[..<y])) || y == 1 }
         return hello.contains(f) && w.dropFirst().allSatisfy { hello.contains($0) || hearers.contains($0) || morning.contains($0) || wish.contains($0) }
     }
     /// Words between two signs that speak about the list or to its reader, and name nobody new.
@@ -60,7 +64,7 @@ enum SpokenWords {
     // MARK: labels in front of a colon
     /// Arabic relatives and the Turkish word that `Kin` reads: as a label («الأب: طلال»), of the one named before («اخوانه: عيسى»), of the writer («ابوي خالد»).
     static let bare: [String: String] = table("الأب baba|الأم anne|الوالد baba|الوالدة anne|الجد dede|الجدة babaanne|العم amca|الأجداد dede|الأعمام amcalar|العمام amcalar|العمة hala|العمات halalar|الخال dayı|الأخوال dayılar|الخوال dayılar|الخالة teyze|الخالات teyzeler|الأخ abi|الإخوة kardeşler|الإخوان kardeşler|الأخت abla|الأخوات sisters")
-    static let his: [String: String] = table("والده babası|أبوه babası|والدته annesi|أمه annesi|جده dedesi|جدته babaannesi|اخوانه kardeşleri|إخوته kardeşleri|اخوانها kardeşleri|اخوتها kardeşleri|أخته ablası|اخواته ablaları|خواته ablaları|أعمامه amcaları|عمامه amcaları|عماته halaları|أخواله dayıları|خواله dayıları|خالاته teyzeleri")
+    static let his: [String: String] = table("والده babası|أبوه babası|والدته annesi|أمه annesi|جده dedesi|جدته babaannesi|اخوانه kardeşleri|إخوته kardeşleri|اخوانها kardeşleri|اخوتها kardeşleri|أخته ablası|اخواته ablaları|خواته ablaları|أعمامه amcaları|عمامه amcaları|عماته halaları|أخواله dayıları|خواله dayıları|خالاته teyzeleri|أبوها babası|والدها babası|جدها dedesi|أخوه abisi|أخوها abisi|أختها ablası|عمه amcası|عمها amcası|عمته halası|خاله dayısı|خالها dayısı|خالته teyzesi")
     static let mine: [String: String] = table("ابوي babam|أبي babam|والدي babam|الوالد babam|جدي dedem|جدنا dedem|أمي annem|والدتي annem|جدتي babaannem|عمي amcam|أعمامي amcalarım|عمامي amcalarım|عماني amcalarım|عمتي halam|عماتي halalarım|خالي dayım|أخوالي dayılarım|خوالي dayılarım|خالتي teyzem|خالاتي teyzelerim|اخوي abim|أخي abim|أخوي abim|اخواني kardeşlerim|اخوتي kardeşlerim|خواني kardeşlerim|أختي ablam|اختي ablam|اخواتي ablalarım|خواتي ablalarım|ابني oğlum|ولدي oğlum|بنتي kızım|ابنتي kızım|أحفادي torunlarım|زوجتي karım")
     /// «عندي ٣ اعمام: …»
     static let several: [String: String] = table("أعمام amcalarım|عمام amcalarım|عمان amcalarım|عمين amcalarım|أخوال dayılarım|خوال dayılarım|خوالين dayılarım|خالين dayılarım|اخوان kardeşlerim|خوان kardeşlerim|اخوة kardeşlerim|اخوين kardeşlerim|أخوات ablalarım|خوات ablalarım|اختين ablalarım|عمات halalarım|عمتين halalarım|خالات teyzelerim|خالتين teyzelerim")
@@ -79,6 +83,6 @@ enum SpokenWords {
     static func label(_ w: [String]) -> Label? { w.isEmpty || w.count > 4 ? nil : labels.first { $0.0 == w }?.1 }
     static func isRole(_ k: String) -> Bool { bare[k] != nil || his[k] != nil || mine[k] != nil }
 
-    static let wives = ArabicLine.wives.union(set("الزوجة زوجاته")), wifeOrdinal = set("الأولى الأولي الثانية الثالثة الرابعة الأخيرة القديمة الجديدة الاولى")
+    static let wives = ArabicLine.wives.union(set("الزوجة زوجاته زوجتيه زوجاتها حريمه حريمة نساؤه نسائه نسوانه حرمتيه")), wifeOrdinal = set("الأولى الأولي الثانية الثالثة الرابعة الأخيرة القديمة الجديدة الاولى")
     static let bore = set("جابت وجابت يابت ويابت انجبت أنجبت وأنجبت خلفت وخلفت ولدت وولدت جاب وجاب ورزق وله"), times = set("مرتين ثلاث أربع مرات اثنتين ثنتين حرمتين")
 }

@@ -46,8 +46,8 @@ enum KnownNames {
     static func isUnclear(_ key: String) -> Bool { either.contains(first(key)) }
     static func isKnown(_ key: String) -> Bool { maleArabic.contains(key) || femaleArabic.contains(key) || femaleLatin.contains(key) || maleLatin.contains(key) || key.hasPrefix("عبدال") }
     /// Double names that are one name although they are written with a blank.
-    static func isDouble(_ a: String, _ b: String) -> Bool {
-        if b == "nur" || b == "gul" || b == "can" || b == "han" { return true }
+    static func isDouble(_ a: String, _ b: String) -> Bool { b == "nur" || b == "gul" || b == "can" || b == "han" || isOne(a, b) }
+    static func isOne(_ a: String, _ b: String) -> Bool {
         return ["mehmet ali", "ali riza", "ahmet can", "ali osman", "ali ihsan", "ali kemal", "ali haydar", "mustafa kemal", "mehmet emin", "muhammet emin", "muhammet ali", "mehmet akif", "halil ibrahim", "omer faruk", "hasan huseyin", "yusuf ziya", "mehmet can", "huseyin avni", "omer asaf", "yunus emre", "ahmet emin", "mehmet fatih",
                 "محمد علي", "محمد امين", "محمد صالح", "محمد نور", "محمد رضا", "محمد سعيد", "محمد حسن", "محمد حسين", "علي رضا"].contains(a + " " + b)
     }

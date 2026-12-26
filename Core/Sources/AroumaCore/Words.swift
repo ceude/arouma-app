@@ -48,7 +48,7 @@ enum Words {
     /// Words between "children" and the names: «وله من الأبناء», «أبناؤه هم», "three", …
     static let fill: [String: Sex?] = {
         var d: [String: Sex?] = [:]
-        for w in set("اسمه اسمها اسمهم أسماؤهم أسمائهم اسماهم أساميهم isimleri adları واحد واحدة هو هي وهو وهي اثنان اثنين كلهم فقط only من هم وهم هن وهن كل التالي التالية كالتالي ابنان ابنين ولدان ولدين الأبناء الأولاد الولد الذرية العيال أبناء أولاد ابن ولد ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة are is were namely two three four five six seven iki uc dort bes alti yedi sekiz dokuz on tane adet") { d[w] = .some(nil) }
+        for w in set("مسميه مسميها مسمينه سميناه سماه سماها أسماه أسماها سموه سموها اسمه اسمها اسمهم أسماؤهم أسمائهم اسماهم أساميهم isimleri adları واحد واحدة هو هي وهو وهي اثنان اثنين كلهم فقط only من هم وهم هن وهن كل التالي التالية كالتالي ابنان ابنين ولدان ولدين الأبناء الأولاد الولد الذرية العيال أبناء أولاد ابن ولد ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة are is were namely two three four five six seven iki uc dort bes alti yedi sekiz dokuz on tane adet") { d[w] = .some(nil) }
         for w in set("ابنتان ابنتين بنتان بنتين بنات البنات الإناث بنت daughters") { d[w] = .some(.female) }
         for w in set("الذكور ذكور sons") { d[w] = .some(.male) }
         return d
@@ -98,7 +98,7 @@ enum Words {
     static let story = set("gelmiş geldi göç göçmüş yaşamış yaşardı doğmuş kurmuş كان هاجر سكن جاء عاش نزح came lived moved settled")
     static let founder = set("büyükdedem büyükdedemiz الجد جدنا المؤسس dedemiz dedem atamız ceddimiz kurucu founder grandfather my our")
     /// "Babamın adı Hüseyin", «جدي اسمه صالح»
-    static let kinOf = set("babamın babamızın dedemin dedemizin ceddimizin annemin father's grandfather's fathers grandfathers"), isNamed = set("adı ismi اسمه اسمها name")
+    static let kinOf = set("babamın babamızın dedemin dedemizin ceddimizin annemin father's grandfather's fathers grandfathers"), isNamed = set("adı ismi اسمه اسمها سماه سماها أسماه أسماها سموه سموها name")
     static let siblings = set("kardeş kardeştik kardeştiler kardeşler kardeşiz kardeşti إخوة أخوة اخوان إخوان brothers siblings")
     static let turkishKid = set("oğlu kızı çocuğu evladı oğlan kız erkek çocuk çocukları oğulları kızları"), englishKid = set("sons daughters children kids son daughter child")
     static let trailing = set("هم وهم هن وهن كالتالي التالي التالية كالآتي الآتي are is follows had has have şunlar şöyle şunlardır")

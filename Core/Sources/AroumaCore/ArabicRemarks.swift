@@ -55,6 +55,7 @@ enum ArabicRemarks {
         while case let k = key(t, j), wished.contains(k) || k.hasPrefix("وي") && k.count > 4 && !KnownNames.isKnown(k) && !KnownNames.isKnown(String(k.dropFirst())) { j += 1 }
         return j - i
     }
+    static func isTwin(_ k: String) -> Bool { twin.contains(k) }
     /// «حسن وحسين توأم» is a remark, «حسن توأم حسين» parts two names, «التوأم حسن وحسين» goes before them.
     static func twins(_ t: [Token], _ i: Int, _ o: inout [Token]) -> Int? {
         guard twin.contains(key(t, i)) else { return nil }
@@ -70,7 +71,7 @@ enum ArabicRemarks {
 
     // MARK: words that end a message
     private static let closing = set("منقول منقوله انتهى انتهت وبس يتبع سلامتكم وسلامتكم دمتم ودمتم مشكورين وشكرا وخلاص"), signed = set("اخوكم أخوكم أختكم ابنكم ولدكم بنتكم محبكم عمكم خالكم والدكم اخوك ابنك محبك كتبه كتبها إعداد بقلم المرسل")
-    private static let starts: [[String]] = ["ما قصرت", "صححوا", "صلوا على", "وصلوا على", "وصلى الله", "عدلوا لي", "راجعوا", "هذا اللي", "هذي اللي", "والباقي"].map { Letters.words($0) }
+    private static let starts: [[String]] = ["ما قصرت", "ما شاء الله", "ماشاء الله", "تبارك الله", "صححوا", "صلوا على", "وصلوا على", "وصلى الله", "عدلوا لي", "راجعوا", "هذا اللي", "هذي اللي", "والباقي"].map { Letters.words($0) }
     /// Only as the very last line: تمام may be a man, and الكويت a word people sign with.
     private static let last = set("تمام طيب اوكي اوك ok حلو صح خلاص بس نهاية النهاية الكويت السعودية الإمارات قطر البحرين عمان الرياض جدة المدينة الدمام الأحساء الخبر القصيم بريدة عنيزة حائل تبوك أبها نجران الدوحة دبي أبوظبي الشارقة عجمان العين الفجيرة المنامة المحرق مسقط صلالة الجهراء الأحمدي")
     private static let tribes = set("العتيبي المطيري الشمري الدوسري القحطاني الحربي العنزي الغامدي الزهراني السبيعي الهاجري العجمي الرشيدي المري الكعبي المنصوري الظاهري الشامسي الكتبي الفلاسي المهيري الهاملي المزروعي السويدي النعيمي الكندري الشهري الأسمري القرني الخالدي التميمي الشهراني البلوي الجهني السهلي العازمي الفضلي الظفيري المهري الكثيري البوسعيدي الحارثي البلوشي الأنصاري العمري الثقفي المالكي السلمي العمودي الصيعري اليامي الوادعي البقمي العسيري الشريف")
