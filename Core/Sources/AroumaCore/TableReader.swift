@@ -567,6 +567,8 @@ struct TableReader {
         // children who have a line of their own are not added a second time
         var listed = Set<String>()
         if !young.isEmpty { for r in rows { let f = cell(r.cells, .father); if !TableReader.isNothing(f), let p = father(f), let m = reader.mentions(cell(r.cells, .name)).first { listed.insert(p.key + "|" + m.key) } } }
+        // «سالم | حمد وزيد وسعد»: the order of the brothers, whichever row each of them has himself
+        var order: [String: Int] = [:], twice = Set<String>()
         for r in rows {
             reader.line = r.line
             let fatherCell = cell(r.cells, .father), father = TableReader.isNothing(fatherCell) ? nil : father(fatherCell)
@@ -587,9 +589,14 @@ struct TableReader {
                 reader.add(m, below: nil)
                 guard names.count == 1 else { continue }
                 var me = m; me.up = []
-                for i in young where has(r.cells, i) { for var k in kids(r.cells[i], below: me, plural: true) where !listed.contains(m.key + "|" + k.key) { k.up = [Mention(name: m.name)] + m.up; if roles[i].isDaughter { k.sex = .female }; reader.add(k, below: nil) } }
+                for i in young where has(r.cells, i) { for var k in kids(r.cells[i], below: me, plural: true) {
+                    if order.updateValue(order.count, forKey: m.key + "|" + k.key) != nil { twice.insert(m.key) }
+                    if listed.contains(m.key + "|" + k.key) { continue }
+                    k.up = [Mention(name: m.name)] + m.up; if roles[i].isDaughter { k.sex = .female }; reader.add(k, below: nil)
+                } }
             }
         }
+        for x in reader.reading.entries where !x.isReference { if let f = x.father, case let k = Letters.key(reader.reading.entries[f].name), !twice.contains(k), let n = order[k + "|" + Letters.key(x.name)] { reader.reading.rank[x.id] = n } }
     }
 
     /// Every line names a father (and perhaps his father) with one or more of his children. `carry`: a father is written once, his children stand on the lines below him, too.
@@ -746,7 +753,7 @@ extension TextReader {
         reading.skipped += o.skipped; reading.spacedLines += o.spacedLines; if reading.spacedExample.isEmpty { reading.spacedExample = o.spacedExample }
         reading.assumedDaughters.formUnion(o.assumedDaughters.map { $0 + n }); reading.unclearSex.formUnion(o.unclearSex.map { $0 + n })
         reading.headings.formUnion(o.headings.map { $0 + n }); reading.restated.formUnion(o.restated.map { $0 + n })
-        for (i, x) in o.numbers { reading.numbers[i + n] = x }; for (i, x) in o.peers { reading.peers[i + n] = x + l }
+        for (i, x) in o.numbers { reading.numbers[i + n] = x }; for (i, x) in o.peers { reading.peers[i + n] = x + l }; for (i, x) in o.rank { reading.rank[i + n] = x }
         return o.either.map { .init(children: $0.children.map { $0 + n }, fathers: $0.fathers.map { $0 + n }, reason: $0.reason) }
     }
 }

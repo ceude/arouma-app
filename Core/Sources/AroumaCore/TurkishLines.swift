@@ -11,13 +11,16 @@ extension TextReader {
     mutating func lookAhead(_ lines: [Substring]) {
         var roles = Set<String>(), pairs = 0
         // of an Arabic line only a couple matters here; to cut every line twice would cost half of the reading
-        for l in lines.prefix(400) where l.count < 200 && (l.contains { $0 == "+" || $0 == "&" } || !Letters.hasArabic(String(l))) {
+        var tally: [String: (sure: Int, open: Int, same: Int, at: [Int])] = [:], single: Set<Int> = []
+        for l in lines.prefix(400) where l.count < 200 && (l.contains { "+&-–—/".contains($0) } || !Letters.hasArabic(String(l))) {
             let t = tokenizer.tokens(Mark(String(l)).rest)
             if !blankLists, let k = t.lastIndex(where: { $0.isColon || isKid($0) }), k > 0, t.count > k + 3, t[(k + 1)...].allSatisfy({ $0.isWord && known(Letters.key($0.text)) }), !Letters.hasArabic(t[k + 1].text) { blankLists = true }
             if let f = t.first, f.isWord, let r = TurkishWords.relation([f.key], bare: true), r.speaker == .bare { roles.insert(f.key) }
             if t.contains(where: isPlus), let c = couple(of: t), c.woman != nil { pairs += 1 }
+            tallyPair(t, Mark(String(l)).indent, &tally, &single)
         }
         bareRoles = roles.count > 1; plusCouples = pairs > 1
+        for (s, n) in tally where n.sure > 0 && n.same == 0 { if n.sure + n.open > 1 { pairSigns.insert(s) } else if !single.isDisjoint(with: n.at) { lonePairs.insert(s) } }
     }
 
     /// One line as the reader understands it; a line that tells two things becomes two.
@@ -30,7 +33,7 @@ extension TextReader {
             if t.count > 2, t[0].key == "en", ["buyuk", "buyugumuz", "yasli", "bas"].contains(t[1].key), t[2].isWord, !isKid(t[2]), !TurkishWords.opens(t[2].key) { t.removeFirst(2) }
             t = withoutWives(t); if t.isEmpty { return [] }
         }
-        t = withoutCouples(t)
+        t = withoutCouples(t, m)
         if Letters.hasArabic(s) { return [t] }
         t = counted(t, m, s)
         var o: [[Token]] = []
@@ -43,8 +46,14 @@ extension TextReader {
 
     /// "Hüseyin: Kemal Orhan" in a text that elsewhere writes "Mustafa: Hüseyin Ali Zeliha": two children, unless it can be one name.
     func twoNames(_ p: Mention) -> (names: [String], sure: Bool)? {
-        guard blankLists, p.up.isEmpty else { return nil }
+        guard p.up.isEmpty else { return nil }
         let w = p.name.split(separator: " ").map(String.init), k = w.map(Letters.key)
+        // "Hüseyin'in çocukları Kemal Orhan": the word says more than one
+        if !blankLists {
+            let l: [String] = Letters.words(current)
+            func said(_ i: Int) -> Bool { i > 1 && l[i] == k[1] && l[i - 1] == k[0] && TurkishWords.severalKids.contains(l[i - 2]) }
+            guard k.count == 2, !TurkishWords.surnames.contains(k[1]), l.filter({ $0 == k[1] }).count == 1, l.indices.contains(where: said) else { return nil }
+        }
         guard k.count == 2, k.allSatisfy(known), !KnownNames.isDouble(k[0], k[1]), !known(Letters.key(p.name)) else { return nil }
         return (w, !TurkishWords.oftenFirst.contains(k[0]))
     }
@@ -84,9 +93,38 @@ extension TextReader {
         if !husband, let w = found.only { spouse = w }
         return t
     }
+    /// "+", "-" or "/" between names.
+    private func pairSign(_ x: Token) -> String? { if isPlus(x) { return "+" }; switch x.kind { case .dash: return "-"; case .slash: return "/"; default: return nil } }
+    /// Which signs stand between a man and a woman, and between two men or in longer lists.
+    private func tallyPair(_ t: [Token], _ margin: Int, _ n: inout [String: (sure: Int, open: Int, same: Int, at: [Int])], _ single: inout Set<Int>) {
+        let a = t.firstIndex { $0.isColon || $0.isArrow || isKid($0) || Words.kids[$0.key] != nil } ?? t.count
+        for (part, head) in [(Array(t[..<a]), true), (Array(t[min(a + 1, t.count)...]), false)] where !part.isEmpty {
+            let s = Set(part.compactMap(pairSign)), p = pieces(part)
+            if s.isEmpty, head, a == t.count, p.count == 1, case .person? = chunks(p[0]).only { single.insert(margin) }
+            guard s.count == 1, let x = s.first, !part.contains(where: { $0.isSeparator && pairSign($0) == nil }) else { continue }
+            let q = p.compactMap { y -> String? in if case .person(let z)? = chunks(y).only, z.up.isEmpty { return z.key }; return nil }
+            guard q.count == p.count, q.count > 1 else { continue }
+            var v = n[x] ?? (0, 0, 0, []); defer { n[x] = v }
+            if q.count > 2 || !head { v.same += 1; continue }
+            let f = q.map(KnownNames.isFemale), m = q.map(TextReader.isMale)
+            if f[0] != f[1], m[0] || m[1] { v.sure += 1; v.at.append(margin) } else if f[0] && f[1] || m[0] && m[1] { v.same += 1 } else if f[0] || f[1] || m[0] || m[1] { v.open += 1 }
+        }
+    }
+    /// "Kemal", "Kemal Şimşek"
+    private static func isKnownName(_ k: String) -> Bool { KnownNames.isKnown(k) || KnownNames.isKnown(k.split(separator: " ").first.map(String.init) ?? k) }
+    private static func isMale(_ k: String) -> Bool { isKnownName(k) && !KnownNames.isFemale(k) && !KnownNames.isUnclear(k) }
+    /// Does this line stand below somebody?
+    private func parent(_ m: Mark) -> Int? { var r = self; let at = r.enter(m); return r.father(at).id }
+    /// "Ali - Zehra" among lines of one name each.
+    mutating func childOrSpouse(_ key: String) {
+        guard let i = reading.entries.lastIndex(where: { $0.line == line && Letters.key($0.name) == key && !$0.isReference }), let f = reading.entries[i].father, i > 0, let b = reading.entries[..<i].last, b.line == line, b.father == f else { return }
+        let w = reading.entries[i].name, man = KnownNames.isFemale(Letters.key(b.name)); if man { reading.entries[i].sex = .male }
+        reading.entries[i].father = nil
+        reading.either.append(.init(children: [i], fathers: [f], reason: Text3(ar: "«\(b.name) - \(w)»: هل \(w) \(man ? "أخوها أم زوجها" : "أخته أم زوجته")؟", tr: "“\(b.name) - \(w)”: \(w) \(Turkish.genitive(b.name)) kardeşi mi, eşi mi?", en: "“\(b.name) - \(w)”: is \(w) a \(man ? "brother or the husband" : "sister or the wife")?"), open: true, spouse: true))
+    }
     private func isPlus(_ x: Token) -> Bool { if case .comma = x.kind { return x.text == "+" || x.text == "&" }; return false }
     /// Two people between whom "+", "&", "ve", "ile", "-" stands, one man and one woman.
-    private func couple(of l: [Token], pair: Bool = false) -> (man: [Token], woman: String?, sign: Bool)? {
+    private func couple(of l: [Token], pair: Bool = false, child: Bool = false) -> (man: [Token], woman: String?, sign: Bool, hers: Bool)? {
         var p = pieces(l)
         if pair, p.count == 1, p[0].count == 2, p[0].allSatisfy(\.isWord) { p = [[p[0][0]], [p[0][1]]] }
         guard p.count == 2, !l.contains(where: { if case .comma = $0.kind { return !isPlus($0) }; if case .stop = $0.kind { return true }; return $0.isColon }) else { return nil }
@@ -96,28 +134,34 @@ extension TextReader {
         }
         guard let a = person(p[0]), let b = person(p[1]) else { return nil }
         let x = KnownNames.isFemale(a.key), y = KnownNames.isFemale(b.key)
-        guard x != y, !(x ? b : a).key.contains("yok") else { return nil }
+        let known = pairSigns.intersection(l.compactMap(pairSign)).count == 1
+        guard x != y || known && !x && !(TextReader.isMale(a.key) && TextReader.isMale(b.key)) && (TextReader.isKnownName(a.key) || TextReader.isKnownName(b.key)), !(x ? b : a).key.contains("yok"), !(child ? a : b).key.contains("yok") else { return nil }
         // both are listed as children of one man
         if named.count < 3000, named.keys.contains(where: { k in k.hasSuffix("|" + a.key) && named[k.dropLast(a.key.count) + b.key] != nil }) { return nil }
-        return (x ? p[1] : p[0], (x ? a : b).name, l.contains(where: isPlus))
+        // below a father the first one is the child, further down the one who was listed: "Fadime + Orhan"
+        let hers = child ? x : x && counts[a.key] != nil && counts[b.key] == nil || y && counts[b.key] != nil && counts[a.key] == nil
+        let first = x == y ? !hers : x == hers
+        return (first ? p[0] : p[1], (first ? b : a).name, l.contains(where: isPlus), hers)
     }
     /// "Ahmet + Fatma: Ali, Veli" → "Ahmet: Ali, Veli"; "Mustafa: Hüseyin + Fatma, Ali + Zehra" → "Mustafa: Hüseyin, Ali".
-    private mutating func withoutCouples(_ t0: [Token]) -> [Token] {
+    private mutating func withoutCouples(_ t0: [Token], _ m: Mark) -> [Token] {
         var t = t0
         // "Hüseyin ve Emine'den olan çocuklar"
         if let i = t.indices.dropLast().first(where: { t[$0].isWord && t[$0].text.contains("'") && ["olan", "dogan", "olma"].contains(t[$0 + 1].key) }), let q = t[i].text.split(separator: "'").first, couple(of: t[..<i] + [Token(kind: .word, text: String(q), key: Letters.fold(String(q)), blank: true)]) != nil { t[i].text = String(q); t[i].key = Letters.fold(t[i].text); t.remove(at: i + 1) }
         let pair = t.firstIndex { $0.isWord && TurkishWords.couple.contains($0.key) }, e = pair ?? t.firstIndex { $0.isColon || $0.isArrow || isKid($0) || Words.kids[$0.key]?.form == .possessive } ?? t.count
-        if let c = couple(of: Array(t[..<e]), pair: pair != nil), e < t.count || nested || c.sign && plusCouples, !(e < t.count && t[e].isWord && Words.kids[t[e].key]?.form == .construct) {
+        let head = Array(t[..<e]), signs = Set(head.compactMap(pairSign)), known = !signs.isDisjoint(with: pairSigns), below = known || !signs.isEmpty || pair != nil ? parent(m) : nil
+        if let c = couple(of: head, pair: pair != nil, child: below != nil), e < t.count || nested || known || c.sign && plusCouples, !(e < t.count && t[e].isWord && Words.kids[t[e].key]?.form == .construct) {
             var man = c.man; if e < t.count, !t[e].isColon, !t[e].isArrow, let k = man.lastIndex(where: \.isWord) { man[k].genitive = true }
-            skip(c.woman!, .wife); spouse = c.woman; t = man + t[(pair.map { $0 + 1 } ?? e)...]
+            skip(c.woman!, .wife); spouse = c.hers ? nil : c.woman; t = man + t[(pair.map { $0 + 1 } ?? e)...]
         }
+        if e == t.count, below != nil, !signs.isDisjoint(with: lonePairs), let c = couple(of: head, child: true) { unsureSpouse = Letters.key(c.woman!) }
         // pairs inside a list, if the sign is not used between all the names
         let s = t.firstIndex { $0.isColon || $0.isArrow }.map { $0 + 1 } ?? 0, r = t[s...].split { if case .comma = $0.kind { return !isPlus($0) }; return false }.map(Array.init)
         guard r.count > 1 else { return t }
-        let with = r.filter { $0.contains(where: isPlus) }, found = with.compactMap { couple(of: $0) }
+        let with = r.filter { $0.contains(where: isPlus) }, found = with.compactMap { couple(of: $0, child: true) }
         guard !with.isEmpty, found.count == with.count else { return t }
         for c in found { skip(c.woman!, .wife) }
-        return Array(t[..<s]) + r.map { x in x.contains(where: isPlus) ? couple(of: x)!.man : x }.joined(separator: [Token(kind: .comma, text: ",")])
+        return Array(t[..<s]) + r.map { x in x.contains(where: isPlus) ? couple(of: x, child: true)!.man : x }.joined(separator: [Token(kind: .comma, text: ",")])
     }
 
     // MARK: numbers of children
@@ -230,7 +274,7 @@ extension TextReader {
         let top = stack.last?.entry ?? -1; var men = all ? recent : recent.count > 1 ? [recent.last!, top].filter { $0 >= 0 } : recent
         if men.isEmpty, top >= 0 { men = [top] }
         men = men.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        guard men.count > 1 else { if let e = men.first, e != top { push(m, e) }; return o }
+        guard men.count > 1 else { if let e = men.first { if e != top { push(m, e) } else { stack[stack.count - 1].child = false } }; return o }
         let names = Array(o.dropFirst().drop { $0.isColon || $0.isSeparator }), sex = Words.kids[o[0].key]?.sex
         if says(names) { reading.either.append(.init(children: list(names, father: nil, sex: sex, line: s), fathers: men, open: true)) }
         else { push(m, -1, open: true, label: true, sex: sex); reading.either.append(.init(children: [], fathers: men, open: true)); stack[stack.count - 1].either = reading.either.count - 1 }

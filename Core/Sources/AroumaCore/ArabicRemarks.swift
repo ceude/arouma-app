@@ -36,6 +36,14 @@ enum ArabicRemarks {
         let w = Letters.words(s); if Words.childless.contains(w) { return true }
         let t = w.map { Token(kind: .word, text: $0, key: $0) }; return about(t, 0)?.count == t.count
     }
+    /// Does this remark say that he died as a child?
+    static func saysYoung(_ s: String) -> Bool {
+        let w = Letters.words(s).map(Letters.fold)
+        if w.contains(where: { young.contains($0) || youth.contains($0) || ["kucukken", "cocukken", "bebekken", "bebek"].contains($0) }) { return true }
+        // «وعمره سنتين», "2 yaşında"
+        if let i = w.firstIndex(where: { ["yasinda", "aylikken", "aylik"].contains($0) }), i > 0 { return w[i] != "yasinda" || (Int(w[i - 1]) ?? 99) < 13 }
+        return w.contains(where: aged.contains) && w.contains { ["سنتين", "شهر", "شهرين", "اشهر", "شهور", "يوم", "يومين", "ايام", "اسبوع", "اسبوعين", "عامين"].contains($0) }
+    }
     /// What God is asked for. Only these: in «عوض الله يزن» the last word is a name.
     private static let asks = ["يحفظ", "يطول", "يطيل", "يخل", "يشفي", "يهدي", "يعاف", "يبارك", "يوفق", "يسعد", "يصلح", "يعط", "يجز", "يرزق", "يستر", "يثبت", "يفرج", "يعين", "يقوي", "يجعل", "يديم", "يكرم", "ينور", "يسهل", "يغني", "يرض"]
     private static func isAsking(_ v: String) -> Bool { asks.contains { v.hasPrefix($0) } && !KnownNames.isKnown(v) }

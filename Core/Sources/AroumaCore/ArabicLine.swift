@@ -179,7 +179,8 @@ struct ArabicLine {
         if let x = end, a < x, a > e || !(t[a].isWord && isName(a)), !t[a..<x].contains(where: { $0.isWord && known($0.key) }) { a = x }
         // «عيال محمد سالم راشد» above a list of names: his father and grandfather, or his sons?
         if end == nil, a == e, !t[e...].contains(where: { !$0.isWord }), !t.indices[e...].contains(where: isAnd) {
-            if isSon(nameKey(i), nameKey(e)) { var x = e; while x < t.count { t.insert(ArabicLine.word("بن"), at: x); x = unit(x + 1) }; return }
+            // «عيال ماجد ناصر» and no names below: ناصر is the son who was named after his grandfather
+            if names, isSon(nameKey(i), nameKey(e)) { var x = e; while x < t.count { t.insert(ArabicLine.word("بن"), at: x); x = unit(x + 1) }; return }
             if names { return }
         }
         guard a > e || end == nil else { return }

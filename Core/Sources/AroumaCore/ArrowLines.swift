@@ -39,6 +39,7 @@ extension TextReader {
         if !open, line.count == p.count, !below || up != nil { var c = line.last!; c.up = line.dropLast().reversed(); _ = enter(m); push(m, add(c, below: nil)); return }
         // «Mustafa, Hüseyin → Kemal»: whose son?
         guard let first = one(names[0]) else { skip(s, .unclear); return }
+        wholeWay = p.count > 2; defer { wholeWay = false }
         var made = heading(first, p[1], m, Words.Kids(form: .possessive), explicit: false)
         for x in p.dropFirst(2) {
             guard let f = made.last else { skip(x.map(\.text).joined(separator: " "), .noPlace); continue }

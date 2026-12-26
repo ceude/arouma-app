@@ -106,6 +106,12 @@ enum TurkishWords {
     /// Names that often stand in front of a second one: Mehmet Kemal, Ayşe Defne.
     static let oftenFirst = Set(["Mehmet", "Ahmet", "Mustafa", "Muhammed", "Muhammet", "Ali", "Hasan", "Ayşe", "Fatma", "Emine", "Hatice"].map(Letters.key))
 
+    /// First names that are much more often the name of a family when they stand behind another name.
+    static let surnames = set("kaya yıldız aydın demir şahin polat aslan arslan yıldırım çetin tekin doğan kurt koç çelik kılıç bulut güneş aksoy özgür turan ateş korkmaz bozkurt duman toprak")
+
+    /// Words for more than one child.
+    static let severalKids = Set(["çocukları", "oğulları", "kızları", "evlatları", "evlatlarının"].map(Letters.key))
+
     /// Words that are never anybody's name.
     static let nobody = set("ben sen biz siz o onlar kendim kendisi çocuk çocuğu çocuklar çocukları çocuklu oğlan oğlanlar erkek kız evlat olmadı olmamış")
     static let kid = set("çocuk çocuğu çocukları çocuklu oğlan oğlu oğulları kız kızı kızları erkek evlat evladı"), boy = set("oğlan oğlu oğulları erkek"), girl = set("kız kızı kızları")
