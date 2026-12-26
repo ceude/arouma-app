@@ -45,6 +45,16 @@ import XCTest
         try await Task.sleep(nanoseconds: 50_000_000); three.cancel(); _ = await three.result
         let again = try await studio.sheet(k); XCTAssertEqual(again.spots.count, 53)      // asked for again right after it was stopped
     }
+    /// The name shown at its true size stands whole in the window, with room at both ends.
+    func testTheTrueSizeNameFitsItsWindow() async throws {
+        for l in Language.allCases {
+            let a = newApp(shop: PracticeShop(owned: [])); a.adopt(Demo.family(l))
+            for id in ArtID.allCases {
+                a.order.choose(id); await a.order.measure(); let s = try await a.studio.sheet(a.order.previewJob!), p = try XCTUnwrap(a.order.closest(in: s))
+                let c = abs(cos(p.ang)), d = abs(sin(p.ang)); XCTAssertLessThan(p.w * c + p.h * d, 72, "\(l) \(id)"); XCTAssertLessThan(p.w * d + p.h * c, 46, "\(l) \(id)")
+            }
+        }
+    }
     func testAllSixAndTheirChecks() async throws {
         let a = newApp(shop: PracticeShop(owned: [Shop.allProduct])); a.adopt(Demo.family(.ar)); a.edit { $0.setDaughters(.names) }
         for id in ArtID.allCases {
