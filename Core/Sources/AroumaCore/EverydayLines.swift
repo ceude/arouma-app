@@ -153,7 +153,10 @@ extension TextReader {
         }
         return o
     }
-    private mutating func theirParent(_ t: [Token], _ m: Mark) -> [[Token]]? {
+    private mutating func theirParent(_ t0: [Token], _ m: Mark) -> [[Token]]? {
+        var t = t0
+        // "Bunların babası Kemal", "Their father is Kemal"
+        if let j = t.indices.dropLast().first(where: { ["bunlarin", "onlarin", "hepsinin", "their"].contains(key(t, $0)) && ["babasi", "father"].contains(key(t, $0 + 1)) }) { t.replaceSubrange(j...(j + 1), with: [TextReader.word("babaları")]); if key(t, j + 1) == "is" { t.remove(at: j + 1) } }
         guard let i = t.firstIndex(where: { SpokenWords.theirFather.contains($0.key) || SpokenWords.theirMother.contains($0.key) || ["babalarinin", "annelerinin"].contains($0.key) }) else { return nil }
         let she = t[i].key.hasPrefix("anne") || SpokenWords.theirMother.contains(t[i].key)
         var p = Array(t[(i + 1)...].drop { $0.isColon || $0.isDash || Words.isNamed.contains($0.key) || ["adi", "ismi"].contains($0.key) }); while let l = p.last, l.isSeparator { p.removeLast() }
@@ -417,7 +420,7 @@ extension TextReader {
         func role(_ n: Int) -> (keys: [String], next: Int)? {
             let k = key(t, n); guard !k.isEmpty else { return nil }
             let start = n == i || !t[n - 1].isWord || speaks && isKin(t[n - 1].key) && !["عيال", "ابناء", "اولاد", "بنات"].contains(t[n - 1].key), and = k.first == "و" && !Words.kin.contains(k); if !start, !and { return nil }
-            let q = and && SpokenWords.bare[k] == nil ? String(k.dropFirst()) : k
+            let q = and && SpokenWords.bare[k] == nil && SpokenWords.mine[k] == nil ? String(k.dropFirst()) : k
             func colon(_ j: Int) -> Bool { j < t.count && (t[j].isColon || t[j].isDash) }
             // «عندي ٣ اعمام: خالد وفهد»
             if ["عندي", "لي"].contains(q), n == i { var j = n + 1; while j < t.count, t[j].isNumber || ArabicLine.numberWords.contains(key(t, j)) { j += 1 }; if let r = SpokenWords.several[key(t, j)] { j += 1; while j < t.count, t[j].isNumber || ArabicLine.numberWords.contains(key(t, j)) { j += 1 }; if colon(j) || isName(t, j) { return ([r], j) } } }

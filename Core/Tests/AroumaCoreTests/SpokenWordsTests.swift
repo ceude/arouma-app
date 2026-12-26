@@ -321,6 +321,17 @@ final class SpokenWordsTests: XCTestCase {
             ("الجد\nحمد\nالاولاد\nراشد\nفهد", "حمد(راشد,فهد)", 0, 0)
         ])
     }
+    func testFirstPersonAndTheirFather() {
+        all([
+            ("ابوي حمد\nانا راشد\nولدي سعد\nواخوي فهد", "حمد(راشد(سعد),فهد)", 0, 0),
+            ("انا راشد\nولدي: سعد", "راشد(سعد)", 0, 0),
+            ("انا فهد\nابوي حمد\nواخوي راشد وولده سالم", "حمد(فهد,راشد(سالم))", 0, 0),
+            ("Babam Hasan\nBen Ali\nOğlum Can\nKızım Ela", "Hasan(Ali(Can,Ela♀))", 0, 0),
+            ("Ali\nVeli\nBunların babası Kemal", "Kemal(Ali,Veli)", 0, 0),
+            ("راشد وفهد وابوهم حمد", "حمد(راشد,فهد)", 0, 0),
+            ("اول واحد راشد\nثاني واحد فهد\nوابوهم: حمد", "حمد(راشد,فهد)", 0, 0)
+        ])
+    }
     /// What is really open is asked, and both fathers are offered.
     func testOpenCasesAreAsked() {
         question("راشد\nالابن الأول: سالم\nعياله: علي\nالابن الثاني: ناصر\nعياله: فهد\nالبنت: هند", ["هند"], 2)
