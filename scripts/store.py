@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills in App Store Connect from this repository:  store.py check|fill <bundle id> <file for the key>
+"""Fills in App Store Connect from this repository:  store.py check|fill|look <bundle id> <file for the key>
 
 Texts and review note from Store/magaza-metinleri.md, pictures from Store/pictures, purchases from App/Config/Arouma.storekit.
 Only adds and corrects: it deletes nothing, and it never submits anything for review. May be run again at any time.
@@ -161,6 +161,27 @@ def fill(bundle, path):
     step("Internal TestFlight group with the owner of the account", testers, quiet=True)
     if failed: sys.exit(1)
 
+def look(bundle, path):
+    """Reads what App Store Connect holds and changes nothing."""
+    ask = Store(path); app = [d["id"] for d in ask.all("apps?limit=200&fields[apps]=name,bundleId") if d["attributes"]["bundleId"] == bundle or re.search("arouma", d["attributes"]["name"], re.I)][0]
+    say = lambda *w: print("::notice::" + " | ".join(str(x) for x in w))
+    for v in ask.all("apps/%s/appStoreVersions" % app):
+        say("Version", v["attributes"]["versionString"], v["attributes"]["appStoreState"], v["attributes"]["releaseType"])
+        for l in ask.all("appStoreVersions/%s/appStoreVersionLocalizations" % v["id"]):
+            for s in ask.all("appStoreVersionLocalizations/%s/appScreenshotSets" % l["id"]):
+                pics = ask.all("appScreenshotSets/%s/appScreenshots" % s["id"])
+                say(l["attributes"]["locale"], "description %d" % len(l["attributes"]["description"] or ""), " ".join(p["attributes"]["fileName"].split("-")[0] + ":" + p["attributes"]["assetDeliveryState"]["state"] for p in pics))
+    for d in ask.all("apps/%s/inAppPurchasesV2?limit=200" % app):
+        def part(f):
+            try: return f()
+            except Refused as e: return str(e)[:80]
+        i = d["id"]; shot = part(lambda: ask("v2/inAppPurchases/%s/appStoreReviewScreenshot" % i)["data"]["attributes"]["assetDeliveryState"]["state"])
+        price = part(lambda: len(ask.all("inAppPurchasePriceSchedules/%s/manualPrices" % i)))
+        lands = part(lambda: ask("inAppPurchaseAvailabilities/%s/availableTerritories?limit=1" % i)["meta"]["paging"]["total"])
+        say(d["attributes"]["productId"], d["attributes"]["state"], "picture " + shot, "prices %s" % price, "countries %s" % lands, "languages %d" % len(ask.all("v2/inAppPurchases/%s/inAppPurchaseLocalizations" % i)))
+    for b in ask.all("builds?filter[app]=" + app): say("Build", b["attributes"]["version"], b["attributes"]["processingState"])
+    for g in ask.all("apps/%s/betaGroups" % app): say("Group", g["attributes"]["name"], "internal" if g["attributes"]["isInternalGroup"] else "external", "testers %d" % len(ask.all("betaGroups/%s/betaTesters" % g["id"])))
+
 if __name__ == "__main__":
     if sys.argv[1] == "check": texts(); products(); pictures(); assert os.path.exists(ROOT + "/Store/pictures/purchase-page.jpg"); print("ok")
-    else: fill(*sys.argv[2:4])
+    else: {"fill": fill, "look": look}[sys.argv[1]](*sys.argv[2:4])

@@ -3,6 +3,8 @@
 name: Store page
 on:
   workflow_dispatch:
+    inputs:
+      what: { description: 'fill, or look (changes nothing)', default: 'look', type: string }
   push:
     branches: [main]
     paths: ['.github/store']
@@ -15,5 +17,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fill in
-        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
-        run: trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT; python3 scripts/store.py check && python3 -u scripts/store.py fill com.ceude.arouma "$RUNNER_TEMP/key.p8"
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', WHAT: "${{ inputs.what || 'fill' }}" }
+        run: trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT; python3 scripts/store.py check && python3 -u scripts/store.py "$WHAT" com.ceude.arouma "$RUNNER_TEMP/key.p8"
