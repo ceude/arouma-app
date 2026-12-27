@@ -178,4 +178,4 @@ Yedisi de **Non-Consumable**. Fiyatlar: tek tablo 74,99 SAR, 74,99 AED, 799,99 T
 
 ## İnceleme notu (App Review › Notes)
 
-The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start", type any family name and ancestor, close the page that shows the artworks with "I will build my tree first", add three names, open the second tab and choose an artwork. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only.
+The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start your family tree", type any family name and ancestor, close the page that shows the artworks with "I will build my tree first", add three names, open the second tab and choose an artwork. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only.
