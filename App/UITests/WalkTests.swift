@@ -87,6 +87,14 @@ final class WalkTests: XCTestCase {
         at(a, "tab1").tap(); at(a, "art-layl").tap(); XCTAssertTrue(at(a, "choose-art").exists)
     }
 
+    /// What can be bought is two taps away from the tree, in the settings.
+    func testShopInSettings() {
+        let a = launch("en", ["-test-family", "demo"]); at(a, "settings").tap(); at(a, "shop").tap()
+        XCTAssertTrue(at(a, "offer-all").exists); XCTAssertTrue(at(a, "offer-one").exists); at(a, "offer-later").tap()
+        at(a, "shop").tap(); at(a, "offer-najd").tap(); at(a, "offer-one").tap(); XCTAssertTrue(at(a, "file-print").exists)
+        at(a, "settings").tap(); at(a, "shop").tap(); at(a, "offer-najd").tap(); at(a, "open-files").tap(); XCTAssertTrue(at(a, "file-print").exists)
+    }
+
     /// A bought artwork becomes a picture for messages, made on the phone.
     func testFile() {
         let a = launch("ar", ["-test-page", "files", "-test-shop", "all"])

@@ -9,7 +9,7 @@ import Foundation
         let a = ProcessInfo.processInfo.arguments; func value(_ k: String) -> String? { a.firstIndex(of: k).flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
         guard let l = value("-test-language").flatMap(Language.init(rawValue:)) else { return nil }
         let d = caches.appendingPathComponent("Test-" + UUID().uuidString, isDirectory: true), page = value("-test-page")
-        let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : [], pause: page?.hasPrefix("buying") == true ? 600 : 0))
+        let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : value("-test-shop") == "one" ? [Shop.product(.mahtut)] : [], pause: page?.hasPrefix("buying") == true ? 600 : 0))
         let m = AppModel(folder: d.appendingPathComponent("support"), documents: d.appendingPathComponent("documents"), cache: caches, fonts: fonts, prefs: MemoryPrefs(), shop: shop, preferred: [l.rawValue], region: "")
         if let f = value("-test-family") { if let g = f == "demo" ? Demo.family(l) : large(f, l) { m.adopt(g) } }
         if page != nil || m.family != nil { m.neverOffer() }                // pictures of a page show that page; walks from the welcome meet the offer
@@ -108,6 +108,7 @@ import Foundation
         case "check": m.path = [.artwork(.mahtut), .check]
         case "buy": m.path = [.artwork(.mahtut), .buy]
         case "settings": m.path = [.settings]
+        case "shop": m.path = [.settings]; m.show(.shop)
         default:
             // "artwork-layl": the page of one artwork
             if page.hasPrefix("artwork-"), let a = ArtID(rawValue: String(page.dropFirst(8))) { m.order.choose(a); m.tab = .collection; m.path = [.artwork(a)] }

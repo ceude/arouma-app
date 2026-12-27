@@ -348,6 +348,10 @@ enum T {
     static func offerGrown(_ n: Int, _ l: Language) -> String { let c = Grammar.count(n, .name, l); return t("في شجرتكم الآن \(c)", "Ağacınızda artık \(c) var", "Your tree now has \(c)")[l] }
     static let offerGrownText = t("وهكذا تبدو لوحتكم. وما تضيفونه لاحقًا يدخلها مجانًا.", "Tablonuz böyle duracak. Sonradan ekledikleriniz de ücretsiz tabloya girer.", "This is how your artwork will look. Names you add later join it for free.")
     static func offerOne(_ p: String, _ l: Language) -> String { t("هذه اللوحة فقط: \(p)", "Yalnız bu tablo: \(p)", "Only this artwork: \(p)")[l] }
+    // the same page, opened from the settings
+    static let shopRow = t("شراء اللوحات", "Tabloları satın al", "Buy the artworks")
+    static func shopRowText(_ one: String, _ all: String, _ l: Language) -> String { t("لوحة واحدة: \(one)\nاللوحات الست كلها: \(all)", "Tek tablo: \(one)\nAltı tablonun hepsi: \(all)", "One artwork: \(one)\nAll six artworks: \(all)")[l] }
+    static let shopTitle = t("اختر لوحة عائلتك", "Ailenizin tablosunu seçin", "Choose your family’s artwork")
     static let offerLater = t("أبني شجرتي أولًا", "Önce ağacımı kurayım", "I will build my tree first")
     static let offerNotNow = t("ليس الآن", "Şimdi değil", "Not now")
     static let offerBought = t("مبارك! أكمل الأسماء، وتجد ملفات الطباعة في «ملفاتي».", "Hayırlı olsun! İsimleri tamamlayın, baskı dosyaları “Dosyalarım”da.", "Congratulations! Complete the names; the print files are under “My files”.")

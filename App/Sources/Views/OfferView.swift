@@ -1,7 +1,7 @@
 import AroumaCore
 import SwiftUI
 
-/// The six artworks with the family's name, once after the name was typed and once when the tree has filled. Always free to be left.
+/// The six artworks with the family's name, once after the name was typed, once when the tree has filled, and from the settings at any time. Always free to be left.
 struct OfferPage: View {
     static let pixels = 760
     let offer: Offer
@@ -21,7 +21,7 @@ struct OfferPage: View {
             let tall = room(s.size), size: CGFloat = l == .ar ? 30 : s.size.width < 380 ? 22 : 24
             Page(ground: .forest, spacing: 12, side: 22, bottom: 6) { EmptyView() } content: {
                 VStack(spacing: 2) {
-                    Heading(offer == .name ? T.offerTitle(f.title, l) : T.offerGrown(f.count, l), size, color: .gold, side: .middle)
+                    Heading(offer == .shop ? T.shopTitle[l] : offer == .name ? T.offerTitle(f.title, l) : T.offerGrown(f.count, l), size, color: .gold, side: .middle)
                     Para((own ? T.offerGrownText : T.offerText)[l], 15, color: pale, side: .middle)
                 }
                 .background { height($head) }.padding(.top, 14)
@@ -33,19 +33,23 @@ struct OfferPage: View {
                     Para(Shop.digitalOnly[l], 13.5, color: .light, side: .middle)
                     if let m = shop.message { Para(m[l], 15, color: .gold, weight: .bold, side: .middle) }
                     if let p = shop.allPrice { BigButton(T.allSix(p, l), .gold, size: 18, busy: shop.buying == Shop.allProduct) { buy(Shop.allProduct) }.waiting(shop, Shop.allProduct).accessibilityIdentifier("offer-all") }
-                    if let p = shop.price(art) { BigButton(T.offerOne(p, l), .outline, size: 16, height: 48, color: .gold, enabled: !failed.contains(art), busy: shop.buying == Shop.product(art)) { buy(Shop.product(art)) }.waiting(shop, Shop.product(art)).accessibilityIdentifier("offer-one") }
-                    BigButton((offer == .name ? T.offerLater : T.offerNotNow)[l], .plain, size: 16.5, height: 46, color: .light) { app.closeOffer() }.accessibilityIdentifier("offer-later")
+                    if shop.owns(art) { BigButton(T.buyToFiles[l], .outline, size: 16, height: 48, color: .gold) { app.leaveShop(to: art) }.accessibilityIdentifier("open-files") } else if shop.lacksPrice(art) {
+                        Para(T.pricesMissing[l], 14.5, color: .gold, side: .middle); BigButton(T.retry[l], .gold, size: 16, height: 48) { Task { await shop.loadPrices() } }
+                    } else if let p = shop.price(art) { BigButton(T.offerOne(p, l), .outline, size: 16, height: 48, color: .gold, enabled: !failed.contains(art), busy: shop.buying == Shop.product(art)) { buy(Shop.product(art)) }.waiting(shop, Shop.product(art)).accessibilityIdentifier("offer-one") }
+                    BigButton((offer == .shop ? T.close : offer == .name ? T.offerLater : T.offerNotNow)[l], .plain, size: 16.5, height: 46, color: .light) { app.closeOffer() }.accessibilityIdentifier("offer-later")
                     Beside {
                         Text(T.buyOnce[l]).plex(13.5).foregroundStyle(Color(hex: 0xC9D2CA)); Spacer(minLength: 4)
-                        Button { Task { await shop.restore(); if let b = shop.owned.first { app.closeOffer(bought: b) } } } label: { Text(T.restoreShort[l]).plex(13.5).underline().foregroundStyle(Color(hex: 0xC9D2CA)).frame(minHeight: 44) }.disabled(shop.busy).accessibilityIdentifier("restore")
+                        Button { Task { await shop.restore(); if offer != .shop, let b = shop.owned.first { app.closeOffer(bought: b) } } } label: { Text(T.restoreShort[l]).plex(13.5).underline().foregroundStyle(Color(hex: 0xC9D2CA)).frame(minHeight: 44) }.disabled(shop.busy).accessibilityIdentifier("restore")
                     }
                 }
                 .background { height($foot) }
             }
         }
-        .background(Color.forest.ignoresSafeArea()).onDisappear { shop.message = nil }
+        .background(Color.forest.ignoresSafeArea()).task { await app.shop.loadPrices() }.onDisappear { app.shop.message = nil }
+        // whoever owns some of them already sees one that is still to be had
+        .onAppear { if offer == .shop, app.shop.owns(art), let a = ArtID.allCases.first(where: { !app.shop.owns($0) }) { art = a } }
         // a purchase that was approved elsewhere arrives while the page is open
-        .onChange(of: shop.owned) { _, now in if !shop.busy, let b = now.contains(art) ? art : now.first { app.closeOffer(bought: b) } }
+        .onChange(of: app.shop.owned) { was, now in if !app.shop.busy, let b = now.contains(art) ? art : now.first(where: { !was.contains($0) }) ?? now.first { app.closeOffer(bought: b) } }
     }
     private func room(_ page: CGSize) -> CGFloat {
         let thumb: CGFloat = (min(380, page.width - 44) - 40) / 6

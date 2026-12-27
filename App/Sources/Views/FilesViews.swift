@@ -96,6 +96,11 @@ struct SettingsPage: View {
         let l = app.language
         Page(spacing: l == .ar ? 14 : 12) { Header() } content: {
             Heading(T.settings[l], 32)
+            // first of all, so that nobody has to go through the steps of an artwork to find what can be bought
+            Card {
+                if !app.isBranch, app.family != nil, app.shop.owned.count < ArtID.allCases.count { RowButton(T.shopRow[l], prices(l), icon: .frame, height: 62, tint: .forest) { app.show(.shop) }.accessibilityIdentifier("shop") }
+                RowButton(T.restore[l], app.shop.message?[l] ?? bought(l), height: 56, last: true) { Task { await app.shop.restore() } }.accessibilityIdentifier("restore")
+            }
             VStack(alignment: .leading, spacing: 8) {
                 Text(T.appLanguage[l]).plex(15, .bold).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
                 languages(l); Para(T.duaStays[l], 14.5, color: .ink)
@@ -114,10 +119,7 @@ struct SettingsPage: View {
                 Text(T.fontSize[l]).plex(15, .bold).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
                 Segments([(LetterSize.phone, T.fontNormal[l]), (.large, T.fontLarge[l]), (.largest, T.fontLargest[l])], Binding(get: { app.letters }, set: { app.setLetters($0) }), label: T.fontSize[l])
             }
-            Card {
-                if let c = app.lastChange { RowButton(T.lastChange[l], c, end: .undo, height: 58, tint: .forest) { app.undo() }.accessibilityIdentifier("undo-last") }
-                RowButton(T.restore[l], app.shop.message?[l] ?? bought(l), height: 58, last: true) { Task { await app.shop.restore() } }.accessibilityIdentifier("restore")
-            }
+            if let c = app.lastChange { Card { RowButton(T.lastChange[l], c, end: .undo, height: 58, last: true, tint: .forest) { app.undo() }.accessibilityIdentifier("undo-last") } }
             if !app.others.isEmpty || app.family != nil {
                 Card {
                     ForEach(app.others) { o in RowButton(o.title.isEmpty ? o.founder : o.title, Grammar.count(o.count, .name, l), height: 54) { app.flush(); app.open(o.id); app.home() } }
@@ -128,7 +130,7 @@ struct SettingsPage: View {
             if app.family != nil { LinkButton(T.deleteTree[l], height: 46, color: .danger) { deleting = true } }
         }
         .onAppear { if let id = app.family?.id { history = app.store.history(id) } }
-        .onDisappear { app.shop.message = nil }
+        .task { await app.shop.loadPrices() }.onDisappear { app.shop.message = nil }
         .fileImporter(isPresented: $opening, allowedContentTypes: [FileKinds.backup, .data]) { r in FileKinds.read(r, in: app) { d, _ in app.receive(d, name: "x." + FamilyFile.fileExtension) } }
         .lowSheet($deleting) { Heading(T.deleteTree[l], 26); Para(T.deleteTreeAsk[l], 16, color: .ink); BigButton(T.delete[l], .outline, color: .danger) { deleting = false; app.deleteFamily() }; LinkButton(T.cancel[l]) { deleting = false } }
         .lowSheet($earlier) {
@@ -136,6 +138,7 @@ struct SettingsPage: View {
             ForEach(Array(history.prefix(20).enumerated()), id: \.offset) { _, f in RowButton(f.changed.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)), Grammar.count(f.count, .name, l), height: 54) { earlier = false; app.restore(f, replacing: true) } }
         }
     }
+    private func prices(_ l: Language) -> String { if let one = app.shop.onePrice, let all = app.shop.allPrice { return T.shopRowText(one, all, l) }; return T.buyOnce[l] }
     private func bought(_ l: Language) -> String? { let a = app.shop.owned; return a.isEmpty ? nil : a.count == ArtID.allCases.count ? Shop.storeText(Shop.allProduct, l)?.name : Grammar.list(a.map { T.artworkLabel(Artwork.of($0).name, l) }, l) }
     private func languages(_ l: Language) -> some View {
         HStack(spacing: 4) {

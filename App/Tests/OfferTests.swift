@@ -39,6 +39,16 @@ import XCTest
         XCTAssertEqual(a.path, next); XCTAssertEqual(a.files.art, .layl); XCTAssertEqual(a.notice?.text, T.offerBought.ar); XCTAssertFalse(a.mayOffer(.grown))
         let b = newApp(); await b.shop.loadPrices(); b.adopt(Demo.family(.ar)); b.show(.grown); await b.shop.buy(Shop.product(.najd)); b.closeOffer(bought: .najd); XCTAssertEqual(b.tab, .files); XCTAssertEqual(b.files.shownArt, .najd)
     }
+    /// From the settings the page may be opened again and again; it takes nothing away from the two offers.
+    func testFromTheSettings() async {
+        let a = newApp(); await a.shop.loadPrices(); named(a); a.path = [.settings]; XCTAssertFalse(a.mayOffer(.shop))
+        for _ in 1...2 { a.show(.shop); XCTAssertEqual(a.offer, .shop); a.closeOffer(); XCTAssertNil(a.offer); XCTAssertEqual(a.path, [.settings]) }
+        XCTAssertTrue(a.mayOffer(.name)); a.show(.shop); let done = await a.shop.buy(Shop.product(.sadu)); XCTAssertTrue(done); a.closeOffer(bought: .sadu)
+        XCTAssertEqual(a.path, []); XCTAssertEqual(a.tab, .files); XCTAssertEqual(a.files.shownArt, .sadu)
+        a.path = [.settings]; a.show(.shop); a.leaveShop(to: .sadu); XCTAssertNil(a.offer); XCTAssertEqual(a.tab, .files); XCTAssertEqual(a.path, [])
+        // a tree without a name yet: the sample keeps its own
+        let b = newApp(); b.begin(title: "", founder: "حمد", script: nil); XCTAssertNotNil(b.offerJob(.mahtut))
+    }
     func testAFileComesFirst() async throws {
         let a = newApp(); await a.shop.loadPrices(); named(a); a.proceed(to: [.addNames(a.family!.rootID!)]); XCTAssertNotNil(a.offer)
         a.receive(try FamilyFile.backup(Demo.family(.ar)), name: "x.arouma"); XCTAssertNil(a.offer); XCTAssertEqual(a.path, [])
