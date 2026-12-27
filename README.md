@@ -10,9 +10,15 @@ Ailenin isimlerinden baskı kalitesinde soy ağacı tablosu yapan iPhone uygulam
 4. iPhone'u kabloyla bağla, telefonda "Bu bilgisayara güven" de. Xcode'un üstündeki cihaz listesinden telefonunu seç.
 5. ▶ düğmesine bas. İlk seferde telefon "Geliştirici Modu" isterse: Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu.
 
-"Bundle Identifier" başkası tarafından alınmış derse, aynı sayfadaki `com.arouma.app` yazısını kendine özel bir isimle değiştir (örneğin sonuna bir kelime ekle).
+"Bundle Identifier" başkası tarafından alınmış derse, aynı sayfadaki `com.ceude.arouma` yazısını kendine özel bir isimle değiştir (örneğin sonuna bir kelime ekle).
 
 Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatlar `App/Config/Arouma.storekit` dosyasındaki deneme fiyatlarıdır.
+
+## TestFlight'a göndermek (Mac gerekmez)
+
+1. Bu repoda **Settings › Secrets and variables › Actions › New repository secret** ile üç anahtar ekle: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (`.p8` dosyasının tüm içeriği). Aynı Apple hesabının diğer uygulamalarında kullanılan anahtar burada da geçerlidir.
+2. App Store Connect'te uygulamayı bir kez elle oluştur: **Apps › + › New App**, dil Arabic, Bundle ID `com.ceude.arouma`, SKU `arouma`.
+3. **Actions › TestFlight › Run workflow**. Derleme numarası kendiliğinden artar. Eksik bir şey varsa ilk adım bunu birkaç saniyede söyler.
 
 ## Mağazaya koymadan önce Apple tarafında yapılacaklar
 

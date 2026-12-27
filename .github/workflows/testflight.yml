@@ -1,0 +1,65 @@
+# Archives the app, signs it with Apple's cloud signing and uploads it to TestFlight. No Mac of one's own is needed.
+# Starts by hand (Actions > TestFlight > Run workflow) or when .github/testflight changes, never on every push.
+# Needs the repository secrets ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (App Store Connect API team key, Admin).
+name: TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      runner: { description: 'Mac to use', default: 'macos-15', type: string }
+  push:
+    branches: [main]
+    paths: ['.github/testflight']
+concurrency: { group: testflight, cancel-in-progress: false }
+permissions: { contents: read }
+env: { BUNDLE: com.ceude.arouma }
+jobs:
+  ready:
+    # cheap and quick: says what is still missing before a Mac is asked for
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Key and app
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT; python3 scripts/asc.py ready "$BUNDLE" "$RUNNER_TEMP/key.p8"
+  upload:
+    needs: ready
+    # the archive is tried even when the key is not there yet; the upload is not
+    if: ${{ !cancelled() }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 60
+    env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi 'beta\|candidate' | sort -V | tail -1); sudo xcode-select -s "$x"; xcodebuild -version
+          command -v xcodegen > /dev/null || brew install xcodegen
+      - name: Libraries built before
+        uses: actions/cache/restore@v4
+        with: { path: build/libs-*, key: "libs-${{ runner.arch }}-${{ hashFiles('scripts/fetch-deps.sh', 'Engine/cmake/**') }}" }
+      - name: Art engine
+        run: ./scripts/build-engine.sh
+      - name: Archive
+        run: |
+          xcodegen generate
+          # unsigned here: the export below signs for distribution, so no registered device is needed
+          xcodebuild archive -project Arouma.xcodeproj -scheme Arouma -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Arouma.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > a.log 2>&1 \
+            || { grep -E "error:|ld: |Undefined" a.log | sort -u | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
+          A="$RUNNER_TEMP/Arouma.xcarchive/Products/Applications/Arouma.app"; du -sh "$A"; ls "$A"
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName ITSAppUsesNonExemptEncryption; do echo "::notice::$k $(/usr/libexec/PlistBuddy -c "Print $k" "$A/Info.plist")"; done
+          [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$A/Info.plist")" = "$BUNDLE" ]
+      - name: Upload
+        if: needs.ready.result == 'success'
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: |
+          K="$RUNNER_TEMP/key.p8"; trap 'rm -f "$K"' EXIT
+          GITHUB_ENV="$RUNNER_TEMP/team" python3 scripts/asc.py team "$BUNDLE" "$K"; . "$RUNNER_TEMP/team"
+          P="$RUNNER_TEMP/export.plist"; plutil -create xml1 "$P"
+          plutil -insert method -string app-store-connect "$P"; plutil -insert destination -string upload "$P"; plutil -insert signingStyle -string automatic "$P"
+          plutil -insert teamID -string "$TEAM" "$P"; plutil -insert manageAppVersionAndBuildNumber -bool false "$P"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Arouma.xcarchive" -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$P" -allowProvisioningUpdates \
+            -authenticationKeyPath "$K" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > e.log 2>&1 \
+            || { grep -E "error:|Error" e.log | sort -u | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
+          echo "::notice::Uploaded build ${{ github.run_number }}"

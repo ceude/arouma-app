@@ -2,7 +2,7 @@
 # screens.sh <Arouma.app> <folder> : pictures of every page from the iPhone simulator, in Arabic, Turkish and English. Needs a Mac.
 # SIM: another simulator, LANGS: only these languages, PAGES: only these pages (the first one waits for the drawing).
 set -e
-APP=$1; OUT=$2; mkdir -p "$OUT"; ID=com.arouma.app
+APP=$1; OUT=$2; mkdir -p "$OUT"; ID=com.ceude.arouma
 SIM=${SIM:-$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(k,v) for k,l in json.load(sys.stdin)['devices'].items() if 'iOS' in k for v in l if v['name'].startswith('iPhone')]
