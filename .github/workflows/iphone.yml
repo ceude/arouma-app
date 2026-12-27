@@ -81,7 +81,7 @@ jobs:
           [ -d out/screens ] || exit 0
           cd out/screens; cp ../../build/app.log app-log.txt 2>/dev/null || true
           # full size only for the pictures of the App Store
-          for f in *-all.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
+          for f in *-all.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           for f in *.png; do sips -Z 1400 "$f" > /dev/null; done
           for f in small/*.png large/*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           git init -q -b ${ONLY:+part-}ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
