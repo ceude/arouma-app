@@ -10,18 +10,21 @@ struct OfferPage: View {
     @State private var art = ArtID.mahtut
     /// Artworks that cannot hold a family of this size; they are not sold alone.
     @State private var failed: Set<ArtID> = []
+    /// What the words above and the buttons below take; the picture gets the rest.
+    @State private var head: CGFloat = 100
+    @State private var foot: CGFloat = 285
     private let pale = Color(hex: 0xE9E6DA)
     var body: some View {
         let l = app.language, f = app.present, shop = app.shop, a = Artwork.of(art), own = f.count >= Offer.enough
         GeometryReader { s in
-            // the picture gives way on a small phone, so that the prices are seen without scrolling
-            let tall = min(330, max(150, s.size.height - (l == .ar ? 490 : 500)))
+            // the picture gives way to long names and small phones, so that all six and the prices are seen without scrolling
+            let tall = room(s.size), size: CGFloat = l == .ar ? 30 : s.size.width < 380 ? 22 : 24
             Page(ground: .forest, spacing: 12, side: 22, bottom: 6) { EmptyView() } content: {
                 VStack(spacing: 2) {
-                    Heading(offer == .name ? T.offerTitle(f.title, l) : T.offerGrown(f.count, l), l == .ar ? 30 : 27, color: .gold, side: .middle)
+                    Heading(offer == .name ? T.offerTitle(f.title, l) : T.offerGrown(f.count, l), size, color: .gold, side: .middle)
                     Para((own ? T.offerGrownText : T.offerText)[l], 15, color: pale, side: .middle)
                 }
-                .padding(.top, 14)
+                .background { height($head) }.padding(.top, 14)
                 ArtPicture(app.offerJob(art), longest: OfferPage.pixels, label: T.artworkLabel(a.name, l)) { if $0 { failed.insert(art) } else { failed.remove(art) } }.id(art)
                     .frame(width: tall * 0.7, height: tall).padding(7).background(Color.wood).shadow(color: .black.opacity(0.55), radius: 16, y: 14).frame(maxWidth: .infinity).padding(.vertical, 4)
                 HStack(spacing: 8) { ForEach(Artwork.all) { small($0, l) } }.frame(maxWidth: 380).frame(maxWidth: .infinity)
@@ -37,11 +40,21 @@ struct OfferPage: View {
                         Button { Task { await shop.restore(); if let b = shop.owned.first { app.closeOffer(bought: b) } } } label: { Text(T.restoreShort[l]).plex(13.5).underline().foregroundStyle(Color(hex: 0xC9D2CA)).frame(minHeight: 44) }.disabled(shop.busy).accessibilityIdentifier("restore")
                     }
                 }
+                .background { height($foot) }
             }
         }
         .background(Color.forest.ignoresSafeArea()).onDisappear { shop.message = nil }
         // a purchase that was approved elsewhere arrives while the page is open
         .onChange(of: shop.owned) { _, now in if !shop.busy, let b = now.contains(art) ? art : now.first { app.closeOffer(bought: b) } }
+    }
+    private func room(_ page: CGSize) -> CGFloat {
+        let thumb: CGFloat = (min(380, page.width - 44) - 40) / 6
+        let row: CGFloat = (thumb - 6) / 0.7 + 6
+        let left: CGFloat = page.height - head - foot - row - 90
+        return min(330, max(type.isAccessibilitySize ? 150 : 110, left))
+    }
+    private func height(_ value: Binding<CGFloat>) -> some View {
+        GeometryReader { g in Color.clear.onAppear { value.wrappedValue = g.size.height }.onChange(of: g.size.height) { _, h in value.wrappedValue = h } }
     }
     private func buy(_ product: String) { let b = art; Task { if await app.shop.buy(product) { app.closeOffer(bought: b) } } }
     private func small(_ a: Artwork, _ l: Language) -> some View {

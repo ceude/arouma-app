@@ -4,7 +4,7 @@ name: iPhone
 on:
   workflow_dispatch:
     inputs:
-      runner: { description: 'Mac to use', default: 'macos-15', type: string }
+      runner: { description: 'Mac to use', default: 'macos-26', type: string }
       screens: { description: 'Pictures of every page', default: true, type: boolean }
   push:
     branches: [main]
@@ -13,7 +13,7 @@ concurrency: { group: iphone, cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 120
     env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
     steps:
