@@ -229,6 +229,9 @@ def look(bundle, path):
     for v in ask.all("apps/%s/appStoreVersions" % app):
         say("Version", v["attributes"]["versionString"], v["attributes"]["appStoreState"], v["attributes"]["releaseType"])
         for l in ask.all("appStoreVersions/%s/appStoreVersionLocalizations" % v["id"]):
+            # the state of the picture itself: Apple looks at its size and format after the upload
+            put = ask("appStoreVersionLocalizations/%s/placements?include=image&limit=50" % l["id"])
+            say(l["attributes"]["locale"], "header and search", " ".join(sorted(p["attributes"]["placementType"].split("_")[0] + ":" + str(p["attributes"].get("state")) for p in put["data"])), " ".join(i["attributes"].get("state", "") for i in put.get("included", [])))
             for s in ask.all("appStoreVersionLocalizations/%s/appScreenshotSets" % l["id"]):
                 pics = ask.all("appScreenshotSets/%s/appScreenshots" % s["id"])
                 say(l["attributes"]["locale"], "description %d" % len(l["attributes"]["description"] or ""), " ".join(p["attributes"]["fileName"].split("-")[0] + ":" + p["attributes"]["assetDeliveryState"]["state"] for p in pics))

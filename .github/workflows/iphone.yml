@@ -6,16 +6,17 @@ on:
     inputs:
       runner: { description: 'Mac to use', default: 'macos-26', type: string }
       screens: { description: 'Pictures of every page', default: true, type: boolean }
+      pages: { description: 'Only these pages, on every iPhone (family-menu settings)', default: '', type: string }
   push:
     branches: [main]
     paths: ['.github/run']
-concurrency: { group: iphone, cancel-in-progress: true }
+concurrency: { group: "iphone${{ inputs.pages && '-part' }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 120
-    env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
+    env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, ONLY: '${{ inputs.pages }}' }
     steps:
       - uses: actions/checkout@v4
       - name: Newest Xcode
@@ -54,7 +55,7 @@ jobs:
       - name: Pictures of every page
         if: ${{ github.event_name == 'push' || inputs.screens }}
         timeout-minutes: 60
-        run: ./scripts/screens.sh build/dd/Build/Products/Debug-iphonesimulator/Arouma.app out/screens
+        run: PAGES="$ONLY" ./scripts/screens.sh build/dd/Build/Products/Debug-iphonesimulator/Arouma.app out/screens
       - name: A walk through the app
         id: walk
         continue-on-error: true
@@ -70,10 +71,10 @@ jobs:
         run: |
           xcrun simctl shutdown all || true
           id=$(xcrun simctl create small "iPhone SE (3rd generation)" || xcrun simctl create small "iPhone 13 mini"); app=build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
-          SIM=$id PAGES="welcome start offer first add paste import names person-card person-edit relation branches branch-in branch-review collection artwork-nakhla phrase ornaments wall check buy files settings" ./scripts/screens.sh $app out/screens/small
-          SIM=$id LANGS=ar PAGES="daughters" ./scripts/screens.sh $app out/screens/small
+          SIM=$id PAGES="${ONLY:-welcome start offer first add paste import names person-card person-edit relation branches branch-in branch-review collection artwork-nakhla phrase ornaments wall check buy files settings}" ./scripts/screens.sh $app out/screens/small
+          [ -n "$ONLY" ] || SIM=$id LANGS=ar PAGES="daughters" ./scripts/screens.sh $app out/screens/small
           xcrun simctl ui "$id" content_size accessibility-large
-          SIM=$id LANGS="ar tr" PAGES="welcome start offer offer-grown add names person-card relation collection artwork-nakhla phrase ornaments wall check buy" ./scripts/screens.sh $app out/screens/large
+          SIM=$id LANGS="ar tr" PAGES="${ONLY:-welcome start offer offer-grown add names person-card relation collection artwork-nakhla phrase ornaments wall check buy}" ./scripts/screens.sh $app out/screens/large
       - name: Lay the pictures into the branch "ci-results"
         if: always()
         run: |
@@ -83,5 +84,5 @@ jobs:
           for f in *-all.png; do sips -s format jpeg -s formatOptions 93 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           for f in *.png; do sips -Z 1400 "$f" > /dev/null; done
           for f in small/*.png large/*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 85 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
-          git init -q -b ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results
+          git init -q -b ${ONLY:+part-}ci-results; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures of run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${ONLY:+part-}ci-results
