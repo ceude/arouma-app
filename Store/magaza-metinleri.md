@@ -116,6 +116,66 @@ What you buy: digital files ready for printing, from A4 up to 140 × 200 cm, wit
 
 Your family stays yours: the names are kept on your phone. No account, no ads, no server of ours.
 
+## Satın alma ürünleri (In-App Purchases)
+
+Yedisi de **Non-Consumable**. Fiyatlar: tek tablo 74,99 SAR, 74,99 AED, 799,99 TL, diğer ülkeler 19,99 USD. Altılı paket 109,99 SAR, 109,99 AED, 1.199,99 TL, diğer ülkeler 29,99 USD. Her ürün, inceleme için satın alma sayfasının bir ekran görüntüsünü ister.
+
+**arouma.art.mahtut** (Reference Name: Illuminated)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة المذهّبة | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Tezhipli tablo | Baskı için dijital dosya, isim sınırı yok. |
+| English | Illuminated artwork | A digital print file, any number of names. |
+
+**arouma.art.najd** (Reference Name: Najd Gate)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة باب نجد | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Necid Kapısı tablosu | Baskı için dijital dosya, isim sınırı yok. |
+| English | Najd Gate artwork | A digital print file, any number of names. |
+
+**arouma.art.sadu** (Reference Name: Sadu)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة السدو | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Sadu tablosu | Baskı için dijital dosya, isim sınırı yok. |
+| English | Sadu artwork | A digital print file, any number of names. |
+
+**arouma.art.layl** (Reference Name: Emerald)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة الزمرّد | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Zümrüt tablosu | Baskı için dijital dosya, isim sınırı yok. |
+| English | Emerald artwork | A digital print file, any number of names. |
+
+**arouma.art.shamsa** (Reference Name: Shamsa)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة الشمسة | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Şemse tablosu | Baskı için dijital dosya, isim sınırı yok. |
+| English | Shamsa artwork | A digital print file, any number of names. |
+
+**arouma.art.nakhla** (Reference Name: Palm)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | لوحة الباسقة | ملف رقمي للطباعة، مهما كثرت الأسماء. |
+| Turkish | Hurma tablosu | Baskı için dijital dosya, isim sınırı yok. |
+| English | Palm artwork | A digital print file, any number of names. |
+
+**arouma.art.all** (Reference Name: All six artworks)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Arabic | اللوحات الست كلها | الملفات الرقمية للوحات الست، باسم عائلتك. |
+| Turkish | Altı tablonun hepsi | Altı tablonun dijital baskı dosyaları. |
+| English | All six artworks | The digital print files of all six artworks. |
+
 ## İnceleme notu (App Review › Notes)
 
-The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start", type any family name and ancestor, add three names, open the second tab and choose an artwork. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only.
+The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start", type any family name and ancestor, close the page that shows the artworks with "I will build my tree first", add three names, open the second tab and choose an artwork. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only.
