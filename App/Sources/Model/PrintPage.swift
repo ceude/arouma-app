@@ -13,10 +13,9 @@ struct PrintPage: Hashable, Sendable {
     static let sheetBleed = 3.0
 
     init(width: Double, height: Double, bleed: Double, margin: Double) { self.width = width; self.height = height; self.bleed = bleed; self.margin = margin }
-    /// `mural`: the wide wall painting, three to two.
-    init(_ p: Paper, mural: Bool = false) {
+    init(_ p: Paper) {
         let small = p.width < 400
-        self.init(width: mural ? 2100 : p.width, height: mural ? 1400 : p.height, bleed: small ? 0 : 3, margin: small ? 6 : 0)
+        self.init(width: p.width, height: p.height, bleed: small ? 0 : 3, margin: small ? 6 : 0)
     }
 
     /// Size of the picture on the page, without bleed. Sheets that differ from the paper by a few parts in a hundred are fitted exactly; nothing is cut off.

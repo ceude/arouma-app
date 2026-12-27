@@ -108,12 +108,34 @@ import XCTest
         let x = Shopping(PracticeShop(fails: true)); await x.loadPrices(); XCTAssertTrue(x.missing); let y = await x.buy(Shop.product(.layl)); XCTAssertFalse(y); XCTAssertEqual(x.message, T.buyFailed); await x.restore(); XCTAssertEqual(x.message, T.pricesMissing)
         let z = Shopping(PracticeShop()); await z.restore(); XCTAssertEqual(z.message, T.restoredNone)
     }
+    /// The button that was pressed shows that the store is asked, and no other.
+    func testWhatIsBeingBought() async throws {
+        let s = Shopping(PracticeShop(pause: 0.3)); XCTAssertNil(s.buying)
+        let t = Task { await s.buy(Shop.product(.najd)) }; try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(s.busy); XCTAssertEqual(s.buying, Shop.product(.najd)); let second = await s.buy(Shop.allProduct); XCTAssertFalse(second)
+        let ok = await t.value; XCTAssertTrue(ok); XCTAssertNil(s.buying); XCTAssertFalse(s.busy)
+    }
     func testSteps() async {
         let a = newApp(); a.adopt(Demo.family(.ar)); let o = a.order
         XCTAssertEqual(o.steps.count, 5); XCTAssertEqual(o.step(.phrase)?.number, 2); XCTAssertEqual(o.next(after: .artwork(.layl)), .daughters); XCTAssertEqual(o.next(after: .check), .buy)
         a.setLanguage(.tr); XCTAssertEqual(o.steps.count, 4); XCTAssertEqual(o.step(.phrase)?.number, 1); XCTAssertEqual(o.next(after: .artwork(.layl)), .phrase)
         a.setLanguage(.ar); a.begin(title: "x", founder: "حمد", script: nil); XCTAssertEqual(o.steps.count, 4)
-        XCTAssertEqual(OrderModel.room(.mahtut, .wall), "wall"); XCTAssertEqual(OrderModel.room(.layl, .wall), "large")
+        XCTAssertEqual(OrderModel.room(.mahtut, .wall), "wall"); XCTAssertEqual(OrderModel.room(.layl, .wall), "huge"); XCTAssertEqual(OrderModel.room(.sadu, .a4), "desk")
+        XCTAssertEqual(OrderModel.sized(.wall, .mahtut).title, "300 × 200"); XCTAssertEqual(OrderModel.sized(.wall, .layl).title, "140 × 200")
+    }
+    /// Words that are chosen are seen, even if they had been switched off.
+    func testChosenWordsAreShown() async {
+        let a = newApp(); a.adopt(Demo.family(.tr)); a.order.choose(.najd); a.edit { $0.setOrnament("dua", of: .najd, on: false) }
+        a.order.write(Phrase(kind: .none)); XCTAssertTrue(a.family!.artworks[.najd]!.off.contains("dua"))
+        a.order.write(Phrase(kind: .poem, first: "Biz bir aileyiz")); XCTAssertFalse(a.family!.artworks[.najd]!.off.contains("dua")); XCTAssertEqual(a.family?.phrase.first, "Biz bir aileyiz")
+    }
+    /// The artwork on a photo is as large as it would be on that wall.
+    func testSizeOnPhoto() async {
+        // a phone held upright, 2.5 m away, 26 mm: 2.5 m of wall from side to side
+        let k = TrueSize.pointsPerMetre(photo: 3024, 4032, view: 390, 520, metres: 2.5, lens: 26); XCTAssertEqual(390 / k, 2.5, accuracy: 0.05)
+        XCTAssertEqual(TrueSize.pointsPerMetre(photo: 3024, 4032, view: 390, 520, metres: 5, lens: 26), k / 2, accuracy: 0.01); XCTAssertEqual(TrueSize.pointsPerMetre(photo: 3024, 4032, view: 390, 520, metres: 5, lens: 52), k, accuracy: 0.01)
+        XCTAssertEqual(TrueSize.pointsPerMetre(photo: 1512, 2016, view: 390, 520, metres: 2.5, lens: nil), k, accuracy: 0.01); XCTAssertEqual(TrueSize.pointsPerMetre(photo: 0, 0, view: 390, 520, metres: 2, lens: nil), 0)
+        XCTAssertEqual(TrueSize.lens(["{Exif}": ["FocalLenIn35mmFilm": 77]]), 77); XCTAssertNil(TrueSize.lens([:])); XCTAssertEqual(T.metres(2.5, .tr), "\u{2066}2,5\u{2069} m"); XCTAssertEqual(T.centimetres(297, .ar), "30 سم")
     }
     func testIcons() async {
         for i in Icon.allCases {

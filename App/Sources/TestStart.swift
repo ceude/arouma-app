@@ -9,7 +9,7 @@ import Foundation
         let a = ProcessInfo.processInfo.arguments; func value(_ k: String) -> String? { a.firstIndex(of: k).flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
         guard let l = value("-test-language").flatMap(Language.init(rawValue:)) else { return nil }
         let d = caches.appendingPathComponent("Test-" + UUID().uuidString, isDirectory: true), page = value("-test-page")
-        let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : []))
+        let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : [], pause: page?.hasPrefix("buying") == true ? 600 : 0))
         let m = AppModel(folder: d.appendingPathComponent("support"), documents: d.appendingPathComponent("documents"), cache: caches, fonts: fonts, prefs: MemoryPrefs(), shop: shop, preferred: [l.rawValue], region: "")
         if let f = value("-test-family") { if let g = f == "demo" ? Demo.family(l) : large(f, l) { m.adopt(g) } }
         if page != nil || m.family != nil { m.neverOffer() }                // pictures of a page show that page; walks from the welcome meet the offer
@@ -28,6 +28,8 @@ import Foundation
         var me = root; for i in [1, 0, 0] { let c = e.family.children(of: me).filter { $0.sex == .male }; if let n = c.indices.contains(i) ? c[i] : c.first { me = n.id } }
         e.setMe(me); return e.family
     }
+    /// Name of the room picture that stands for a photo of the user's own wall.
+    static var photo: String?
     /// What the page for pasting begins with.
     static var typed: String?
     /// Branches in every state: one's own, taken over, come back, sent.
@@ -88,6 +90,14 @@ import Foundation
         case "daughters": m.path = [.artwork(.mahtut), .daughters]
         case "phrase": m.path = [.artwork(.mahtut), .phrase]
         case "ornaments": m.path = [.artwork(.mahtut), .ornaments]
+        case "phrase-verse": m.order.choose(.najd); m.order.write(Phrase(kind: .verse)); m.path = [.artwork(.najd), .phrase]
+        case "phrase-own": m.order.write(Phrase(kind: .poem, first: l == .ar ? "نحن عائلة واحدة" : l == .tr ? "Kökümüz bir, dallarımız ayrı" : "One root, many branches", second: l == .ar ? "وجذورنا في هذه الأرض" : "")); m.path = [.artwork(.mahtut), .phrase]
+        case "wall-desk": m.order.setPaper(.a4); m.path = [.artwork(.mahtut), .wall]
+        case "wall-huge": m.order.choose(.layl); m.order.setPaper(.wall); m.path = [.artwork(.layl), .wall]
+        case "wall-own": photo = "hall"; m.path = [.artwork(.mahtut), .wall]
+        case "check-mural": m.order.setPaper(.wall); m.path = [.artwork(.mahtut), .check]
+        // the store does not answer: what was pressed shows it
+        case "buying-one", "buying-all": m.path = [.artwork(.mahtut), .buy]; Task { _ = await m.shop.buy(page == "buying-all" ? Shop.allProduct : Shop.product(.mahtut)) }
         case "wall": m.path = [.artwork(.mahtut), .wall]
         case "check": m.path = [.artwork(.mahtut), .check]
         case "buy": m.path = [.artwork(.mahtut), .buy]

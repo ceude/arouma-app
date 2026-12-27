@@ -10,8 +10,12 @@ import Observation
     /// How well the names can be read, measured on the finished placement.
     private(set) var check: PrintCheck?
     @ObservationIgnored private var checked: String?
+    /// The same for the wide form, which is placed anew.
+    private(set) var muralCheck: PrintCheck?
+    @ObservationIgnored private var muralChecked: String?
+    func check(for p: Paper) -> PrintCheck? { OrderModel.isMural(art, p) ? muralCheck : check }
 
-    func reset() { art = .mahtut; copy = .majlis; check = nil; checked = nil }
+    func reset() { art = .mahtut; copy = .majlis; check = nil; checked = nil; muralCheck = nil; muralChecked = nil }
     func choose(_ a: ArtID) { if a != art { art = a; check = nil; checked = nil } }
 
     // MARK: steps
@@ -22,15 +26,29 @@ import Observation
 
     // MARK: size
     var paper: Paper {
-        if let id = app?.family?.artworks[art]?.paper { return Paper.of(id) }
-        return check.map { $0.verdict(.majlis) == .tooSmall ? $0.best : .majlis } ?? .majlis
+        if let id = app?.family?.artworks[art]?.paper { return OrderModel.sized(Paper.of(id), art) }
+        return check.map { $0.verdict(.majlis) == .tooSmall ? OrderModel.sized($0.best, art) : .majlis } ?? .majlis
+    }
+    static let wordsShape = 5.0
+    /// Where on the sheet the chosen words stand, in millimetres: at the foot, a verse on the palm at the top.
+    static func words(_ a: ArtID, verse: Bool, sheet w: Double, _ h: Double) -> (x: Double, y: Double, width: Double, height: Double) {
+        let middle: Double
+        switch a { case .mahtut: middle = 903; case .najd: middle = 860; case .layl: middle = 934; case .nakhla: middle = verse ? 150 : 915; case .shamsa: middle = 915; case .sadu: middle = 915 }
+        let high = 0.8 * w / wordsShape; return (w * 0.1, middle / 1000 * h - high / 2, w * 0.8, high)
+    }
+    /// Whoever chooses words wants to see them: they are switched on if they were off.
+    func write(_ p: Phrase) {
+        guard let app else { return }; let a = art, hidden = p.kind != .none && app.family?.artworks[a]?.off.contains("dua") == true
+        app.edit { $0.setPhrase(p) }; if hidden { app.edit { $0.setOrnament("dua", of: a, on: true) } }
     }
     func setPaper(_ p: Paper) { guard let app else { return }; let a = art; app.edit { $0.setPaper(p.id, of: a) } }
     /// The illuminated sheet has a wide form of its own for a whole wall.
     static func isMural(_ a: ArtID, _ p: Paper) -> Bool { a == .mahtut && p.id == "wall" }
-    /// The room in which a size is shown.
+    /// The paper as large as it is for this artwork.
+    static func sized(_ p: Paper, _ a: ArtID) -> Paper { isMural(a, p) ? .mural : p }
+    /// The room in which a size is shown. The artwork hanging there was drawn in exactly this size.
     static func room(_ a: ArtID, _ p: Paper) -> String {
-        switch p.id { case "a4", "a3": return "desk"; case "50x70": return "hall"; case "70x100": return "majlis"; case "wall": return a == .mahtut ? "wall" : "large"; default: return "large" }
+        switch p.id { case "a4", "a3": return "desk"; case "50x70": return "hall"; case "70x100": return "majlis"; case "wall": return a == .mahtut ? "wall" : "huge"; default: return "large" }
     }
 
     // MARK: drawings
@@ -50,6 +68,10 @@ import Observation
     func sorry(_ l: Language) -> String { cannotBeMade && refused?.large == true ? T.tooManyNames[l] : T.drawFailed[l] }
     /// Measures the smallest name. Runs once per state of the family.
     func measure() async {
+        await measureSheet()
+        if OrderModel.isMural(art, paper), let app, let j = job(paper: .mural), muralChecked != j.layoutKey, let s = try? await app.studio.sheet(j), let c = try? PrintCheck(layout: s.layout, names: s.spotsJSON, art: j.art, script: j.script, sheet: (s.width, s.height)) { muralCheck = c; muralChecked = j.layoutKey }
+    }
+    private func measureSheet() async {
         guard let app, let j = job() else { return }
         guard checked != j.layoutKey else { return }
         let s: Sheet
@@ -60,7 +82,7 @@ import Observation
     /// The piece of the sheet for the page "One last look": around the smallest name.
     /// Of names about as small as that one, the one that leaves the most room around it: a long or an upright one would touch the ends of the window, which is about half as wide again as it is high.
     func closest(in s: Sheet) -> Spot? {
-        guard let a = check?.smallestID.flatMap({ id in s.spots.first { $0.id == id } }) ?? s.spots.dropFirst().min(by: { $0.w * $0.h < $1.w * $1.h }) else { return nil }
+        guard let a = check(for: paper)?.smallestID.flatMap({ id in s.spots.first { $0.id == id } }) ?? s.spots.dropFirst().min(by: { $0.w * $0.h < $1.w * $1.h }) else { return nil }
         func room(_ p: Spot) -> Double { let c = abs(cos(p.ang)), d = abs(sin(p.ang)); return max((p.w * c + p.h * d) / 1.5, p.w * d + p.h * c) }
         return s.spots.dropFirst().filter { $0.h <= a.h * 1.15 }.min { room($0) < room($1) } ?? a
     }
@@ -116,7 +138,7 @@ import Observation
     private func name(_ a: ArtID, _ k: Kind, _ place: String) -> String {
         guard let app, let f = app.family else { return "Arouma" }
         let l = app.language, size: String
-        switch k { case .page(let p): size = p.id == "wall" ? p.title(l) : p.id.uppercased().replacingOccurrences(of: "X", with: "x"); case .chat: size = "WhatsApp"; case .wallpaper: size = T.fileWallpaper[l] }
+        switch k { case .page(let p): size = OrderModel.sized(p, a).title.replacingOccurrences(of: " × ", with: "x"); case .chat: size = "WhatsApp"; case .wallpaper: size = T.fileWallpaper[l] }
         let parts = [String((f.title.isEmpty ? f.founder : f.title).prefix(60)), Artwork.of(a).name[l]] + (hasTwoCopies ? [copy.title[l]] : []) + [size]
         let clean = String(parts.joined(separator: " - ").map { "/\\:*?\"<>|".contains($0) || $0.isNewline ? "-" : String($0) }.joined().drop { $0 == "." || $0 == " " })
         var ending = ".jpg"; if case .page = k { ending = ".pdf" }
@@ -140,7 +162,7 @@ import Observation
                 // the half-finished file does not lie where the user sees his files
                 let part = try app.temporary(Key.of(key) + "-\(mine)"); defer { try? FileManager.default.removeItem(at: part) }
                 switch k {
-                case .page(let p): try await studio.writePDF(j, page: PrintPage(p, mural: OrderModel.isMural(a, p)), title: title, to: part, progress: note)
+                case .page(let p): try await studio.writePDF(j, page: PrintPage(OrderModel.sized(p, a)), title: title, to: part, progress: note)
                 case .chat: try await studio.writeJPEG(j, longest: 2400, to: part, progress: note)
                 case .wallpaper: try await studio.writeWallpaper(j, screen: screen, to: part, progress: note)
                 }
@@ -160,5 +182,6 @@ import Observation
     private func keep() { if let d = try? JSONEncoder().encode(made) { try? d.write(to: index, options: .atomic) } }
     /// The message for the print shop.
     func message(_ order: PrintOrder) -> String { order.message(app?.language ?? .ar) }
-    func order(_ p: Paper) -> PrintOrder { let m = shownArt.map { OrderModel.isMural($0, p) } ?? false; return PrintOrder(paper: p, wallSize: m ? (210, 140) : nil) }
+    func order(_ p: Paper) -> PrintOrder { PrintOrder(paper: sized(p)) }
+    func sized(_ p: Paper) -> Paper { shownArt.map { OrderModel.sized(p, $0) } ?? p }
 }

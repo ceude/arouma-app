@@ -56,4 +56,12 @@ enum TrueSize {
         let ww = width / pointsPerMM / paperScale, hh = height / pointsPerMM / paperScale, k = min(1, w / ww, h / hh), a = ww * k, b = hh * k
         return (min(max(around.0 - a / 2, 0), w - a), min(max(around.1 - b / 2, 0), h - b), a, b)
     }
+    /// Points that one metre of a wall takes in a view which its photo fills. The film is 43.27 mm from corner to corner; a phone's main camera sees as wide as 26 mm on it.
+    static func pointsPerMetre(photo pw: Double, _ ph: Double, view w: Double, _ h: Double, metres: Double, lens: Double?) -> Double {
+        guard pw > 0, ph > 0, metres > 0 else { return 0 }
+        let f = lens.flatMap { (8...400).contains($0) ? $0 : nil } ?? 26, across = metres * 43.27 / f
+        return max(w / pw, h / ph) * hypot(pw, ph) / across
+    }
+    /// From what the camera wrote into the photo.
+    static func lens(_ properties: [String: Any]) -> Double? { ((properties["{Exif}"] as? [String: Any])?["FocalLenIn35mmFilm"] as? NSNumber)?.doubleValue }
 }

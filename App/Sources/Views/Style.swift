@@ -135,6 +135,10 @@ struct BigButton: View {
         .buttonStyle(Pressed()).disabled(!enabled || busy)
     }
 }
+extension View {
+    /// While the store answers nothing else can be bought; what was pressed shows it, the others stand back.
+    func waiting(_ shop: Shopping, _ product: String) -> some View { disabled(shop.busy).opacity(shop.busy && shop.buying != product ? 0.45 : 1) }
+}
 /// A line of text that can be pressed.
 struct LinkButton: View {
     let title: String, icon: Icon?, size: CGFloat, height: CGFloat, color: Color, action: () -> Void

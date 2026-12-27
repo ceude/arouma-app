@@ -45,8 +45,10 @@ final class ModelTests: XCTestCase {
         while e.undo() != nil {}; XCTAssertEqual(shape(e.family), start); while e.redo() != nil {}; XCTAssertEqual(shape(e.family), end)
     }
     // MARK: files
+    /// Files from the days when the poet had a line of his own still open.
+    func testOldPhrase() throws { let p = try JSONDecoder().decode(Phrase.self, from: Data("{\"kind\":\"poem\",\"first\":\"أ\",\"second\":\"ب\",\"poet\":\"ج\"}".utf8)); XCTAssertEqual(p, Phrase(kind: .poem, first: "أ", second: "ب")) }
     func testSaveAndLoad() throws {
-        var e = FamilyEditor(f); e.setTitle("آل ناصر"); e.setDaughters(.count); e.setMe(id("فهد")); e.setPhrase(Phrase(kind: .poem, first: "أ", second: "ب", poet: "ج")); e.setOrnament("dua", of: .najd, on: false); e.setPaper("a3", of: .najd); try e.change(1) { $0.birth = LifeDate(.hijri, 1350); $0.note = "x"; $0.mother = "منيرة" }
+        var e = FamilyEditor(f); e.setTitle("آل ناصر"); e.setDaughters(.count); e.setMe(id("فهد")); e.setPhrase(Phrase(kind: .poem, first: "أ", second: "ب")); e.setOrnament("dua", of: .najd, on: false); e.setPaper("a3", of: .najd); try e.change(1) { $0.birth = LifeDate(.hijri, 1350); $0.note = "x"; $0.mother = "منيرة" }
         _ = try e.sendBranch(id("راشد"), to: "سعد"); let d = try FamilyFile.data(e.family), g = try FamilyFile.family(d)
         XCTAssertEqual(g.allPeople, e.family.allPeople); XCTAssertEqual(g.title, "آل ناصر"); XCTAssertEqual(g.daughters, .count); XCTAssertEqual(g.artworks, e.family.artworks); XCTAssertEqual(g.phrase, e.family.phrase); XCTAssertEqual(g.branches, e.family.branches); XCTAssertEqual(try FamilyFile.data(g), d)
     }

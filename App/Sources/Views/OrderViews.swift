@@ -109,7 +109,6 @@ struct PhrasePage: View {
     @Environment(AppModel.self) private var app
     @State private var first = ""
     @State private var second = ""
-    @State private var poet = ""
     /// The family these lines were typed for.
     @State private var owner: UUID?
     @Environment(\.scenePhase) private var phase
@@ -117,12 +116,12 @@ struct PhrasePage: View {
         let l = app.language, p = app.family?.phrase ?? .standard
         Page(spacing: l == .ar ? 14 : 11) { StepHeader(route: .phrase) } content: {
             Heading(T.phraseTitle[l], l == .ar ? 30 : 28)
-            preview(p, l)
+            WordsPicture(verse: p.kind == .verse, empty: p.kind == .poem && Letters.clean(first + second).isEmpty)
             Flow { ForEach(PhraseKind.allCases, id: \.self) { k in Chip(k.title[l], on: p.kind == k, pad: l == .ar ? 15 : 12) { choose(k) }.accessibilityIdentifier("phrase-\(k.rawValue)") } }.accessibilityElement(children: .contain).accessibilityLabel(Text(T.phraseKind[l]))
             let texts = Phrase.choices(p.kind)
             if !texts.isEmpty { Card(pad: 4) { ForEach(texts) { t in text(t, on: p.text?.id == t.id, last: t.id == texts.last?.id, l) } } }
             if p.kind == .poem {
-                Field(T.poemFirst[l], $first, sample: T.poemFirstHint[l]); Field(T.poemSecond[l], $second); Field(T.poet[l], $poet, sample: T.poetHint[l])
+                Field(T.ownFirst[l], $first, sample: T.ownFirstHint[l]).accessibilityIdentifier("own-first"); Field(T.ownSecond[l], $second).accessibilityIdentifier("own-second")
             }
             switch p.kind {
             case .dua: Para(T.phraseVerseNote[l], 14.5, color: .ink)
@@ -134,23 +133,15 @@ struct PhrasePage: View {
         } foot: {
             BigButton(T.next[l]) { keepPoem(); app.go(app.order.next(after: .phrase)) }.accessibilityIdentifier("next")
         }
-        .onAppear { owner = app.family?.id; if p.kind == .poem { first = p.first; second = p.second; poet = p.poet } }
+        .onAppear { owner = app.family?.id; if p.kind == .poem { first = p.first; second = p.second } }
+        // the artwork is drawn anew when the fingers rest, not with every letter
+        .task(id: first + "\n" + second) { try? await Task.sleep(nanoseconds: 700_000_000); if !Task.isCancelled { keepPoem() } }
         .onDisappear { keepPoem() }.onChange(of: phase) { _, _ in keepPoem() }
     }
-    private func choose(_ k: PhraseKind) { let p = k == .poem ? Phrase(kind: .poem, first: first, second: second, poet: poet) : Phrase(kind: k, id: Phrase.choices(k).first?.id); app.edit { $0.setPhrase(p) } }
-    private func keepPoem() { guard let p = app.family?.phrase, p.kind == .poem, app.family?.id == owner else { return }; let n = Phrase(kind: .poem, first: first, second: second, poet: poet); if n != p { app.edit { $0.setPhrase(n) } } }
-    @ViewBuilder private func preview(_ p: Phrase, _ l: Language) -> some View {
-        if p.kind == .verse {
-            Text(T.verseHere[l]).amiri(18, tight: false).foregroundStyle(Color(hex: 0x5A4526)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 61).background(Color.paper, in: RoundedRectangle(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xB8923F), lineWidth: 1.5) }
-        } else {
-            let line = p.kind == .poem ? [first, second].filter { !$0.isEmpty }.joined(separator: "  ·  ") : p.text?.arabic ?? "", empty = p.kind == .poem && line.isEmpty
-            Image("foot0" + T.ofPicture[l]).resizable().scaledToFill().frame(height: 61).frame(maxWidth: .infinity).clipped()
-                .overlay(alignment: .top) { Text(empty ? T.poemHere[l] : line).font(.custom("Amiri-Regular", fixedSize: 16)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(empty ? Color(hex: 0x6B5636) : Color(hex: 0x2B160C)).padding(.horizontal, 34).frame(height: 36).environment(\.layoutDirection, empty && l != .ar ? .leftToRight : .rightToLeft) }
-                .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityElement(children: .ignore).accessibilityLabel(Text(T.phrasePreview[l]))
-        }
-    }
+    private func choose(_ k: PhraseKind) { app.order.write(k == .poem ? Phrase(kind: .poem, first: first, second: second) : Phrase(kind: k, id: Phrase.choices(k).first?.id)) }
+    private func keepPoem() { guard let p = app.family?.phrase, p.kind == .poem, app.family?.id == owner else { return }; let n = Phrase(kind: .poem, first: first, second: second); if n != p { app.order.write(n) } }
     private func text(_ t: PhraseText, on: Bool, last: Bool, _ l: Language) -> some View {
-        Button { app.edit { $0.setPhrase(Phrase(kind: t.kind, id: t.id)) } } label: {
+        Button { app.order.write(Phrase(kind: t.kind, id: t.id)) } label: {
             HStack(spacing: 12) {
                 Radio(on: on, size: 22)
                 VStack(alignment: .leading, spacing: 3) {
@@ -164,6 +155,34 @@ struct PhrasePage: View {
         }
         .buttonStyle(Pressed()).overlay(alignment: .bottom) { if !last { Rule() } }.accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }
+}
+
+/// The piece of the family's own artwork on which the chosen words stand.
+private struct WordsPicture: View {
+    let verse: Bool, empty: Bool
+    @Environment(AppModel.self) private var app
+    @State private var image: UIImage?
+    @State private var shown = ""
+    @State private var failed = false
+    var body: some View {
+        let l = app.language, job = app.order.previewJob, id = job.map { $0.key + app.shop.wordsLook($0.art, l).tag } ?? ""
+        ZStack {
+            Color.paper
+            if let image { Image(uiImage: image).resizable().scaledToFill() }
+            if failed { note(app.order.sorry(l)) } else if shown != id { HStack(spacing: 10) { ProgressView().tint(Color.forest); if image == nil { Text(T.drawingArt[l]).plex(14, .bold).foregroundStyle(Color.ink) } }.padding(.horizontal, 14).padding(.vertical, 8).background(Color.surface.opacity(0.92), in: Capsule()) } else if empty { note(T.ownHere[l]) }
+        }
+        .aspectRatio(OrderModel.wordsShape, contentMode: .fit).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.softBorder, lineWidth: 1) }
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(T.phrasePreview[l])).accessibilityAddTraits(.isImage)
+        .task(id: id) {
+            failed = false; guard let job else { return }
+            do {
+                let s = try await app.studio.sheet(job), r = OrderModel.words(job.art, verse: verse, sheet: s.width, s.height)
+                let p = try await app.studio.region(job, x: r.x, y: r.y, width: r.width, height: r.height, scale: 1100 / r.width, look: app.shop.wordsLook(job.art, app.language))
+                if !Task.isCancelled, let c = p.cgImage { image = UIImage(cgImage: c); shown = id }
+            } catch { if !Task.isCancelled { await app.order.measure(); failed = true } }
+        }
+    }
+    private func note(_ t: String) -> some View { Text(t).plex(14, .bold).foregroundStyle(Color.ink).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 7).background(Color.surface.opacity(0.92), in: Capsule()) }
 }
 
 // MARK: 14 ornaments
@@ -193,17 +212,19 @@ struct OrnamentsPage: View {
 struct WallPage: View {
     @Environment(AppModel.self) private var app
     @State private var shelf: CGFloat = 330
-    @State private var own: UIImage?
+    @State private var own: WallPhoto?
+    /// Metres between the camera and the wall: with them the artwork gets its true size on the photo.
+    @State private var distance = 2.5
     @State private var asking = false
     @State private var camera = false
     @State private var item: PhotosPickerItem?
-    private static let sizes: [Paper] = [.a3, .salon, .majlis, .large, .wall]
+    private static let sizes: [Paper] = [.a4, .salon, .majlis, .large, .wall]
     var body: some View {
-        let l = app.language, o = app.order, now = o.paper, job = o.job(paper: now)
+        let l = app.language, o = app.order, list = WallPage.sizes.map { OrderModel.sized($0, o.art) }, now = list.first { $0.id == o.paper.id } ?? list[0], job = o.job(paper: now)
         GeometryReader { g in
             ZStack(alignment: .top) {
                 Color.page.ignoresSafeArea()
-                Group { if let own { OwnWall(photo: own, job: job, paper: now) } else { RoomPicture(job: job, room: OrderModel.room(o.art, now)) } }
+                Group { if let own { OwnWall(photo: own, job: job, paper: now, distance: distance) } else { RoomPicture(job: job, room: OrderModel.room(o.art, now)) } }
                     .frame(width: g.size.width, height: max(g.size.height + g.safeAreaInsets.top - shelf + 26, 260)).clipped().ignoresSafeArea(edges: .top)
                 VStack(spacing: 0) {
                     HStack {
@@ -214,11 +235,11 @@ struct WallPage: View {
                     Spacer(minLength: 0)
                     Shelf(ground: .page) { Fitting {
                         VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) { Heading(T.tryOnWall[l], 28); Para((own == nil ? T.wallText : T.dragHint)[l], 15.5, color: .ink) }
-                            ScrollViewReader { r in ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) { ForEach(WallPage.sizes) { p in size(p, on: p == now, l).id(p.id) } } }.onAppear { r.scrollTo(now.id, anchor: .center) } }.accessibilityElement(children: .contain).accessibilityLabel(Text(T.size[l]))
-                            if let c = o.check { Para(c.advice(now, l), 15, color: .ink) }
+                            VStack(alignment: .leading, spacing: 2) { Heading(T.tryOnWall[l], 28); Para((own != nil ? T.dragHint : now.id == "a4" ? T.deskText : T.wallText)[l], 15.5, color: .ink) }
+                            ScrollViewReader { r in ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) { ForEach(list) { p in size(p, on: p.id == now.id, l).id(p.id) } } }.onAppear { r.scrollTo(now.id, anchor: .center) } }.accessibilityElement(children: .contain).accessibilityLabel(Text(T.size[l]))
+                            if own != nil { howFar(l) } else if let c = o.check(for: now) { Para(c.advice(now, l), 15, color: .ink) }
                             VStack(spacing: 8) {
-                                BigButton(T.chooseSize[l]) { o.setPaper(now); app.go(o.next(after: .wall)) }.accessibilityIdentifier("next")
+                                BigButton(T.chooseSize(now.measure(l), l)) { o.setPaper(now); app.go(o.next(after: .wall)) }.accessibilityIdentifier("next")
                                 BigButton((own == nil ? T.photoWall : T.backToRoom)[l], .outline, icon: own == nil ? .cam : nil, size: 16, height: 50) { if own == nil { asking = true } else { own = nil } }
                             }
                         }
@@ -228,7 +249,10 @@ struct WallPage: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar).task(id: o.previewJob?.layoutKey) { await o.measure() }
+        .toolbar(.hidden, for: .navigationBar).task(id: (o.previewJob?.layoutKey ?? "") + now.id) { await o.measure() }
+        #if DEBUG
+        .onAppear { if let n = TestStart.photo, own == nil, let u = Rooms.file(n, "jpg"), let i = UIImage(contentsOfFile: u.path) { own = WallPhoto(image: i, lens: nil) } }
+        #endif
         .lowSheet($asking) {
             Heading(T.photoWall[l], 27)
             if Camera.isThere, Camera.isRefused {
@@ -237,21 +261,31 @@ struct WallPage: View {
             } else if Camera.isThere { BigButton(T.takePhoto[l], icon: .cam) { asking = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { camera = true } } }
             PhotosPicker(selection: $item, matching: .images) { Text(T.choosePhoto[l]).plex(17, .bold).foregroundStyle(Color.forest).frame(maxWidth: .infinity, minHeight: 54).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.forest, lineWidth: 1.5) } }
         }
-        .fullScreenCover(isPresented: $camera) { Camera { i in camera = false; if let i { own = i } }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $camera) { Camera { i, lens in camera = false; if let i { own = WallPhoto(image: i, lens: lens) } }.ignoresSafeArea() }
         .onChange(of: item) { _, i in guard let i else { return }; Task {
             // a photo of 48 million pixels would fill 200 MB; it is made smaller while it is read
             let file = try? app.temporary("wall"), d = try? await i.loadTransferable(type: Data.self)
-            let p = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            let p = await Task.detached(priority: .userInitiated) { () -> WallPhoto? in
                 guard let file, let d, (try? d.write(to: file)) != nil else { return nil }
                 defer { try? FileManager.default.removeItem(at: file) }
-                return Raster(file: file, longest: 2600)?.cgImage.map { UIImage(cgImage: $0) }
+                return Raster(file: file, longest: 2600)?.cgImage.map { WallPhoto(image: UIImage(cgImage: $0), lens: Raster.lens(file: file)) }
             }.value
             if let p { own = p } else { app.alert = .message(FileProblem.damaged.text(app.language)) }
             asking = false; item = nil
         } }
     }
+    private func howFar(_ l: Language) -> some View {
+        HStack(spacing: 8) {
+            Text(T.howFar[l]).plex(15, .bold).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            step("−", T.nearer[l], -0.5); Text(T.metres(distance, l)).plex(16, .bold).foregroundStyle(Color.ink).frame(minWidth: 52); step("+", T.farther[l], 0.5)
+        }
+    }
+    private func step(_ sign: String, _ label: String, _ by: Double) -> some View {
+        let next = distance + by, can = WallPhoto.distances.contains(next)
+        return Button { distance = next } label: { Text(sign).plex(22, .bold).foregroundStyle(can ? Color.forest : Color.muted).frame(width: 46, height: 46).background(Color.surface, in: Circle()).overlay { Circle().strokeBorder(Color.softBorder, lineWidth: 1.5) } }.buttonStyle(Pressed()).disabled(!can).accessibilityLabel(Text(label)).accessibilityIdentifier(by < 0 ? "nearer" : "farther")
+    }
     private func size(_ p: Paper, on: Bool, _ l: Language) -> some View {
-        Button { app.order.setPaper(p) } label: { VStack(spacing: 1) { Text(p.title(l)).plex(14.5, .bold).environment(\.layoutDirection, .leftToRight); Text(p.place[l]).plex(13) }.lineLimit(1).foregroundStyle(on ? Color.light : Color.ink).padding(.horizontal, 9).frame(minWidth: 72, minHeight: 58).background(on ? Color.forest : Color.surface, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color.forest : Color.softBorder, lineWidth: 1.5) } }
+        Button { app.order.setPaper(p) } label: { VStack(spacing: 1) { Text(p.title).plex(14.5, .bold).environment(\.layoutDirection, .leftToRight); Text(p.place[l]).plex(13) }.lineLimit(1).foregroundStyle(on ? Color.light : Color.ink).padding(.horizontal, 9).frame(minWidth: 72, minHeight: 58).background(on ? Color.forest : Color.surface, in: RoundedRectangle(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color.forest : Color.softBorder, lineWidth: 1.5) } }
             .buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("size-\(p.id)")
     }
 }
@@ -284,25 +318,29 @@ enum Rooms {
         return r.hang(art, in: p, light: l).cgImage.map { UIImage(cgImage: $0) }
     }
 }
-/// The user's own wall: the sheet follows the fingers.
+/// A photo of the user's wall. `lens`: focal length of the camera as on 35 mm film.
+struct WallPhoto { let image: UIImage, lens: Double?; static let distances = 1.0...10.0 }
+/// The user's own wall: the artwork hangs there in the size that is chosen below, with its measures on two edges. It is moved with a finger; only the size and the distance make it larger or smaller.
 private struct OwnWall: View {
-    let photo: UIImage, job: ArtJob?, paper: Paper
+    let photo: WallPhoto, job: ArtJob?, paper: Paper, distance: Double
     @Environment(AppModel.self) private var app
     @State private var place = CGSize.zero
-    @State private var width: CGFloat = 150
     @GestureState private var move = CGSize.zero
-    @GestureState private var grow: CGFloat = 1
     var body: some View {
-        let wide = job?.wall == true, w = min(max(width * grow, 50), 700)
-        ZStack {
-            Image(uiImage: photo).resizable().scaledToFill().accessibilityHidden(true)
-            ArtPicture(job, sample: nil, longest: 1400, label: T.preview[app.language]).frame(width: w, height: wide ? w / 1.5 : w / 0.7).padding(w * 0.022).background(Color.wood).shadow(color: .black.opacity(0.45), radius: 10, y: 8)
-                .offset(x: place.width + move.width, y: place.height + move.height)
-                .gesture(DragGesture().updating($move) { v, s, _ in s = v.translation }.onEnded { v in place.width += v.translation.width; place.height += v.translation.height }
-                    .simultaneously(with: MagnifyGesture().updating($grow) { v, s, _ in s = v.magnification }.onEnded { v in width = min(max(width * v.magnification, 50), 700) }))
+        GeometryReader { g in
+            let k = TrueSize.pointsPerMetre(photo: photo.image.size.width, photo.image.size.height, view: g.size.width, g.size.height, metres: distance, lens: photo.lens), w = max(paper.width / 1000 * k, 12), h = w * paper.height / paper.width
+            ZStack {
+                Image(uiImage: photo.image).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped().accessibilityHidden(true)
+                ArtPicture(job, sample: nil, longest: 1400, label: T.preview[app.language]).frame(width: w, height: h).padding(max(w * 0.022, 1)).background(Color.wood).shadow(color: .black.opacity(0.45), radius: 10, y: 8)
+                    .overlay(alignment: .top) { measure(paper.width).offset(y: -11) }
+                    .overlay(alignment: .leading) { measure(paper.height).rotationEffect(.degrees(-90)).frame(width: 22).offset(x: -11) }
+                    .offset(x: place.width + move.width, y: place.height + move.height)
+                    .gesture(DragGesture().updating($move) { v, s, _ in s = v.translation }.onEnded { v in place.width += v.translation.width; place.height += v.translation.height })
+            }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
+    private func measure(_ mm: Double) -> some View { Text(T.centimetres(mm, app.language)).plex(12.5, .bold).foregroundStyle(Color.ink).padding(.horizontal, 8).frame(height: 22).background(Color.surface, in: Capsule()).fixedSize() }
 }
 
 // MARK: 16 the last look
@@ -321,8 +359,8 @@ struct CheckPage: View {
             }
             .frame(height: 262).padding(.horizontal, -22)
             VStack(alignment: .leading, spacing: 6) {
-                Para(p.id == "wall" ? T.realSizeNamed(p.title(l), l) : p.width < 400 ? T.realSizeNamed(p.title(l), l) : T.realSize("\u{2066}" + p.title(l) + "\u{2069}", l), 15, color: .ink)
-                if let c = o.check { CheckLine(c.line(p, l)) }
+                Para(T.realSize(p.measure(l), l), 15, color: .ink)
+                if let c = o.check(for: p) { CheckLine(c.line(p, l)) }
                 CheckLine((DaughterRule.hasTwoCopies(f, app: l) ? T.allInPlaceMajlis : T.allInPlace)[l])
                 LeftOff(); Waiting(count: f.waitingNames)
                 VStack(spacing: 0) {
@@ -341,7 +379,7 @@ struct CheckPage: View {
         guard size.width > 0 else { return }
         failed = false; guard let job else { failed = true; return }
         await app.order.measure(); guard let s = try? await app.studio.sheet(job) else { failed = !Task.isCancelled; return }
-        let spot = app.order.closest(in: s) ?? s.spots.first, page = PrintPage(p, mural: job.wall), scale = Double(UIScreen.main.scale), k = page.picture(sheet: s.width, s.height).width / s.width
+        let spot = app.order.closest(in: s) ?? s.spots.first, page = PrintPage(p), scale = Double(UIScreen.main.scale), k = page.picture(sheet: s.width, s.height).width / s.width
         let w = TrueSize.window(width: size.width, height: size.height, pointsPerMM: TrueSize.pointsPerMM(screenScale: scale), paperScale: k, around: spot.map { ($0.x, $0.y) } ?? (s.width / 2, s.height / 2), sheet: s.width, s.height)
         let r = try? await app.studio.region(job, x: w.x, y: w.y, width: w.width, height: w.height, scale: size.width * scale / w.width, look: app.shop.look(job.art, app.language))
         if Task.isCancelled { return }
@@ -378,10 +416,10 @@ struct BuyPage: View {
                 if shop.owns(a.id) { BigButton(T.buyToFiles[l], .gold) { done(a.id) }.accessibilityIdentifier("open-files") } else {
                     Beside(alignment: .firstTextBaseline) { Text(T.buyOnce[l]).plex(14.5).foregroundStyle(Color(hex: 0xD5DDD6)); Spacer(minLength: 4); Text(shop.price(a.id) ?? "").plex(26, .bold).foregroundStyle(Color.light) }
                     if shop.lacksPrice(a.id) { Para(T.pricesMissing[l], 14.5, color: .gold, side: .middle); BigButton(T.retry[l], .gold) { Task { await shop.loadPrices() } } } else {
-                        BigButton(T.buyButton[l], .gold, enabled: shop.price(a.id) != nil, busy: shop.busy) { Task { if await shop.buy(Shop.product(a.id)) { done(a.id) } } }.accessibilityIdentifier("buy")
+                        BigButton(T.buyButton[l], .gold, enabled: shop.price(a.id) != nil, busy: shop.buying == Shop.product(a.id)) { Task { if await shop.buy(Shop.product(a.id)) { done(a.id) } } }.waiting(shop, Shop.product(a.id)).accessibilityIdentifier("buy")
                     }
                     Beside {
-                        if let p = shop.allPrice { Button { Task { if await shop.buy(Shop.allProduct) { done(a.id) } } } label: { Text(T.allSix(p, l)).plex(14.5).underline().foregroundStyle(pale).multilineTextAlignment(.leading).frame(minHeight: 44) }.disabled(shop.busy).accessibilityIdentifier("buy-all") }
+                        if let p = shop.allPrice { Button { Task { if await shop.buy(Shop.allProduct) { done(a.id) } } } label: { HStack(spacing: 8) { if shop.buying == Shop.allProduct { ProgressView().tint(Color.gold) }; Text(T.allSix(p, l)).plex(14.5).underline().foregroundStyle(pale).multilineTextAlignment(.leading) }.frame(minHeight: 44) }.waiting(shop, Shop.allProduct).accessibilityIdentifier("buy-all") }
                         Spacer(minLength: 4)
                         Button { Task { await shop.restore() } } label: { Text(T.restoreShort[l]).plex(14.5).foregroundStyle(Color(hex: 0xC9D2CA)).frame(minHeight: 44) }.disabled(shop.busy).accessibilityIdentifier("restore")
                     }

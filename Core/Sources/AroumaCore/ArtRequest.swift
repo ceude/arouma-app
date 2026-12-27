@@ -123,7 +123,7 @@ public struct ArtRequest: Sendable {
         switch f.phrase.kind {
         case .dua: dua = f.phrase.text?.arabic ?? ""
         case .hadith: dua = f.phrase.text.map { "\($0.arabic) (\($0.source))" } ?? ""                    // a hadith never stands without its source
-        case .poem: dua = Phrase.poemLine(f.phrase.first, f.phrase.second); let p = Letters.clean(f.phrase.poet); if !dua.isEmpty, !p.isEmpty { dua += " (\(p))" }
+        case .poem: dua = Phrase.poemLine(f.phrase.first, f.phrase.second)
         case .verse: verse = f.phrase.text?.arabic ?? ""; source = f.phrase.text?.source ?? ""            // on the palm at the top, on the others where the prayer would stand
         case .none: break
         }

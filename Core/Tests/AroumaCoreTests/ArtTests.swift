@@ -34,9 +34,8 @@ final class ArtTests: XCTestCase {
         func wishes(_ p: Phrase, _ art: ArtID = .mahtut) throws -> (dua: String, verse: String, source: String) { var e = FamilyEditor(t); e.setPhrase(p); let w = try json(ArtRequest(e.family, art: art, app: .tr)).wishes; return (w["dua"] as! String, w["verse"] as! String, w["verse_source"] as! String) }
         let h = PhraseTexts.hadiths[0], v = PhraseTexts.verses[0]; func eastern(_ s: String) -> String { var o = s; for (i, d) in "٠١٢٣٤٥٦٧٨٩".enumerated() { o = o.replacingOccurrences(of: String(i), with: String(d)) }; return o }
         var w = try wishes(Phrase(kind: .hadith, id: h.id)); XCTAssertEqual(w.dua, eastern("\(h.arabic) (\(h.source))")); XCTAssertFalse(h.source.isEmpty); XCTAssertEqual(w.verse, "")
-        w = try wishes(Phrase(kind: .poem, first: "أول", second: "ثان", poet: "شاعر")); XCTAssertEqual(w.dua, "أول * ثان (شاعر)")
         w = try wishes(Phrase(kind: .poem, first: "أول", second: "ثان")); XCTAssertEqual(w.dua, "أول * ثان")
-        w = try wishes(Phrase(kind: .poem, poet: "شاعر")); XCTAssertEqual(w.dua, "")
+        w = try wishes(Phrase(kind: .poem, first: "أول")); XCTAssertEqual(w.dua, "أول"); w = try wishes(Phrase(kind: .poem)); XCTAssertEqual(w.dua, "")
         w = try wishes(Phrase(kind: .verse, id: v.id)); XCTAssertEqual(w.dua, ""); XCTAssertEqual(w.verse, v.arabic); XCTAssertEqual(w.source, eastern(v.source)); XCTAssertTrue(w.source.contains("٧٤"))
         w = try wishes(Phrase(kind: .none)); XCTAssertEqual(w.dua + w.verse + w.source, "")
         // the palm keeps its own line of poetry at the top until a Quran verse takes the place
@@ -66,9 +65,15 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(c.smallestID, 2); XCTAssertEqual(c.line(.majlis, .ar), "أصغر اسم نحو 5 ملم، ويُقرأ من متر ونصف."); XCTAssertEqual(c.line(.majlis, .tr), "En küçük isim yaklaşık 5 mm, bir buçuk metreden okunur."); XCTAssertEqual(c.distance(.salon), 1); XCTAssertEqual(c.distance(.a3), 0); XCTAssertEqual(c.verdict(.majlis), .good); XCTAssertNil(c.largerAdvice(.ar))
         XCTAssertThrowsError(try PrintCheck(layout: "{}", art: .najd, script: .arab)); XCTAssertThrowsError(try PrintCheck(layout: "x", names: "y", art: .sadu, script: .arab)); XCTAssertNoThrow(try PrintCheck(layout: "{}", names: "[{\"id\":3,\"x\":1,\"y\":1,\"w\":30,\"h\":9,\"ang\":0}]", art: .sadu, script: .arab))
     }
-    func testManyNamesNeedLargerPaper() { let c = PrintCheck(smallest: 2.2, usual: 3); XCTAssertEqual(c.verdict(.majlis), .near); XCTAssertNotNil(c.largerAdvice(.tr)); XCTAssertEqual(c.verdict(.a3), .tooSmall); XCTAssertEqual(c.best, .large); XCTAssertTrue(c.advice(.a3, .ar).contains("100 × 140")); for p in Paper.all { for l in Language.allCases { XCTAssertFalse(c.advice(p, l).isEmpty); XCTAssertFalse(p.title(l).isEmpty) } } }
+    func testManyNamesNeedLargerPaper() { let c = PrintCheck(smallest: 2.2, usual: 3); XCTAssertEqual(c.verdict(.majlis), .near); XCTAssertNotNil(c.largerAdvice(.tr)); XCTAssertEqual(c.verdict(.a3), .tooSmall); XCTAssertEqual(c.best, .large); XCTAssertTrue(c.advice(.a3, .ar).contains("100 × 140")); for p in Paper.all { for l in Language.allCases { XCTAssertFalse(c.advice(p, l).isEmpty); XCTAssertTrue(p.measure(l).contains(p.title)) } } }
+    /// Every size is named by its measures, the wall too.
+    func testSizesAreMeasures() {
+        XCTAssertEqual(Paper.wall.measure(.tr), "\u{2066}140 × 200\u{2069} cm"); XCTAssertEqual(Paper.mural.title, "300 × 200"); XCTAssertEqual(Paper.a4.measure(.ar), "A4"); XCTAssertEqual(Paper.salon.measure(.ar), "\u{2066}50 × 70\u{2069} سم")
+        // the wide form is measured on a sheet of its own
+        let l = "{\"people\":[{\"id\":1,\"kind\":\"med\",\"em\":10}]}", c = try! PrintCheck(layout: l, art: .mahtut, script: .arab, sheet: (1500, 1000)); XCTAssertEqual(c.letter(.mural), 11.4, accuracy: 0.01)
+    }
     func testDistanceWords() { XCTAssertEqual(PrintCheck.distanceText(1, .ar), "من مترٍ واحد"); XCTAssertEqual(PrintCheck.distanceText(2, .ar), "من مترين"); XCTAssertEqual(PrintCheck.distanceText(3, .ar), "من ثلاثة أمتار"); XCTAssertEqual(PrintCheck.distanceText(3, .tr), "üç metreden"); XCTAssertEqual(PrintCheck.distanceText(1, .en), "from one metre") }
-    func testPrintShopMessage() { let o = PrintOrder(); XCTAssertTrue(o.message(.ar).contains("عرض 70 سم وارتفاع 100 سم")); XCTAssertTrue(o.message(.tr).contains("eni 70 cm, boyu 100 cm")); XCTAssertTrue(o.message(.en).contains("70 cm wide")); XCTAssertTrue(PrintOrder(paper: .wall, wallSize: (320, 180)).message(.ar).contains("عرض 320")); XCTAssertTrue(PrintOrder(paper: .a3, copies: 3).message(.ar).contains("3 نسخ")) }
+    func testPrintShopMessage() { let o = PrintOrder(); XCTAssertTrue(o.message(.ar).contains("عرض 70 سم وارتفاع 100 سم")); XCTAssertTrue(o.message(.tr).contains("eni 70 cm, boyu 100 cm")); XCTAssertTrue(o.message(.en).contains("70 cm wide")); XCTAssertTrue(PrintOrder(paper: .mural).message(.ar).contains("عرض 300")); XCTAssertTrue(PrintOrder(paper: .a3, copies: 3).message(.ar).contains("3 نسخ")) }
     // MARK: shop
     func testShop() {
         XCTAssertEqual(Shop.products.count, 7); XCTAssertEqual(Set(Shop.products).count, 7); XCTAssertEqual(Shop.art(of: Shop.product(.layl)), .layl); XCTAssertNil(Shop.art(of: Shop.allProduct))

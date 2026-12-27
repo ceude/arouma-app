@@ -281,17 +281,14 @@ enum T {
     static let phraseTitle = t("ماذا يُكتب مع الشجرة؟", "Ağaçla birlikte ne yazılsın?", "What should be written with the tree?")
     static let phrasePreview = t("معاينة العبارة أسفل اللوحة", "Tablonun altındaki yazının önizlemesi", "Preview of the words below the artwork")
     static let phraseKind = t("نوع العبارة", "Söz türü", "Kind of words")
-    static let phraseVerseNote = t("نصوص الأدعية ثابتة لا تُعدَّل. ولكتابة كلامٍ من عندكم اختاروا «شعر».", "Dua tabloya Arapça yazılır, değiştirilemez. Kendi sözünüzü yazmak için “Şiir”i seçin.", "Only the Arabic is written on the artwork. Verses keep the spelling of the Mushaf, stand with their source and cannot be changed.")
-    static let phraseVerseNote2 = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، ومعها مصدرها، ولا يمكن تعديلها.", "Tabloya yalnız Arapçası yazılır, kaynağı yanında durur, değiştirilemez.", "Only the Arabic is written on the artwork, with its source, and it cannot be changed.")
+    static let phraseVerseNote = t("نصوص الأدعية ثابتة لا تُعدَّل. ولكتابة كلامٍ من عندكم اختاروا «نص خاص».", "Dua tabloya Arapça yazılır, değiştirilemez. Kendi sözünüzü yazmak için “Özel”i seçin.", "The prayer is written in Arabic and cannot be changed. To write words of your own, choose “Your own”.")
+    static let phraseVerseNote2 = t("للآيات حرمتها: تُكتب بالرسم العثماني كما في المصحف، ومعها مصدرها، ولا يمكن تعديلها. نرجو تعليق اللوحة في مكانٍ لائق.", "Tabloya yalnız Arapçası yazılır, kaynağı yanında durur, değiştirilemez. Lütfen tabloyu saygın bir yere asın.", "Only the Arabic is written on the artwork, with its source, and it cannot be changed. Please hang it in a respectful place.")
     static let phraseHadithNote = t("يُكتب مصدر الحديث معه دائمًا.", "Hadisin yanına kaynağı da yazılır. Tabloya yalnız Arapçası yazılır.", "The source is always written beside the hadith. Only the Arabic is written on the artwork.")
     static let phraseNone = t("تبقى الشجرة واسم العائلة. ويمكنكم إخفاء التاريخ والعدد في الخطوة التالية.", "Yalnız ağaç ve aile adı kalır. Tarihi ve sayıyı da bir sonraki adımda kapatabilirsiniz.", "Only the tree and the family name remain. You can also hide the date and the number in the next step.")
-    static let verseHere = t("هنا تُكتب الآية", "Ayet buraya yazılır", "The verse is written here")
-    static let poemHere = t("يظهر بيتكم هنا", "Şiiriniz burada görünür", "Your verse appears here")
-    static let poemFirst = t("بيت الشعر", "Şiir", "Line of poetry")
-    static let poemFirstHint = t("اكتبوا البيت كما تحفظونه", "Bildiğiniz gibi yazın", "Write it as you know it")
-    static let poemSecond = t("الشطر الثاني", "İkinci mısra", "Second half")
-    static let poet = t("اسم الشاعر", "Şairin adı", "Name of the poet")
-    static let poetHint = t("يُكتب بعد البيت", "Şiirin yanına yazılır", "Written after the line")
+    static let ownHere = t("يظهر نصكم هنا", "Yazınız burada görünür", "Your words appear here")
+    static let ownFirst = t("السطر الأول", "Birinci satır", "First line")
+    static let ownFirstHint = t("بيت شعر أو حكمة أو كلام من عندكم", "Bir söz, bir beyit ya da kendi cümleniz", "A saying, a line of poetry, your own words")
+    static let ownSecond = t("السطر الثاني (اختياري)", "İkinci satır (isteğe bağlı)", "Second line (optional)")
 
     // ornaments
     static let ornamentsTitle = t("زيّنها كما تحب", "Süslemeleri seçin", "Ornament it as you like")
@@ -304,21 +301,28 @@ enum T {
     static let tryOnWall = t("جرّبها على جدارك", "Duvarınızda deneyin", "Try it on your wall")
     static let wallPicture = t("اللوحة معلّقة في صدر المجلس", "Tablo oturma odasının baş köşesinde", "The artwork hanging in the majlis")
     static let wallText = t("علّقها في صدر المجلس، أعلى من مستوى الجلوس.", "Baş köşeye, oturma hizasının üstüne asın.", "Hang it on the best wall, above the height of the seats.")
+    static let deskText = t("ضعها على المكتب أو على رفّ.", "Masanıza ya da bir rafa koyun.", "Stand it on your desk or on a shelf.")
     static let size = t("المقاس", "Ölçü", "Size")
-    static let chooseSize = t("اختر هذا المقاس", "Bu ölçüyü seç", "Choose this size")
+    static func chooseSize(_ p: String, _ l: Language) -> String { t("المتابعة بمقاس \(p)", "\(p) ile devam et", "Continue with \(p)")[l] }
     static let photoWall = t("صوّر جدارك", "Duvarınızın fotoğrafını çekin", "Photograph your wall")
     static let takePhoto = t("التقط صورة", "Fotoğraf çek", "Take a photo")
     static let choosePhoto = t("اختر من الصور", "Fotoğraflardan seç", "Choose from your photos")
     static let backToRoom = t("ارجع إلى صورة المجلس", "Oda görseline dön", "Back to the room picture")
-    static let dragHint = t("حرّك اللوحة بإصبعك، وكبّرها أو صغّرها بإصبعين.", "Tabloyu parmağınızla taşıyın, iki parmakla büyütüp küçültün.", "Move the artwork with one finger, and use two to resize it.")
+    static let dragHint = t("حرّك اللوحة بإصبعك. ويُحسب حجمها على الصورة من بُعدك عن الجدار.", "Tabloyu parmağınızla taşıyın. Duvardaki boyu, çektiğiniz uzaklığa göre hesaplanır.", "Move the artwork with your finger. Its size on the wall follows from how far away you stood.")
+    static let howFar = t("كم كان بُعدك عن الجدار؟", "Duvara ne kadar uzaktınız?", "How far were you from the wall?")
+    /// «100 سم»
+    static func centimetres(_ mm: Double, _ l: Language) -> String { "\(Int((mm / 10).rounded())) " + (l == .ar ? "سم" : "cm") }
+    static let nearer = t("أقرب", "Daha yakın", "Nearer")
+    static let farther = t("أبعد", "Daha uzak", "Farther")
+    /// «2.5 م»
+    static func metres(_ m: Double, _ l: Language) -> String { let n = m == m.rounded() ? String(Int(m)) : String(format: "%.1f", m); return "\u{2066}" + (l == .tr ? n.replacingOccurrences(of: ".", with: ",") : n) + "\u{2069} " + (l == .ar ? "م" : "m") }
     static let cameraNoAccess = t("اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال.", "Telefon ayarlarından kameraya izin verin.", "Allow the camera in the phone’s settings.")
     static let orChoosePhoto = t("أو اختر صورة لجدارك من صورك.", "Ya da fotoğraflarınızdan bir duvar seçin.", "Or choose a picture of your wall from your photos.")
 
     // check
     static let checkTitle = t("نظرة أخيرة قبل الطباعة", "Baskıdan önce son bakış", "One last look before printing")
     static let checkPicture = t("قطعة من اللوحة بحجمها الحقيقي على الورق", "Tablodan gerçek boyutunda bir parça", "A piece of the artwork in its true size on paper")
-    static func realSize(_ p: String, _ l: Language) -> String { t("هكذا تُطبع بالحجم الحقيقي على مقاس \(p) سم.", "Kâğıtta gerçek boyu bu. Ölçü: \(p) cm.", "This is its true size when printed at \(p) cm.")[l] }
-    static func realSizeNamed(_ p: String, _ l: Language) -> String { t("هكذا تُطبع بالحجم الحقيقي على مقاس \(p).", "Kâğıtta gerçek boyu bu. Ölçü: \(p).", "This is its true size when printed at \(p).")[l] }
+    static func realSize(_ p: String, _ l: Language) -> String { t("هكذا تُطبع بالحجم الحقيقي على مقاس \(p).", "Kâğıtta gerçek boyu bu. Ölçü: \(p).", "This is its true size when printed at \(p).")[l] }
     static let allInPlaceMajlis = t("نسخة المجلس: كل اسم في مكانه، بلا تداخل.", "Her isim yerinde, hiçbiri üst üste binmiyor.", "Every name in its place, none overlapping.")
     static let allInPlace = t("كل اسم في مكانه، بلا تداخل.", "Her isim yerinde, hiçbiri üst üste binmiyor.", "Every name in its place, none overlapping.")
     static let checkNames = t("راجع الأسماء فرعًا فرعًا", "İsimlere dal dal bakın", "Check the names branch by branch")
@@ -365,9 +369,7 @@ enum T {
     static let copyMajlisText = t("أسماء البنات فيها كما اخترتم.", "", "")
     static let copyHomeText = t("فيها كل الأسماء، بنين وبنات.", "", "")
     static let filePrint = t("ملف المطبعة", "Matbaa dosyası", "Print file")
-    static func filePrintText(_ p: String, _ l: Language) -> String { t("مقاس \(p) سم وكل المقاسات، PDF", "\(p) cm ve bütün ölçüler, PDF", "\(p) cm and every size, PDF")[l] }
-    static let filePrintTextWall = t("جدارية وكل المقاسات، PDF", "Duvar ve bütün ölçüler, PDF", "Wall size and every other size, PDF")
-    static func filePrintTextSmall(_ p: String, _ l: Language) -> String { t("مقاس \(p) وكل المقاسات، PDF", "\(p) ve bütün ölçüler, PDF", "\(p) and every other size, PDF")[l] }
+    static func filePrintText(_ p: String, _ l: Language) -> String { t("مقاس \(p) وكل المقاسات، PDF", "\(p) ve bütün ölçüler, PDF", "\(p) and every size, PDF")[l] }
     static let fileSmall = t("مقاسات صغيرة", "Küçük ölçüler", "Small sizes")
     static let fileSmallText = t("تُطبع في البيت أو المكتب: A4 وA3", "A4 ve A3, evde ya da ofiste basılır", "A4 and A3, to print at home or at the office")
     static let fileChat = t("صورة للواتساب", "WhatsApp görseli", "Picture for WhatsApp")

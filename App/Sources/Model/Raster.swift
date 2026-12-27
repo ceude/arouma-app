@@ -58,6 +58,8 @@ extension Raster {
             guard let i = CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary) else { return nil }; self.init(i)
         } else { guard let i = CGImageSourceCreateImageAtIndex(s, 0, nil) else { return nil }; self.init(i) }
     }
+    /// Focal length of the camera that took the picture, as on 35 mm film.
+    static func lens(file u: URL) -> Double? { CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] }.flatMap(TrueSize.lens) }
     func writeJPEG(quality: Double, to u: URL) throws {
         guard let i = cgImage, let d = CGImageDestinationCreateWithURL(u as CFURL, "public.jpeg" as CFString, 1, nil) else { throw ArtProblem.engine("jpeg") }
         CGImageDestinationAddImage(d, i, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
@@ -65,7 +67,7 @@ extension Raster {
     }
 }
 #else
-extension Raster { func writeJPEG(quality: Double, to u: URL) throws { throw ArtProblem.noEngine } }
+extension Raster { static func lens(file u: URL) -> Double? { nil }; func writeJPEG(quality: Double, to u: URL) throws { throw ArtProblem.noEngine } }
 #endif
 
 /// One of the approved room pictures: where the sheet hangs in it and how the light falls there.

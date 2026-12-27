@@ -57,7 +57,9 @@ final class WalkTests: XCTestCase {
         at(a, "search").tap(); write(a, "search-field", w[4]); look(l + "-09-search"); at(a, "hit").tap(); look(l + "-10-card")
         at(a, "page").tap(); look(l + "-11-person"); at(a, "edit").tap(); look(l + "-12-edit"); at(a, "back").tap(); at(a, "back").tap()
         at(a, "names").tap(); look(l + "-13-names"); at(a, "back").tap()
-        at(a, "tab1").tap(); look(l + "-14-artworks"); at(a, "art-layl").tap(); look(l + "-15-artwork"); at(a, "choose-art").tap(); look(l + "-16-words")
+        at(a, "tab1").tap(); look(l + "-14-artworks"); at(a, "art-layl").tap(); look(l + "-15-artwork"); at(a, "choose-art").tap(); Thread.sleep(forTimeInterval: 12); look(l + "-16-words")
+        // words of one's own: two lines, seen on the family's own artwork
+        at(a, "phrase-poem").tap(); XCTAssertFalse(a.textFields["poet"].exists); write(a, "own-first", l == "ar" ? "نحن عائلة واحدة" : "Biz bir aileyiz"); a.typeText("\n"); Thread.sleep(forTimeInterval: 14); look(l + "-16b-own-words")
         at(a, "next").tap(); Thread.sleep(forTimeInterval: 25); look(l + "-17-ornaments"); at(a, "next").tap(); Thread.sleep(forTimeInterval: 8); look(l + "-18-wall"); at(a, "next").tap(); Thread.sleep(forTimeInterval: 8); look(l + "-19-check"); at(a, "next").tap(); look(l + "-20-price")
         XCTAssertTrue(at(a, "buy").exists)
     }

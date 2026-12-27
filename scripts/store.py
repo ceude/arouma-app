@@ -112,8 +112,15 @@ def fill(bundle, path):
         def show():
             sets = [d["id"] for d in ask.all("appStoreVersionLocalizations/%s/appScreenshotSets" % page[l]) if d["attributes"]["screenshotDisplayType"] == "APP_IPHONE_67"]
             s = sets[0] if sets else ask.add("appScreenshotSets", {"screenshotDisplayType": "APP_IPHONE_67"}, {"appStoreVersionLocalization": one("appStoreVersionLocalizations", page[l])})["id"]
-            have = {d["attributes"]["fileName"] for d in ask.all("appScreenshotSets/%s/appScreenshots" % s)}; new = [f for f in files if os.path.basename(f) not in have]
-            for f in new: ask.upload("appScreenshots", {"appScreenshotSet": one("appScreenshotSets", s)}, f)
+            have = {d["attributes"]["fileName"]: d for d in ask.all("appScreenshotSets/%s/appScreenshots" % s)}; new = []
+            for f in files:
+                n = os.path.basename(f); old = have.get(n)
+                if old and old["attributes"].get("sourceFileChecksum") == hashlib.md5(open(f, "rb").read()).hexdigest(): continue
+                if old: ask("appScreenshots/" + old["id"], method="DELETE")          # the same page, drawn anew
+                ask.upload("appScreenshots", {"appScreenshotSet": one("appScreenshotSets", s)}, f); new.append(n)
+            if new:
+                there = {d["attributes"]["fileName"]: d["id"] for d in ask.all("appScreenshotSets/%s/appScreenshots" % s)}
+                ask("appScreenshotSets/%s/relationships/appScreenshots" % s, {"data": [{"type": "appScreenshots", "id": there[os.path.basename(f)]} for f in files]}, "PATCH")
             return "%d new, %d there before" % (len(new), len(have))
         step("Pictures " + l, show)
 
@@ -176,9 +183,13 @@ def look(bundle, path):
             try: return f()
             except Refused as e: return str(e)[:80]
         i = d["id"]; shot = part(lambda: ask("v2/inAppPurchases/%s/appStoreReviewScreenshot" % i)["data"]["attributes"]["assetDeliveryState"]["state"])
-        price = part(lambda: len(ask.all("inAppPurchasePriceSchedules/%s/manualPrices" % i)))
+        def prices(which, lands):
+            r = ask("inAppPurchasePriceSchedules/%s/%s?filter[territory]=%s&include=inAppPurchasePricePoint,territory&limit=50" % (i, which, ",".join(lands)))
+            point = {x["id"]: x["attributes"]["customerPrice"] for x in r.get("included", []) if x["type"] == "inAppPurchasePricePoints"}
+            return " ".join("%s %s" % (x["relationships"]["territory"]["data"]["id"], point.get(x["relationships"]["inAppPurchasePricePoint"]["data"]["id"])) for x in r["data"])
+        price = part(lambda: prices("manualPrices", PRICES)) + " / of itself " + part(lambda: prices("automaticPrices", ["KWT", "QAT", "DEU"]))
         lands = part(lambda: ask("inAppPurchaseAvailabilities/%s/availableTerritories?limit=1" % i)["meta"]["paging"]["total"])
-        say(d["attributes"]["productId"], d["attributes"]["state"], "picture " + shot, "prices %s" % price, "countries %s" % lands, "languages %d" % len(ask.all("v2/inAppPurchases/%s/inAppPurchaseLocalizations" % i)))
+        say(d["attributes"]["productId"], d["attributes"]["state"], "picture " + shot, "prices " + price, "countries %s" % lands, "languages %d" % len(ask.all("v2/inAppPurchases/%s/inAppPurchaseLocalizations" % i)))
     for b in ask.all("builds?filter[app]=" + app): say("Build", b["attributes"]["version"], b["attributes"]["processingState"])
     for g in ask.all("apps/%s/betaGroups" % app): say("Group", g["attributes"]["name"], "internal" if g["attributes"]["isInternalGroup"] else "external", "testers %d" % len(ask.all("betaGroups/%s/betaTesters" % g["id"])))
 

@@ -32,8 +32,8 @@ struct OfferPage: View {
                 VStack(spacing: 8) {
                     Para(Shop.digitalOnly[l], 13.5, color: .light, side: .middle)
                     if let m = shop.message { Para(m[l], 15, color: .gold, weight: .bold, side: .middle) }
-                    if let p = shop.allPrice { BigButton(T.allSix(p, l), .gold, size: 18, busy: shop.busy) { buy(Shop.allProduct) }.accessibilityIdentifier("offer-all") }
-                    if let p = shop.price(art) { BigButton(T.offerOne(p, l), .outline, size: 16, height: 48, color: .gold, enabled: !failed.contains(art) && !shop.busy) { buy(Shop.product(art)) }.accessibilityIdentifier("offer-one") }
+                    if let p = shop.allPrice { BigButton(T.allSix(p, l), .gold, size: 18, busy: shop.buying == Shop.allProduct) { buy(Shop.allProduct) }.waiting(shop, Shop.allProduct).accessibilityIdentifier("offer-all") }
+                    if let p = shop.price(art) { BigButton(T.offerOne(p, l), .outline, size: 16, height: 48, color: .gold, enabled: !failed.contains(art), busy: shop.buying == Shop.product(art)) { buy(Shop.product(art)) }.waiting(shop, Shop.product(art)).accessibilityIdentifier("offer-one") }
                     BigButton((offer == .name ? T.offerLater : T.offerNotNow)[l], .plain, size: 16.5, height: 46, color: .light) { app.closeOffer() }.accessibilityIdentifier("offer-later")
                     Beside {
                         Text(T.buyOnce[l]).plex(13.5).foregroundStyle(Color(hex: 0xC9D2CA)); Spacer(minLength: 4)
@@ -59,7 +59,8 @@ struct OfferPage: View {
     private func buy(_ product: String) { let b = art; Task { if await app.shop.buy(product) { app.closeOffer(bought: b) } } }
     private func small(_ a: Artwork, _ l: Language) -> some View {
         Button { art = a.id } label: {
-            Image(app.sample(a.id)).resizable().aspectRatio(0.7, contentMode: .fit).padding(3).overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(art == a.id ? Color.gold : .clear, lineWidth: 2) }.contentShape(Rectangle())
+            // the family's own here too; its drawing is ready when the small picture is tapped
+            ArtPicture(app.offerJob(a.id), sample: app.sample(a.id), longest: OfferPage.pixels, lane: .back, showsProgress: false, label: T.artworkLabel(a.name, l)) { if $0 { failed.insert(a.id) } else { failed.remove(a.id) } }.aspectRatio(0.7, contentMode: .fit).padding(3).overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(art == a.id ? Color.gold : .clear, lineWidth: 2) }.contentShape(Rectangle())
         }
         .buttonStyle(Pressed()).disabled(app.shop.busy).accessibilityLabel(Text(T.artworkLabel(a.name, l))).accessibilityAddTraits(art == a.id ? .isSelected : []).accessibilityIdentifier("offer-\(a.id.rawValue)")
     }

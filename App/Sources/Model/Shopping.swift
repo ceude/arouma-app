@@ -25,6 +25,8 @@ protocol ShopBackend: Sendable {
     private(set) var prices: [String: Price] = [:]
     private(set) var purchased: Set<String> = []
     private(set) var busy = false
+    /// The product that is being bought: its button shows it, and no other.
+    private(set) var buying: String?
     private(set) var missing = false
     private var askedOnce = false
     /// The last answer that the user should read.
@@ -64,6 +66,8 @@ protocol ShopBackend: Sendable {
     func look(_ a: ArtID, _ l: Language) -> Look { owns(a) ? .clean : .marked(T.watermark[l], strength: 0.8) }
     /// The tree of the first page belongs to no artwork, yet it is drawn with the same hand: it is marked, more softly, until the first purchase.
     func treeLook(_ l: Language) -> Look { owned.isEmpty ? .marked(T.brand[l], strength: 0.5) : .clean }
+    /// The narrow piece on which the words are read: marked too, but softly enough to read them.
+    func wordsLook(_ a: ArtID, _ l: Language) -> Look { owns(a) ? .clean : .marked(T.watermark[l], strength: 0.25) }
     func price(_ a: ArtID) -> String? { prices[Shop.product(a)]?.text }
     var allPrice: String? { Shop.offersAll(purchased: purchased) ? prices[Shop.allProduct]?.text : nil }
     /// One price for the line «كل لوحة …»: only when all six cost the same.
@@ -72,7 +76,7 @@ protocol ShopBackend: Sendable {
     /// True when the product is now owned.
     @discardableResult func buy(_ id: String) async -> Bool {
         guard !busy else { return false }
-        busy = true; message = nil; defer { busy = false }
+        busy = true; buying = id; message = nil; defer { busy = false; buying = nil }
         do {
             switch try await backend.buy(id) {
             case .done: await refresh(); keep(purchased.union([id])); return true
@@ -91,10 +95,11 @@ protocol ShopBackend: Sendable {
 #if DEBUG
 /// A store in memory, for tests and for the pictures of the pages. Not part of the app in the store.
 actor PracticeShop: ShopBackend {
-    private var mine: Set<String>, back: Set<String> = [], silent = false, broken = false; private let answer: Purchase, fails: Bool
-    init(owned: Set<String> = [], answer: Purchase = .done, fails: Bool = false) { mine = owned; self.answer = answer; self.fails = fails }
+    private var mine: Set<String>, back: Set<String> = [], silent = false, broken = false; private let answer: Purchase, fails: Bool, pause: Double
+    /// `pause`: seconds until the store answers a purchase.
+    init(owned: Set<String> = [], answer: Purchase = .done, fails: Bool = false, pause: Double = 0) { mine = owned; self.answer = answer; self.fails = fails; self.pause = pause }
     func prices(_ ids: [String]) async throws -> [String: Price] { if fails { throw URLError(.notConnectedToInternet) }; return Dictionary(uniqueKeysWithValues: ids.map { ($0, $0 == Shop.allProduct ? Price(text: "\(Shop.launchPrices[0].all) ر.س", amount: Shop.launchPrices[0].all) : Price(text: "\(Shop.launchPrices[0].one) ر.س", amount: Shop.launchPrices[0].one)) }) }
-    func buy(_ id: String) async throws -> Purchase { if fails { throw URLError(.notConnectedToInternet) }; if answer == .done { mine.insert(id) }; return answer }
+    func buy(_ id: String) async throws -> Purchase { if pause > 0 { try? await Task.sleep(nanoseconds: UInt64(pause * 1e9)) }; if fails { throw URLError(.notConnectedToInternet) }; if answer == .done { mine.insert(id) }; return answer }
     func owned() async -> Set<String> { silent ? [] : mine }
     func givenBack(_ ids: Set<String>) async -> Set<String> { silent ? [] : back.intersection(ids) }
     /// What happens in the store itself: a refund, an approval by the parents, no answer, the user who breaks off.

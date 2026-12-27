@@ -76,18 +76,33 @@ import XCTest
         m.copy = .home; XCTAssertNil(m.ready(.page(.a4))); m.copy = .majlis
         a.edit { e in try e.add("ضاري", to: e.family.rootID!) }; XCTAssertNil(m.ready(.page(.a4)), "a new name makes the file old")
         let b4 = await m.make(.page(.a4)); XCTAssertNotNil(b4)
-        XCTAssertTrue(m.message(m.order(.majlis)).contains("70")); XCTAssertTrue(m.message(m.order(.wall)).contains("210"))
+        XCTAssertTrue(m.message(m.order(.majlis)).contains("70")); XCTAssertTrue(m.message(m.order(.wall)).contains("300"))
         // nothing without a purchase
         m.art = .layl; XCTAssertEqual(m.shownArt, .mahtut)
         let poor = newApp(); poor.adopt(Demo.family(.ar)); let no = await poor.files.make(.chat); XCTAssertNil(no)
     }
+    /// The piece on the page of the words shows them on every artwork.
+    func testWordsPicture() async throws {
+        for l in [Language.ar, .tr] {
+            let a = newApp(); a.setLanguage(l); a.adopt(Demo.family(l)); if l == .ar { a.edit { $0.setDaughters(.names) } }
+            let words: [(String, Phrase)] = [("dua", .standard), ("hadith", Phrase(kind: .hadith, id: Phrase.choices(.hadith)[1].id)), ("verse", Phrase(kind: .verse, id: Phrase.choices(.verse)[1].id))]
+            let own = Phrase(kind: .poem, first: "Kökümüz bir, dallarımız ayrı", second: "Hepimiz aynı çınarın yaprağıyız")
+            for art in ArtID.allCases { a.order.choose(art); for (n, p) in l == .ar ? words : [("own", own)] {
+                a.order.write(p); let j = try XCTUnwrap(a.order.previewJob), s = try await a.studio.sheet(j), r = OrderModel.words(art, verse: p.kind == .verse, sheet: s.width, s.height)
+                XCTAssertGreaterThanOrEqual(r.x, 0); XCTAssertGreaterThanOrEqual(r.y, 0); XCTAssertLessThanOrEqual(r.y + r.height, s.height)
+                if StudioTests.look != nil { keep(try await a.studio.region(j, x: r.x, y: r.y, width: r.width, height: r.height, scale: 700 / r.width, look: a.shop.wordsLook(art, l)), "words_\(l.rawValue)_\(art.rawValue)_\(n)") }
+                // the signs of the Mushaf, seen from close by
+                if StudioTests.look != nil, p.kind == .verse, art == .mahtut || art == .nakhla { keep(try await a.studio.region(j, x: r.x, y: r.y, width: r.width, height: r.height, scale: 6, look: .clean), "verse_close_\(art.rawValue)") }
+            } }
+        }
+    }
     func testRoomsAndWallpaper() async throws {
         let a = newApp(); a.adopt(Demo.family(.ar)); a.edit { $0.setDaughters(.names) }
-        let rooms = try Room.all(Data(contentsOf: sources.appendingPathComponent("Resources/Rooms/rooms.json"))); XCTAssertEqual(Set(rooms.keys), ["desk", "hall", "majlis", "large", "wall"])
+        let rooms = try Room.all(Data(contentsOf: sources.appendingPathComponent("Resources/Rooms/rooms.json"))); XCTAssertEqual(Set(rooms.keys), ["desk", "hall", "majlis", "large", "huge", "wall"])
         guard let d = StudioTests.look else { return }
         func ppm(_ n: String) throws -> Raster { let b = try [UInt8](Data(contentsOf: d.appendingPathComponent(n + ".ppm"))); let h = String(decoding: b.prefix(20), as: UTF8.self).split(separator: "\n"), wh = h[1].split(separator: " ").compactMap { Int($0) }; let off = h[0].count + h[1].count + h[2].count + 3; var r = Raster(width: wh[0], height: wh[1]); for i in 0..<wh[0] * wh[1] { for c in 0..<3 { r.pixels[i * 4 + c] = b[off + i * 3 + c] } }; return r }
         for (n, r) in rooms {
-            let art: ArtID = n == "hall" ? .najd : n == "large" ? .layl : n == "desk" ? .sadu : .mahtut
+            let art: ArtID = n == "hall" ? .najd : n == "large" || n == "huge" ? .layl : n == "desk" ? .sadu : .mahtut
             let j = a.order.job(art, paper: n == "wall" ? .wall : .majlis)!
             let whole = try await a.studio.whole(j, width: 1200, look: .clean), start = Date()
             keep(r.hang(whole, in: try ppm("in_" + n), light: try ppm("in_" + n + "_light")), "room_" + n); print("NOTE room", n, Date().timeIntervalSince(start))

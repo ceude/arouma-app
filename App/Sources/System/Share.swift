@@ -59,13 +59,14 @@ struct SwipeBack: UIViewControllerRepresentable {
 struct Camera: UIViewControllerRepresentable {
     static var isThere: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
     static var isRefused: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
-    let taken: (UIImage?) -> Void
+    /// The photo and the focal length of the camera as on 35 mm film.
+    let taken: (UIImage?, Double?) -> Void
     func makeCoordinator() -> Keeper { Keeper(taken) }
     func makeUIViewController(context: Context) -> UIImagePickerController { let c = UIImagePickerController(); c.sourceType = .camera; c.delegate = context.coordinator; return c }
     func updateUIViewController(_ c: UIImagePickerController, context: Context) {}
     final class Keeper: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let taken: (UIImage?) -> Void; init(_ t: @escaping (UIImage?) -> Void) { taken = t }
-        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) { taken(info[.originalImage] as? UIImage) }
-        func imagePickerControllerDidCancel(_ p: UIImagePickerController) { taken(nil) }
+        let taken: (UIImage?, Double?) -> Void; init(_ t: @escaping (UIImage?, Double?) -> Void) { taken = t }
+        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) { taken(info[.originalImage] as? UIImage, (info[.mediaMetadata] as? [String: Any]).flatMap(TrueSize.lens)) }
+        func imagePickerControllerDidCancel(_ p: UIImagePickerController) { taken(nil, nil) }
     }
 }

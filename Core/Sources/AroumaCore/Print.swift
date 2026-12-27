@@ -7,18 +7,22 @@ public struct Paper: Identifiable, Hashable, Sendable {
     public let width: Double, height: Double
     /// «للمجلس»
     public let place: Text3
-    public static let a4 = Paper(id: "a4", width: 210, height: 297, place: Text3(ar: "للتجربة", tr: "Deneme", en: "To try"))
-    public static let a3 = Paper(id: "a3", width: 297, height: 420, place: Text3(ar: "للمكتب", tr: "Masaya", en: "For a desk"))
+    public static let a4 = Paper(id: "a4", width: 210, height: 297, place: Text3(ar: "للمكتب", tr: "Masaya", en: "For a desk"))
+    public static let a3 = Paper(id: "a3", width: 297, height: 420, place: Text3(ar: "لجدارٍ صغير", tr: "Küçük duvar", en: "Small wall"))
     public static let salon = Paper(id: "50x70", width: 500, height: 700, place: Text3(ar: "للصالة", tr: "Salon", en: "Living room"))
     public static let majlis = Paper(id: "70x100", width: 700, height: 1000, place: Text3(ar: "للمجلس", tr: "Baş köşe", en: "For the majlis"))
     public static let large = Paper(id: "100x140", width: 1000, height: 1400, place: Text3(ar: "لمجلسٍ كبير", tr: "Büyük salon", en: "For a large majlis"))
-    /// «جدارية»: at least twice the size of the sheet; the real size is measured on the wall.
+    /// The largest sheet, for a whole wall.
     public static let wall = Paper(id: "wall", width: 1400, height: 2000, place: Text3(ar: "بعرض الجدار", tr: "Boydan boya", en: "Across the wall"))
+    /// The illuminated artwork has a wide form of its own for a whole wall.
+    public static let mural = Paper(id: "wall", width: 3000, height: 2000, place: wall.place)
     public static let all = [a4, a3, salon, majlis, large, wall]
     public static func of(_ id: String?) -> Paper { all.first { $0.id == id } ?? majlis }
 
-    /// «A3», «50 × 70», «جدارية»
-    public func title(_ l: Language) -> String { id == "wall" ? Text3(ar: "جدارية", tr: "Duvar", en: "Wall")[l] : id.count == 2 ? id.uppercased() : "\(Int(width / 10)) × \(Int(height / 10))" }
+    /// «A3», «50 × 70», «140 × 200»
+    public var title: String { id.count == 2 ? id.uppercased() : "\(Int(width / 10)) × \(Int(height / 10))" }
+    /// «A3», «50 × 70 سم», for a sentence.
+    public func measure(_ l: Language) -> String { id.count == 2 ? title : "\u{2066}\(title)\u{2069} " + (l == .ar ? "سم" : "cm") }
 }
 
 /// Can the names be read on paper? Measured on the placement the engine made for this family.
@@ -26,6 +30,8 @@ public struct PrintCheck: Sendable {
     public enum Verdict: Sendable { case good, near, tooSmall }
     /// Height of the smallest and of a usual name on the original sheet of 70 × 100 cm, in millimetres, as the eye sees it (without the space above and below the letters).
     public let smallest: Double, usual: Double
+    /// Millimetres of the sheet these were measured on.
+    let sheet: (width: Double, height: Double)
     /// Person with the smallest name (number of the engine).
     public let smallestID: Int?
 
@@ -35,8 +41,8 @@ public struct PrintCheck: Sendable {
     /// - Parameters:
     ///   - layout: result of `ar_layout_json`
     ///   - names: result of `ar_names_json`; needed for the woven artwork, which has no type size
-    public init(layout: String, names: String? = nil, art: ArtID, script: Script) throws {
-        var sizes: [(Double, Int)] = []; let b = PrintCheck.body(art, script)
+    public init(layout: String, names: String? = nil, art: ArtID, script: Script, sheet: (width: Double, height: Double) = (700, 1000)) throws {
+        self.sheet = sheet; var sizes: [(Double, Int)] = []; let b = PrintCheck.body(art, script)
         if let o = try? JSONSerialization.jsonObject(with: Data(layout.utf8)) as? [String: Any], let p = o["people"] as? [[String: Any]] {
             for x in p where (x["kind"] as? String) != "none" { if let e = PrintCheck.number(x["em"]) ?? PrintCheck.number(x["mem"]), e > 0 { sizes.append((e * b, (x["id"] as? NSNumber)?.intValue ?? -1)) } }
         }
@@ -49,13 +55,13 @@ public struct PrintCheck: Sendable {
         smallest = sizes[0].0; smallestID = sizes[0].1; usual = sizes[sizes.count / 2].0
     }
     /// From known sizes (previews, tests).
-    public init(smallest: Double, usual: Double) { self.smallest = smallest; self.usual = usual; smallestID = nil }
+    public init(smallest: Double, usual: Double) { self.smallest = smallest; self.usual = usual; smallestID = nil; sheet = (700, 1000) }
     private static func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
 
     /// How much larger than the original sheet the picture gets on this paper (nothing is cut off).
-    public static func scale(_ p: Paper) -> Double { min(p.width / 700, p.height / 1000) }
+    func scale(_ p: Paper) -> Double { min(p.width / sheet.width, p.height / sheet.height) }
     /// Smallest name on this paper in millimetres.
-    public func letter(_ p: Paper) -> Double { smallest * PrintCheck.scale(p) }
+    public func letter(_ p: Paper) -> Double { smallest * scale(p) }
     /// Metres from which the smallest name can still be read: three hundred times its height, in half metres.
     public func distance(_ p: Paper) -> Double { let d = letter(p) * 0.3; return d < 0.75 ? 0 : max(1, (d * 2).rounded() / 2) }
     public func verdict(_ p: Paper) -> Verdict { let h = letter(p); return h >= 2.8 ? .good : h >= 1.4 ? .near : .tooSmall }
@@ -86,15 +92,15 @@ public struct PrintCheck: Sendable {
     public func advice(_ p: Paper, _ l: Language) -> String {
         let d = PrintCheck.distanceText(distance(p), l)
         if verdict(p) == .tooSmall {
-            let b = best.id == "wall" ? best.title(l) : "\u{2066}" + best.title(l) + "\u{2069}"
-            return Text3(ar: "الأسماء صغيرة على هذا المقاس. الأنسب \(b)\(best.id == "wall" ? "" : " سم") أو أكبر.", tr: "Bu ölçüde isimler küçük kalır. \(b)\(best.id == "wall" ? "" : " cm") ya da daha büyüğü daha iyi.", en: "The names get small at this size. \(b)\(best.id == "wall" ? "" : " cm") or larger is better.")[l]
+            let b = best.measure(l)
+            return Text3(ar: "الأسماء صغيرة على هذا المقاس. الأنسب \(b) أو أكبر.", tr: "Bu ölçüde isimler küçük kalır. \(b) ya da daha büyüğü daha iyi.", en: "The names get small at this size. \(b) or larger is better.")[l]
         }
         let read = Text3(ar: "تُقرأ الأسماء \(d).", tr: "İsimler \(d) okunur.", en: "The names can be read \(d).")[l]
         if p == best, p.id != "wall" { return Text3(ar: "الأنسب لشجرتكم. ", tr: "Ağacınız için en uygunu. ", en: "The best size for your tree. ")[l] + read }
         let s: Text3
         switch p.id {
-        case "a4": s = Text3(ar: "لتجربةٍ في البيت. ", tr: "Evde denemek için. ", en: "To try at home. ")
-        case "a3": s = Text3(ar: "لمكتبٍ أو رفّ. ", tr: "Masa ya da raf için. ", en: "For a desk or a shelf. ")
+        case "a4": s = Text3(ar: "لمكتبٍ أو رفّ. ", tr: "Masa ya da raf için. ", en: "For a desk or a shelf. ")
+        case "a3": s = Text3(ar: "لجدارٍ صغير. ", tr: "Küçük bir duvar için. ", en: "For a small wall. ")
         case "50x70": s = Text3(ar: "لغرفةٍ صغيرة. ", tr: "Küçük oda için. ", en: "For a small room. ")
         case "70x100": s = Text3(ar: "لصدر المجلس. ", tr: "Salonun baş köşesi için. ", en: "For the best wall of the room. ")
         case "100x140": s = Text3(ar: "لمجلسٍ واسع. ", tr: "Geniş bir salon için. ", en: "For a wide room. ")
@@ -125,25 +131,21 @@ public struct PrintOrder: Hashable, Sendable {
         }
     }
     public var paper: Paper, material: Material, frame: Frame, copies: Int
-    /// Width and height of a wall in centimetres, for the wall painting.
-    public var wallSize: (width: Int, height: Int)?
-    public init(paper: Paper = .majlis, material: Material = .canvas, frame: Frame = .walnut, copies: Int = 1, wallSize: (width: Int, height: Int)? = nil) { self.paper = paper; self.material = material; self.frame = frame; self.copies = max(1, copies); self.wallSize = wallSize }
-    public static func == (a: PrintOrder, b: PrintOrder) -> Bool { a.paper == b.paper && a.material == b.material && a.frame == b.frame && a.copies == b.copies && a.wallSize?.width == b.wallSize?.width && a.wallSize?.height == b.wallSize?.height }
-    public func hash(into h: inout Hasher) { h.combine(paper); h.combine(material); h.combine(frame); h.combine(copies) }
+    public init(paper: Paper = .majlis, material: Material = .canvas, frame: Frame = .walnut, copies: Int = 1) { self.paper = paper; self.material = material; self.frame = frame; self.copies = max(1, copies) }
 
     /// The language is that of the print shop, which need not be the one of the app.
     public func message(_ l: Language) -> String {
-        let w = wallSize?.width ?? Int((paper.width / 10).rounded()), h = wallSize?.height ?? Int((paper.height / 10).rounded()), small = paper.width < 400
+        let w = Int((paper.width / 10).rounded()), h = Int((paper.height / 10).rounded()), small = paper.width < 400
         switch l {
         case .ar:
             let n = copies == 1 ? "نسخة واحدة" : copies == 2 ? "نسختين" : copies <= 10 ? "\(copies) نسخ" : "\(copies) نسخة"
-            let size = small ? "مقاس \(paper.title(.ar))" : "عرض \(w) سم وارتفاع \(h) سم"
+            let size = small ? "مقاس \(paper.title)" : "عرض \(w) سم وارتفاع \(h) سم"
             return "السلام عليكم، أرغب في طباعة الملف المرفق على \(material.title.ar)، \(size)، \(n) دون قص، " + (frame == .none ? "بلا إطار" : "مع \(frame.title.ar)") + ". كم السعر؟ ومتى يكون جاهزًا؟"
         case .tr:
-            let on = material == .canvas ? "mat kanvasa" : "mat fine art kâğıda", size = small ? "\(paper.title(.tr)) boyutunda" : "eni \(w) cm, boyu \(h) cm"
+            let on = material == .canvas ? "mat kanvasa" : "mat fine art kâğıda", size = small ? "\(paper.title) boyutunda" : "eni \(w) cm, boyu \(h) cm"
             return "Merhaba, ekteki dosyayı \(on), \(size), \(copies == 1 ? "bir" : String(copies)) adet, kırpmadan, " + (frame == .none ? "çerçevesiz" : "\(frame.title.tr)yle") + " bastırmak istiyorum. Fiyatı nedir, ne zaman hazır olur?"
         case .en:
-            let size = small ? "size \(paper.title(.en))" : "\(w) cm wide and \(h) cm high"
+            let size = small ? "size \(paper.title)" : "\(w) cm wide and \(h) cm high"
             return "Hello, I would like to have the attached file printed on \(material.title.en), \(size), \(copies == 1 ? "one copy" : "\(copies) copies"), without cropping, " + (frame == .none ? "without a frame" : "with a \(frame.title.en)") + ". What does it cost, and when can it be ready?"
         }
     }
