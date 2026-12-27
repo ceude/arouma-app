@@ -112,6 +112,7 @@ struct PhrasePage: View {
     /// The family these lines were typed for.
     @State private var owner: UUID?
     @Environment(\.scenePhase) private var phase
+    @ScaledMetric(relativeTo: .body) private var verseWidth: CGFloat = 276
     var body: some View {
         let l = app.language, p = app.family?.phrase ?? .standard
         Page(spacing: l == .ar ? 14 : 11) { StepHeader(route: .phrase) } content: {
@@ -145,8 +146,8 @@ struct PhrasePage: View {
             HStack(spacing: 12) {
                 Radio(on: on, size: 22)
                 VStack(alignment: .leading, spacing: 3) {
-                    // a verse keeps the letters of the Mushaf
-                    Text(t.arabic).font(.custom(t.kind == .verse ? "AmiriQuran-Regular" : "Amiri-Regular", size: t.kind == .verse ? 18 : 19.5, relativeTo: .body)).foregroundStyle(Color.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).environment(\.layoutDirection, .rightToLeft)
+                    // a verse keeps the letters of the Mushaf: drawn like on the artwork, because iOS puts some of its signs in the wrong place (scripts/verses.py)
+                    if t.kind == .verse { Image("verse_" + t.id).resizable().scaledToFit().foregroundStyle(Color.ink).frame(maxWidth: verseWidth).frame(maxWidth: .infinity, alignment: l == .ar ? .leading : .trailing).padding(.vertical, 2).accessibilityLabel(Text(t.arabic)) } else { Text(t.arabic).font(.custom("Amiri-Regular", size: 19.5, relativeTo: .body)).foregroundStyle(Color.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).environment(\.layoutDirection, .rightToLeft) }
                     if l == .ar, !t.source.isEmpty { Text(t.source).plex(14).foregroundStyle(Color.muted) }
                     if l != .ar { Text(t.meaning[l]).plex(14).foregroundStyle(Color.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
                 }
@@ -229,7 +230,7 @@ struct WallPage: View {
                 VStack(spacing: 0) {
                     HStack {
                         Button { app.back() } label: { IconView(.back, 24).foregroundStyle(Color.ink).frame(width: 48, height: 48).background(Color.surface, in: Circle()).lifted() }.buttonStyle(Pressed()).accessibilityLabel(Text(T.back[l])).accessibilityIdentifier("back")
-                        Spacer(); if let s = o.step(.wall) { Text(T.step(s.number, of: s.of, l)).plex(16, .bold).foregroundStyle(Color.ink).padding(.horizontal, 16).frame(minHeight: 36).background(Color.surface, in: Capsule()).lifted() }; if l != .en { Spacer(); Color.clear.frame(width: 48, height: 48) }      // the longer English text makes the wall lower: aside, so that nothing covers the artwork
+                        Spacer(); if let s = o.step(.wall) { Text(T.step(s.number, of: s.of, l)).plex(16, .bold).foregroundStyle(Color.ink).padding(.horizontal, 16).frame(minHeight: 36).background(Color.surface, in: Capsule()).lifted() }      // aside, so that nothing covers the artwork, on a small phone either
                     }
                     .padding(.horizontal, 12).padding(.top, 6)
                     Spacer(minLength: 0)

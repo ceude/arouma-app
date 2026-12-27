@@ -82,6 +82,10 @@ import XCTest
         let poor = newApp(); poor.adopt(Demo.family(.ar)); let no = await poor.files.make(.chat); XCTAssertNil(no)
     }
     /// The piece on the page of the words shows them on every artwork.
+    /// The drawn verses on the page of words carry exactly the text that is printed.
+    func testDrawnVerses() throws {
+        for v in Phrase.choices(.verse) { let s = try String(contentsOf: sources.appendingPathComponent("Resources/Assets.xcassets/verse_\(v.id).imageset/verse.svg"), encoding: .utf8); XCTAssertTrue(s.contains("<desc>\(v.arabic)</desc>"), "run scripts/verses.py: \(v.id)") }
+    }
     func testWordsPicture() async throws {
         for l in [Language.ar, .tr] {
             let a = newApp(); a.setLanguage(l); a.adopt(Demo.family(l)); if l == .ar { a.edit { $0.setDaughters(.names) } }
