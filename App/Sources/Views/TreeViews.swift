@@ -92,12 +92,12 @@ private struct FamilyMenu: View {
         let l = app.language
         VStack(spacing: 0) {
             RowButton(T.menuNew[l], icon: .plus, height: 58) { close(); app.go(.start) }.accessibilityIdentifier("menu-new")
-            RowButton(T.menuSwitch[l], trees.isEmpty ? T.menuNoOther[l] : nil, icon: .leaf, end: choosing ? .up : .down, height: 58) { withAnimation(.easeOut(duration: 0.15)) { choosing.toggle() } }
+            RowButton(T.menuSwitch[l], trees.isEmpty ? T.menuNoOther[l] : nil, icon: .leaf, end: choosing ? .fold : .down, height: 58) { withAnimation(.easeOut(duration: 0.15)) { choosing.toggle() } }
                 .disabled(trees.isEmpty).opacity(trees.isEmpty ? 0.5 : 1).accessibilityIdentifier("menu-switch")
             if choosing { list(l) }
             RowButton(T.menuEdit[l], icon: .pen, height: 58, last: true) { close(); app.go(.editTitle) }.accessibilityIdentifier("menu-edit")
         }
-        .padding(.horizontal, 16).padding(.vertical, 4).frame(maxWidth: 330).background(Color.surface, in: RoundedRectangle(cornerRadius: 18)).lifted()
+        .padding(.horizontal, 16).padding(.vertical, 4).frame(maxWidth: 330).background { RoundedRectangle(cornerRadius: 18).fill(Color.surface).lifted() }
         .onAppear {
             trees = app.others
             #if DEBUG

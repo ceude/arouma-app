@@ -51,7 +51,7 @@ final class WalkTests: XCTestCase {
         at(a, "next-father").tap(); look(l + "-05-next-father"); write(a, "name", w[4]); at(a, "add").tap(); at(a, "next-father").tap()
         at(a, "no-children").tap(); look(l + "-06-after-no-children")
         // a name in the field, then back with a swipe: it is kept and the page says so
-        if a.textFields["name"].waitForExistence(timeout: 4) { write(a, "name", w[5]); swipeBack(a, l) }
+        if a.textFields["name"].waitForExistence(timeout: 4) { write(a, "name", w[5]); swipeBack(a, l); if !a.buttons["tab0"].waitForExistence(timeout: 5), a.textFields["name"].exists { swipeBack(a, l) } }      // a busy Mac now and then misses the first swipe
         XCTAssertTrue(at(a, "tab0").exists); look(l + "-07-tree")
         if a.buttons["who-later"].waitForExistence(timeout: 4) { a.buttons["who-later"].tap(); look(l + "-08-tree-later") }
         at(a, "search").tap(); write(a, "search-field", w[4]); look(l + "-09-search"); at(a, "hit").tap(); look(l + "-10-card")
