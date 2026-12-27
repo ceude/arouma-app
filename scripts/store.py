@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills in App Store Connect from this repository:  store.py check|fill|look <bundle id> <file for the key>
+"""Fills in App Store Connect from this repository:  store.py check|fill|look|lock|contact <bundle id> <file for the key>
 
 Texts and review note from Store/magaza-metinleri.md, pictures from Store/pictures, purchases from App/Config/Arouma.storekit.
 Only adds and corrects: it deletes nothing, and it never submits anything for review. May be run again at any time.
@@ -222,6 +222,51 @@ def fill(bundle, path):
     step("Internal TestFlight group with the owner of the account", testers, quiet=True)
     if failed: sys.exit(1)
 
+# Whom Apple may call about the review. The repository and its logs are public, so the person's details never stand in them:
+# "lock" prints the public half of the key, "contact" opens what was closed with it (seal) and lays it into App Store Connect.
+def shared(mine, theirs):
+    import subprocess
+    return subprocess.run(["openssl", "pkeyutl", "-derive", "-inkey", mine, "-peerkey", theirs], capture_output=True, check=True).stdout
+
+def mixed(b, secret):
+    pad = b"".join(hashlib.sha256(b"pad%d" % i + secret).digest() for i in range(len(b) // 32 + 1)); return bytes(x ^ y for x, y in zip(b, pad))
+
+def seal(b, public, folder):
+    """With a new key for every message, which is thrown away."""
+    import base64, hmac, subprocess
+    k, q = folder + "/once.pem", folder + "/once.pub"
+    subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", k], capture_output=True, check=True)
+    subprocess.run(["openssl", "pkey", "-in", k, "-pubout", "-out", q], check=True); s = shared(k, public); os.remove(k); c = mixed(b, s)
+    return ".".join(base64.b64encode(x).decode() for x in (open(q, "rb").read(), c, hmac.new(s, c, "sha256").digest()))
+
+def unseal(text, key):
+    import base64, hmac
+    q, c, mark = (base64.b64decode(x, validate=True) for x in text.split(".")); f = key + ".pub"
+    open(f, "wb").write(q); s = shared(key, f); os.remove(f)
+    if not hmac.compare_digest(mark, hmac.new(s, c, "sha256").digest()): raise ValueError("not closed for this key")
+    return mixed(c, s)
+
+def lock(bundle, path):
+    import subprocess
+    Store(path); print(subprocess.run(["openssl", "pkey", "-in", path, "-pubout"], capture_output=True, check=True, text=True).stdout)
+
+def contact(bundle, path):
+    ask = Store(path); note = texts()[1]
+    try:
+        who = json.loads(unseal(os.environ["SEALED"], path)); a = {k: who[k] for k in ("contactFirstName", "contactLastName", "contactEmail", "contactPhone")}
+        app = [d["id"] for d in ask.all("apps?limit=200&fields[apps]=name,bundleId") if d["attributes"]["bundleId"] == bundle][0]
+        v = [d["id"] for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"]["appStoreState"] == "PREPARE_FOR_SUBMISSION"][0]; a.update(notes=note, demoAccountRequired=False)
+        try: d = ask("appStoreVersions/%s/appStoreReviewDetail" % v).get("data")
+        except Refused: d = None
+        if d: ask.change("appStoreReviewDetails", d["id"], a)
+        else: ask.add("appStoreReviewDetails", a, {"appStoreVersion": one("appStoreVersions", v)})
+        there = ask("appStoreVersions/%s/appStoreReviewDetail" % v)["data"]["attributes"]
+        print("::notice::Review contact and note: " + ("as sent" if all(there.get(k) == x for k, x in a.items()) else "differs in " + ", ".join(k for k, x in a.items() if there.get(k) != x)))
+    except Exception as e:
+        why = str(e)
+        # Apple's answer may repeat what was sent: only the names of the fields are said
+        asc.stop("Review contact: %s %s" % (type(e).__name__, " ".join(sorted(set(re.findall(r"contact[A-Z]\w+|notes|^\d{3}", why))))))
+
 def look(bundle, path):
     """Reads what App Store Connect holds and changes nothing."""
     ask = Store(path); app = [d["id"] for d in ask.all("apps?limit=200&fields[apps]=name,bundleId") if d["attributes"]["bundleId"] == bundle or re.search("arouma", d["attributes"]["name"], re.I)][0]
@@ -252,4 +297,4 @@ def look(bundle, path):
 
 if __name__ == "__main__":
     if sys.argv[1] == "check": texts(); products(); pictures(); assert os.path.exists(ROOT + "/Store/pictures/purchase-page.jpg"); print("ok")
-    else: {"fill": fill, "look": look}[sys.argv[1]](*sys.argv[2:4])
+    else: {"fill": fill, "look": look, "lock": lock, "contact": contact}[sys.argv[1]](*sys.argv[2:4])
