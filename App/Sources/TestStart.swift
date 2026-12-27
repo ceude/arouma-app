@@ -30,6 +30,8 @@ import Foundation
     }
     /// Name of the room picture that stands for a photo of the user's own wall.
     static var photo: String?
+    /// The menu below the family's name is open.
+    static var menu = false
     /// What the page for pasting begins with.
     static var typed: String?
     /// Branches in every state: one's own, taken over, come back, sent.
@@ -84,6 +86,10 @@ import Foundation
             var e = FamilyEditor(p.family()); let names = l == .ar ? ["وائل", "غازي"] : l == .tr ? ["Vahit", "Gazi"] : ["Adam", "Ghazi"]
             if let r = e.family.rootID, let c = e.family.childIDs(of: r).last { for n in names { _ = try? e.add(n, sex: .male, to: c) } }
             if let back = try? e.family.returnBranch(by: l == .ar ? "أحمد" : l == .tr ? "Ahmet" : "Ahmad"), let d = try? back.data() { m.receive(d, name: "back.arouma") }
+        case "family-menu", "family-menu-one":
+            menu = true; guard page == "family-menu" else { return }
+            for n in l == .ar ? ["آل ساري", "آل نجم"] : l == .tr ? ["Yıldız", "Aksoy"] : ["Al Sari", "Al Najm"] { var g = FamilyEditor(Demo.family(l)); g.setTitle(n); m.restoreBeside(g.family) }
+            m.open(f.id)
         case "offer-grown": m.show(.grown)
         case "collection": m.tab = .collection
         case "files": m.tab = .files

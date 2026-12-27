@@ -67,6 +67,20 @@ final class WalkTests: XCTestCase {
     func testFirstTimeTurkish() { firstTime("tr", ["Çınar", "Hamdi Çınar", "Nasuh", "Ali", "Fatih", "Mert"]) }
 
     /// All six are bought on the page that comes after the family's name; the names go on afterwards.
+    /// The menu below the family's name: a second family, back to the first one, and its name changed.
+    func testFamilies() {
+        try? FileManager.default.createDirectory(at: URL(fileURLWithPath: "/tmp/arouma-walk"), withIntermediateDirectories: true)
+        let a = launch("tr", ["-test-family", "demo"]); let first = at(a, "family-menu").label
+        at(a, "family-menu").tap(); XCTAssertFalse(at(a, "menu-switch").isEnabled); look("tr-40-menu-one")
+        at(a, "menu-new").tap(); write(a, "family", "Yıldız"); write(a, "founder", "Murat Yıldız\n"); at(a, "begin").tap()
+        if a.buttons["offer-later"].waitForExistence(timeout: 6) { a.buttons["offer-later"].tap() }
+        write(a, "name", "Kerem"); at(a, "add").tap(); at(a, "back").tap()
+        XCTAssertTrue(at(a, "family-menu").label.contains("Yıldız")); at(a, "family-menu").tap(); at(a, "menu-switch").tap(); look("tr-41-menu-two")
+        at(a, "menu-tree").tap(); XCTAssertEqual(at(a, "family-menu").label, first)
+        at(a, "family-menu").tap(); at(a, "menu-close").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap(); XCTAssertFalse(a.buttons["menu-edit"].exists)
+        at(a, "family-menu").tap(); at(a, "menu-edit").tap(); XCTAssertTrue(at(a, "save").exists); look("tr-42-edit"); at(a, "back").tap()
+        XCTAssertTrue(at(a, "tab0").exists)
+    }
     func testOffer() {
         let a = launch("ar"); at(a, "start").tap(); write(a, "family", "آل وارف"); write(a, "founder", "حمد بن راشد\n"); at(a, "begin").tap()
         at(a, "offer-layl").tap(); at(a, "offer-all").tap(); write(a, "name", "ناصر"); at(a, "add").tap(); at(a, "back").tap()

@@ -4,7 +4,7 @@
 Texts and review note from Store/magaza-metinleri.md, pictures from Store/pictures, purchases from App/Config/Arouma.storekit.
 Only adds and corrects: it deletes nothing, and it never submits anything for review. May be run again at any time.
 The log is public: neither secrets nor persons nor other apps of the account are printed."""
-import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asc
 
@@ -76,6 +76,59 @@ class Store:
 
 def one(kind, i): return {"data": {"type": kind, "id": i}}
 
+PLACES = {"header": "PRODUCT_PAGE_HEADER_ASSET", "search": "APP_STORE_SEARCH_RESULTS_ASSET"}
+
+def size_of(path):
+    """Width and height of a PNG or JPEG, from the file itself."""
+    b = open(path, "rb").read()
+    if b[:8] == b"\x89PNG\r\n\x1a\n": return struct.unpack(">II", b[16:24])
+    i = 2
+    while b[i] == 0xFF:
+        if b[i + 1] in (0xC0, 0xC1, 0xC2): h, w = struct.unpack(">HH", b[i + 5:i + 9]); return w, h
+        i += 2 + struct.unpack(">H", b[i + 2:i + 4])[0]
+    raise ValueError("size of " + os.path.basename(path))
+
+def headers(ask, app, page, folder=None):
+    folder = folder or ROOT + "/Store/headers"; library = ask("apps/%s/assetLibrary" % app)["data"]["id"]; said = []
+    # Apple asks to read sizes and groups from its catalogue every time and not to write them down
+    book = ask("appAssetLibraryRefData")["data"][0]["attributes"]
+    specs = {s["specId"]: s for s in book.get("imageSpecs") or []}; platform = {g["placementProfileGroupId"]: g.get("platform") for g in book.get("placementProfileGroups") or []}
+    offered = {p["placementType"]: {g for m in p.get("groupLimits") or [] for g in m.get("groupIds") or []} for f in book["features"] if f["featureId"] == "APP_STORE_VERSIONS" for p in f.get("placementPolicies") or []}
+    for kind, place in PLACES.items():
+        if place not in offered: raise Refused("%s is not offered for this app" % place)
+        maps = {m["placementGroupId"]: set(m.get("specs") or []) for t in book["placementTypes"] if t["placementTypeId"] == place for m in t.get("specMappings") or []}
+        groups = [g for g in sorted(maps) if (not offered[place] or g in offered[place]) and platform.get(g) in ("IPHONE_APP_STORE", "ANY", None)]
+        if not groups: raise Refused("%s: no group for iPhone, there are %s" % (place, " ".join(sorted(maps))))
+        for l in ("ar", "tr", "en"):
+            path, = glob.glob("%s/%s/%s-*.*" % (folder, l, kind)); w, h = size_of(path); end = os.path.splitext(path)[1].lower(); b = open(path, "rb").read()
+            def fits(s): d = s["dimensions"]; return d["minWidth"] <= w <= d["maxWidth"] and d["minHeight"] <= h <= d["maxHeight"] and end in s["fileExtensions"] and len(b) <= (s.get("maxFileSize") or len(b))
+            want = {g: {i for i in maps[g] if i in specs and fits(specs[i])} for g in groups}
+            if not all(want.values()): raise Refused("%s: %d x %d %s does not fit the catalogue" % (kind, w, h, end))
+            there = {p["attributes"].get("placementGroup") for p in ask.all("appStoreVersionLocalizations/%s/placements?filter[placementType]=%s&limit=50" % (page[l], place))}
+            missing = [g for g in groups if g not in there]
+            if not missing: said.append("%s %s there before" % (kind, l)); continue
+            # the same file is sent only once, however often this runs
+            name = "%s %s %s" % (kind, l, hashlib.md5(b).hexdigest()[:8]); have = [d for d in ask.all("appAssetLibraries/%s/images?filter[category]=CREATIVE_ASSETS&limit=200" % library) if d["attributes"].get("referenceName") == name and d["attributes"]["state"] not in ("AWAITING_UPLOAD", "FAILED", "REJECTED", "ARCHIVED")]
+            i = have[0]["id"] if have else send(ask, library, path, b, name)
+            for _ in range(60):
+                a = ask("appAssetLibraryImages/" + i)["data"]["attributes"]
+                if a["state"] != "UPLOAD_COMPLETE": break
+                time.sleep(5)
+            if a["state"] in ("UPLOAD_COMPLETE", "FAILED", "AWAITING_UPLOAD"): raise Refused("%s %s: %s %s" % (kind, l, a["state"], "; ".join(s.get("description") or s.get("code") or "" for s in a.get("stateDetails") or [])))
+            for g in missing:
+                if a.get("specId") and a["specId"] not in maps[g]: raise Refused("%s %s: taken for another kind of picture" % (kind, l))
+                ask.add("appAssetLibraryPlacements", {"placementType": place, "placementGroup": g}, {"image": one("appAssetLibraryImages", i), "appStoreVersionLocalization": one("appStoreVersionLocalizations", page[l])})
+            said.append("%s %s new" % (kind, l))
+    return ", ".join(said)
+
+def send(ask, library, path, b, name):
+    """Like Store.upload, but the library takes a category and no checksum."""
+    d = ask.add("appAssetLibraryImages", {"fileName": os.path.basename(path), "fileSize": len(b), "category": "CREATIVE_ASSETS", "referenceName": name}, {"assetLibrary": one("appAssetLibraries", library)})
+    for o in d["attributes"]["uploadOperations"]:
+        r = urllib.request.Request(o["url"], data=b[o["offset"]:o["offset"] + o["length"]], method=o["method"], headers={h["name"]: h["value"] for h in o["requestHeaders"]})
+        with urllib.request.urlopen(r, timeout=120): pass
+    ask.change("appAssetLibraryImages", d["id"], {"uploaded": True}); return d["id"]
+
 def fill(bundle, path):
     ask = Store(path); words, note = texts(); failed = []
     def step(name, f, quiet=False):
@@ -107,6 +160,7 @@ def fill(bundle, path):
             if LOCALES[l] in have: ask.change("appStoreVersionLocalizations", have[LOCALES[l]], a); page[l] = have[LOCALES[l]]
             else: page[l] = ask.add("appStoreVersionLocalizations", dict(a, locale=LOCALES[l]), {"appStoreVersion": one("appStoreVersions", page["version"])})["id"]
     step("Descriptions and keywords", descriptions)
+    step("Header and search pictures", lambda: headers(ask, app, page))
 
     for l, files in pictures().items():
         def show():

@@ -42,7 +42,7 @@ enum T {
 
     // start
     static let startTitle = t("من أين تبدأ شجرتكم؟", "Ağacınız kiminle başlıyor?", "Where does your tree begin?")
-    static let editTitle = t("اسم الشجرة", "Ağacın adı", "Name of the tree")
+    static let editTitle = t("تعديل العائلة", "Aileyi düzenle", "Edit the family")
     static let familyName = t("اسم العائلة", "Aile adı", "Family name")
     static let familyNameHint = t("اكتبه كما تحب أن يظهر على اللوحة.", "Tabloda nasıl görünmesini istiyorsanız öyle yazın.", "Write it as you would like it to appear on the artwork.")
     static let familyNameSample = t("آل وارف", "Çınar Ailesi", "The Al Warif Family")
@@ -409,6 +409,12 @@ enum T {
     static let deleteTree = t("حذف الشجرة من هذا الجوال", "Ağacı bu telefondan sil", "Delete the tree from this phone")
     static let deleteTreeAsk = t("هل تريد حذف الشجرة بكل أسمائها من هذا الجوال؟ لا يمكن استعادتها إلا من نسخة محفوظة.", "Ağaç bütün isimleriyle bu telefondan silinsin mi? Yalnız bir yedekten geri getirilebilir.", "Delete the tree with all its names from this phone? It can only be brought back from a saved copy.")
     static let otherTrees = t("أشجار أخرى في هذا الجوال", "Bu telefondaki diğer ağaçlar", "Other trees on this phone")
+    // the small menu below the family's name
+    static let familyMenu = t("شجرة جديدة أو شجرة أخرى أو تعديل هذه", "Yeni ağaç, başka ağaca geçiş ya da bu ağacı düzenleme", "A new tree, another tree, or changes to this one")
+    static let menuNew = t("شجرة لعائلة جديدة", "Yeni aile oluştur", "Create a new family")
+    static let menuSwitch = t("الانتقال إلى شجرة أخرى", "Başka bir ağaca geç", "Switch to another tree")
+    static let menuNoOther = t("لا توجد شجرة أخرى في هذا الجوال", "Bu telefonda başka ağaç yok", "There is no other tree on this phone")
+    static let menuEdit = t("تعديل هذه العائلة", "Bu aileyi düzenle", "Edit this family")
     static let newTree = t("ابدأ شجرة جديدة", "Yeni bir ağaç başlat", "Start another tree")
     static let earlier = t("الرجوع إلى نسخة سابقة", "Önceki bir kayda dön", "Go back to an earlier version")
     static let lastChange = t("التراجع عن آخر تغيير", "Son değişikliği geri al", "Undo the last change")

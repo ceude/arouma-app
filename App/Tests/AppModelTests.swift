@@ -87,6 +87,14 @@ import XCTest
         // a stranger's branch
         let other = newApp(); other.receive(try back.data(), name: "x.arouma"); XCTAssertNotNil(other.alert)
     }
+    /// A new family leaves the first one as it is, and both can be opened in turn.
+    func testSeveralFamilies() {
+        let a = newApp(); a.adopt(Demo.family(.tr)); let one = a.family!; XCTAssertTrue(a.others.isEmpty)
+        a.begin(title: "Yıldız", founder: "Murat Yıldız", script: .latn, late: true); let two = a.family!; a.edit { e in _ = try e.add("Kerem", sex: .male, to: two.rootID!) }
+        XCTAssertEqual(a.others.map(\.id), [one.id]); a.tree.selected = two.rootID
+        a.open(one.id); a.home(); XCTAssertEqual(a.family, one); XCTAssertNil(a.tree.selected); XCTAssertEqual(a.others.map(\.count), [2])
+        a.open(two.id); XCTAssertEqual(a.family?.count, 2); XCTAssertEqual(a.family?.title, "Yıldız")
+    }
     func testBackup() async throws {
         let a = newApp(); a.adopt(Demo.family(.ar)); a.flush()
         let u = try XCTUnwrap(a.backupFile()), d = try Data(contentsOf: u); XCTAssertEqual(u.pathExtension, "arouma")

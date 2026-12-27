@@ -7,6 +7,9 @@ struct TreePage: View {
     @Environment(AppModel.self) private var app
     @State private var shelf: CGFloat = 220
     @State private var older = false
+    /// The small menu below the family's name.
+    @State private var menu = false
+    @State private var barHeight: CGFloat = 58
     var body: some View {
         let l = app.language, m = app.tree, f = app.present
         ZStack(alignment: .top) {
@@ -20,7 +23,7 @@ struct TreePage: View {
                 .foregroundStyle(Color.ink).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, shelf)
             }
             VStack(spacing: 8) {
-                bar(f, l)
+                bar(f, l).background { GeometryReader { g in Color.clear.onAppear { barHeight = g.size.height }.onChange(of: g.size.height) { _, h in barHeight = h } } }
                 if m.shown != nil, m.progress != nil { HStack(spacing: 8) { ProgressView().controlSize(.small); Text(T.drawing[l]).plex(13.5, .bold) }.foregroundStyle(Color.ink).padding(.horizontal, 14).frame(minHeight: 34).background(Color.surface, in: Capsule()).lifted() }
                 // the picture still shows the state before the last change
                 if m.shown != nil, m.failed { Button { m.retry() } label: { Text(T.drawFailed[l] + " " + T.retry[l]).plex(13.5, .bold).multilineTextAlignment(.center).foregroundStyle(Color.ink).padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44).background(Color.surface, in: RoundedRectangle(cornerRadius: 17)).lifted() }.buttonStyle(Pressed()) }
@@ -28,16 +31,29 @@ struct TreePage: View {
                 Shelf { Fitting { card(f, l).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8) } }.layoutPriority(1).background { GeometryReader { g in Color.clear.onAppear { shelf = g.size.height }.onChange(of: g.size.height) { _, h in if abs(h - shelf) > 0.5 { shelf = h } } } }
             }
         }
+        .overlay(alignment: .top) {
+            if menu {
+                ZStack(alignment: .topLeading) {
+                    Button { close() } label: { Color.black.opacity(0.22).ignoresSafeArea().contentShape(Rectangle()) }.buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(Text(T.close[l])).accessibilityIdentifier("menu-close")
+                    FamilyMenu(close: close).padding(.top, barHeight + 8).padding(.horizontal, 14)
+                }
+                .transition(.opacity).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+            }
+        }
+        #if DEBUG
+        .onAppear { if TestStart.menu { menu = true } }
+        #endif
         .lowSheet($older) { OlderSheet { older = false } }
         .onAppear { m.refresh() }.onChange(of: app.edition) { m.refresh() }.onChange(of: app.shop.purchased) { m.refresh() }
     }
+    private func close() { withAnimation(.easeOut(duration: 0.15)) { menu = false } }
     private func bar(_ f: Family, _ l: Language) -> some View {
         HStack(spacing: 8) {
-            Button { app.go(.editTitle) } label: {
-                VStack(alignment: .leading, spacing: 0) { Text(T.treeOf(f.title.isEmpty ? f.founder : f.title, l)).plex(16, .bold).foregroundStyle(Color.ink).lineLimit(1); HStack(spacing: 5) { Text(NameList.headline(f, l)).plex(13.5).lineLimit(1); IconView(.pen, 12) }.foregroundStyle(Color.muted) }
+            Button { withAnimation(.easeOut(duration: 0.15)) { menu.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 0) { HStack(spacing: 6) { Text(T.treeOf(f.title.isEmpty ? f.founder : f.title, l)).plex(16, .bold).lineLimit(1); IconView(.down, 14, width: 2.4) }.foregroundStyle(Color.ink); Text(NameList.headline(f, l)).plex(13.5).lineLimit(1).foregroundStyle(Color.muted) }
                     .minimumScaleFactor(0.7).padding(.horizontal, 14).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).background(Color.surface, in: RoundedRectangle(cornerRadius: 16)).lifted()
             }
-            .buttonStyle(Pressed()).accessibilityHint(Text(T.editTitle[l]))
+            .buttonStyle(Pressed()).accessibilityHint(Text(T.familyMenu[l])).accessibilityIdentifier("family-menu")
             square(.list, T.nameList[l], .surface, .forest, 2) { app.go(.names(nil)) }.accessibilityIdentifier("names")
             square(.search, T.searchLabel[l], .forest, .light, 1.7) { app.go(.search(.browse)) }.accessibilityIdentifier("search")
             square(.gear, T.settings[l], .surface, .forest, 1.7) { app.go(.settings) }.accessibilityIdentifier("settings")
@@ -64,6 +80,43 @@ struct TreePage: View {
                 }
             }
         }
+    }
+}
+/// Opens below the family's name: a new family, another tree of this phone, or the open one itself.
+private struct FamilyMenu: View {
+    let close: () -> Void
+    @Environment(AppModel.self) private var app
+    @State private var trees: [FamilyStore.Entry] = []
+    @State private var choosing = false
+    var body: some View {
+        let l = app.language
+        VStack(spacing: 0) {
+            RowButton(T.menuNew[l], icon: .plus, height: 58) { close(); app.go(.start) }.accessibilityIdentifier("menu-new")
+            RowButton(T.menuSwitch[l], trees.isEmpty ? T.menuNoOther[l] : nil, icon: .leaf, end: choosing ? .up : .down, height: 58) { withAnimation(.easeOut(duration: 0.15)) { choosing.toggle() } }
+                .disabled(trees.isEmpty).opacity(trees.isEmpty ? 0.5 : 1).accessibilityIdentifier("menu-switch")
+            if choosing { list(l) }
+            RowButton(T.menuEdit[l], icon: .pen, height: 58, last: true) { close(); app.go(.editTitle) }.accessibilityIdentifier("menu-edit")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 4).frame(maxWidth: 330).background(Color.surface, in: RoundedRectangle(cornerRadius: 18)).lifted()
+        .onAppear {
+            trees = app.others
+            #if DEBUG
+            choosing = TestStart.menu && !trees.isEmpty
+            #endif
+        }
+    }
+    /// Every other tree with its number of names; a long list is moved with the finger.
+    private func list(_ l: Language) -> some View {
+        let rows = VStack(spacing: 0) {
+            ForEach(trees) { e in
+                Button { close(); app.open(e.id); app.home() } label: {
+                    HStack(spacing: 8) { Text(T.treeOf(e.title.isEmpty ? e.founder : e.title, l)).plex(16, .bold).foregroundStyle(Color.forest).multilineTextAlignment(.leading); Spacer(minLength: 4); Text(Grammar.count(e.count, .name, l)).plex(13.5).foregroundStyle(Color.muted) }
+                        .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 50).contentShape(Rectangle())
+                }
+                .buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityIdentifier("menu-tree")
+            }
+        }
+        return Group { if trees.count > 5 { ScrollView { rows }.frame(height: 270) } else { rows } }.background(Color.groove, in: RoundedRectangle(cornerRadius: 12)).padding(.vertical, 8)
     }
 }
 /// Names of a list that wait for an answer: seen on every page that speaks of all names.

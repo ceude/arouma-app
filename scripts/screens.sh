@@ -24,7 +24,7 @@ for l in ${LANGS:-ar tr en}; do
   # the first pages that draw take longer; later ones find the drawing ready
   shot $l tree 45
   for p in welcome start offer first add paste import names search person person-edit branches branch-review settings buy; do case $p in offer) shot $l $p 15;; *) shot $l $p 5;; esac; done
-  for p in offer-grown person-card relation branch-in collection artwork-mahtut artwork-najd artwork-sadu artwork-layl artwork-shamsa artwork-nakhla phrase phrase-verse phrase-own ornaments wall wall-desk wall-huge wall-own check check-mural buying-one buying-all; do shot $l $p ${WAIT:-22}; done
+  for p in offer-grown family-menu family-menu-one person-card relation branch-in collection artwork-mahtut artwork-najd artwork-sadu artwork-layl artwork-shamsa artwork-nakhla phrase phrase-verse phrase-own ornaments wall wall-desk wall-huge wall-own check check-mural buying-one buying-all; do shot $l $p ${WAIT:-22}; done
   [ $l = ar ] && shot $l daughters 22; [ $l != ar ] && shot $l script 6
   shot $l files 5; shot $l files 12 all
   # for the pictures of the App Store (Store/pictures/make.js): a family of 300 names, as a buyer sees it
