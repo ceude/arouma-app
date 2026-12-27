@@ -1,0 +1,55 @@
+Attributes: Application, 0x1164a9f40, pid: 7423, label: 'Arouma'
+Element subtree:
+ →Application, 0x1164a9f40, pid: 7423, label: 'Arouma'
+    Window (Main), 0x1164aa080, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1164aa300, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1164a9e00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1164a9b80, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1164ab5c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1164a9a40, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1164abe80, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1164ab840, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1164abc00, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1164a9cc0, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x1164ab980, {{201.0, 451.0}, {0.0, 0.0}}
+                        ScrollView, 0x1164aa940, {{0.0, 0.0}, {402.0, 584.7}}
+                          Other, 0x1164aa6c0, {{0.0, 0.0}, {402.0, 584.7}}
+                            Button, 0x1164ab340, {{12.0, 52.0}, {48.0, 48.0}}, identifier: 'back', label: 'Geri'
+                              Other, 0x1164ab480, {{12.0, 52.0}, {48.0, 48.0}}
+                            Image, 0x1164ab700, {{120.0, 68.0}, {162.0, 231.0}}, label: 'Zümrüt tablosu'
+                              Image, 0x1164ab0c0, {{120.0, 68.0}, {162.0, 231.0}}
+                            StaticText, 0x1164ab200, {{101.0, 333.0}, {200.0, 42.0}}, label: 'Tablonuzu alın'
+                              Other, 0x1164aa800, {{101.0, 333.0}, {200.0, 42.0}}
+                                Other, 0x1164abac0, {{76.0, 308.0}, {250.0, 92.0}}
+                            StaticText, 0x1164aad00, {{121.5, 377.0}, {159.0, 21.0}}, label: 'Zümrüt · Çınar · 5 isim'
+                            StaticText, 0x1164aae40, {{27.1, 411.0}, {311.6, 21.0}}, label: 'Bütün ölçüler, A4’ten tam duvara kadar.'
+                              Other, 0x1164aaf80, {{27.1, 418.1}, {12.8, 9.3}}
+                              StaticText, 0x1164abd40, {{55.0, 411.0}, {283.7, 21.0}}, label: 'Bütün ölçüler, A4’ten tam duvara kadar.'
+                            StaticText, 0x1164aaa80, {{27.1, 439.0}, {323.9, 21.0}}, label: 'WhatsApp görseli ve telefon duvar kâğıdı.'
+                              Other, 0x1164aabc0, {{27.1, 446.1}, {12.8, 9.3}}
+                              StaticText, 0x1164aa1c0, {{55.0, 439.0}, {296.0, 21.0}}, label: 'WhatsApp görseli ve telefon duvar kâğıdı.'
+                            StaticText, 0x1164aa440, {{27.1, 467.0}, {330.9, 41.7}}, label: 'Doğan çocukları sonradan ekleyip dosyayı ücretsiz yenileyebilirsiniz.'
+                              Other, 0x1164ac000, {{27.1, 474.1}, {12.8, 9.3}}
+                              StaticText, 0x1164ac140, {{55.0, 467.0}, {303.0, 41.7}}, label: 'Doğan çocukları sonradan ekleyip dosyayı ücretsiz yenileyebilirsiniz.'
+                          Other, 0x1164ac280, {{369.0, 62.0}, {30.0, 522.7}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x1164ac3c0, {{396.0, 65.0}, {3.0, 516.7}}
+                          Other, 0x1164ac500, {{369.0, 62.0}, {30.0, 522.7}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x1164ac640, {{396.0, 65.0}, {3.0, 516.7}}
+                        StaticText, 0x1164ac780, {{40.0, 599.7}, {302.7, 67.3}}, label: 'Bu dijital dosyadır, basılı tablo gönderilmez. Dosyayı baskı yapılan yerlerde bastırabilirsiniz.'
+                        StaticText, 0x1164ac8c0, {{24.0, 697.3}, {166.3, 19.7}}, label: 'Tek ödeme, abonelik yok'
+                        StaticText, 0x1164aca00, {{255.0, 686.0}, {123.0, 34.0}}, label: '74.99 ر.س'
+                        Button, 0x1164acb40, {{24.0, 728.0}, {354.0, 54.0}}, identifier: 'buy', label: 'Dijital dosyayı satın al'
+                        Button, 0x1164acc80, {{24.0, 790.0}, {211.0, 44.0}}, identifier: 'buy-all', label: 'Altı tablonun hepsi: 109.99 ر.س'
+                        Button, 0x1164acdc0, {{310.0, 790.0}, {68.0, 44.0}}, identifier: 'restore', label: 'Geri yükle'
+                Other, 0x1164acf00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1164ad040, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1164ad180, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1164ad2c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1164ad400, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x1164a9f40, pid: 7423, label: 'Arouma'
+Query chain:
+ →Find: Target Application 'com.ceude.arouma'
+  Output: {
+    Application, 0x1164ad540, pid: 7423, label: 'Arouma'
+  }
