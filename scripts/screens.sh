@@ -17,7 +17,7 @@ shot() {   # language, page, seconds, shop
   sleep $3; xcrun simctl io "$SIM" screenshot --type=png "$OUT/$1-$2${4:+-$4}.png" > /dev/null 2>&1 || echo "no picture: $1 $2"
 }
 if [ -n "$PAGES" ]; then
-  for l in ${LANGS:-ar tr en}; do shot $l tree 40; for p in $PAGES; do case $p in artwork-*|offer*|ornaments|wall|check|relation|collection|buy|person-card) shot $l $p 10;; *) shot $l $p 4;; esac; done; done
+  for l in ${LANGS:-ar tr en}; do shot $l tree 40; for p in $PAGES; do case $p in artwork-*|offer*|shop|phrase-*|ornaments|wall*|check|relation|collection|buy|person-card) shot $l $p 10;; *) shot $l $p 4;; esac; done; done
   ls "$OUT" | wc -l; exit 0
 fi
 for l in ${LANGS:-ar tr en}; do
