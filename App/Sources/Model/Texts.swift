@@ -338,6 +338,15 @@ enum T {
     static let buyButton = t("شراء الملف الرقمي", "Dijital dosyayı satın al", "Buy the digital file")
     static let buyToFiles = t("افتح ملفاتي", "Dosyalarımı aç", "Open my files")
     static func allSix(_ p: String, _ l: Language) -> String { t("اللوحات الست كلها: \(p)", "Altı tablonun hepsi: \(p)", "All six artworks: \(p)")[l] }
+    // the artworks, offered with the family's name
+    static func offerTitle(_ title: String, _ l: Language) -> String { let n = title.hasPrefix("شجرة ") ? String(title.dropFirst(5)) : title; return t("\(n)، لوحةٌ تليق بمجلسكم", "\(n), duvarınızda bir tablo", "\(n), a work of art for your wall")[l] }
+    static let offerText = t("هكذا تبدو اللوحة باسم عائلتك. بقية الأسماء مثال، وتحلّ أسماؤكم محلّها.", "Tablo ailenizin adıyla böyle duruyor. Diğer isimler örnektir, yerlerine sizinkiler gelir.", "This is the artwork with your family’s name. The other names are samples; yours take their place.")
+    static func offerGrown(_ n: Int, _ l: Language) -> String { let c = Grammar.count(n, .name, l); return t("في شجرتكم الآن \(c)", "Ağacınızda artık \(c) var", "Your tree now has \(c)")[l] }
+    static let offerGrownText = t("وهكذا تبدو لوحتكم. وما تضيفونه لاحقًا يدخلها مجانًا.", "Tablonuz böyle duracak. Sonradan ekledikleriniz de ücretsiz tabloya girer.", "This is how your artwork will look. Names you add later join it for free.")
+    static func offerOne(_ p: String, _ l: Language) -> String { t("هذه اللوحة فقط: \(p)", "Yalnız bu tablo: \(p)", "Only this artwork: \(p)")[l] }
+    static let offerLater = t("أبني شجرتي أولًا", "Önce ağacımı kurayım", "I will build my tree first")
+    static let offerNotNow = t("ليس الآن", "Şimdi değil", "Not now")
+    static let offerBought = t("مبارك! أكمل الأسماء، وتجد ملفات الطباعة في «ملفاتي».", "Hayırlı olsun! İsimleri tamamlayın, baskı dosyaları “Dosyalarım”da.", "Congratulations! Complete the names; the print files are under “My files”.")
     static let restore = t("استعادة المشتريات", "Satın alımları geri yükle", "Restore purchases")
     static let restoreShort = t("استعادة المشتريات", "Geri yükle", "Restore")
     static let restoredNone = t("لم نجد مشتريات سابقة في حسابك.", "Hesabınızda önceki bir satın alım bulamadık.", "We found no earlier purchases in your account.")

@@ -12,6 +12,7 @@ import Foundation
         let shop = Shopping(PracticeShop(owned: value("-test-shop") == "all" ? [Shop.allProduct] : []))
         let m = AppModel(folder: d.appendingPathComponent("support"), documents: d.appendingPathComponent("documents"), cache: caches, fonts: fonts, prefs: MemoryPrefs(), shop: shop, preferred: [l.rawValue], region: "")
         if let f = value("-test-family") { if let g = f == "demo" ? Demo.family(l) : large(f, l) { m.adopt(g) } }
+        if page != nil || m.family != nil { m.neverOffer() }                // pictures of a page show that page; walks from the welcome meet the offer
         if let page { open(page, m, l) }
         return m
     }
@@ -49,6 +50,9 @@ import Foundation
         case "first":
             m.begin(title: l == .ar ? "آل وارف" : l == .tr ? "Çınar" : "Al Warif", founder: l == .ar ? "حمد بن راشد" : l == .tr ? "Hamdi Çınar" : "Hamad bin Rashid", script: l == .ar ? nil : .latn)
             m.path = [.addNames(m.family!.rootID!)]; return
+        case "offer":
+            m.begin(title: T.familyNameSample[l], founder: T.founderSample[l], script: l == .ar ? nil : .latn, late: true)
+            m.show(.name, before: [.addNames(m.family!.rootID!)]); return
         case "script": m.adopt(Demo.family(l, script: .arab)); m.path = [.script]; return
         default: break
         }
@@ -78,6 +82,7 @@ import Foundation
             var e = FamilyEditor(p.family()); let names = l == .ar ? ["وائل", "غازي"] : l == .tr ? ["Vahit", "Gazi"] : ["Adam", "Ghazi"]
             if let r = e.family.rootID, let c = e.family.childIDs(of: r).last { for n in names { _ = try? e.add(n, sex: .male, to: c) } }
             if let back = try? e.family.returnBranch(by: l == .ar ? "أحمد" : l == .tr ? "Ahmet" : "Ahmad"), let d = try? back.data() { m.receive(d, name: "back.arouma") }
+        case "offer-grown": m.show(.grown)
         case "collection": m.tab = .collection
         case "files": m.tab = .files
         case "daughters": m.path = [.artwork(.mahtut), .daughters]

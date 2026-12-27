@@ -13,6 +13,13 @@ struct RootView: View {
         }
         .id(app.language)
         .overlay(alignment: .top) { NoticeBar() }               // at the top: at the bottom it would cover the button that is wanted next
+        .fullScreenCover(item: $app.offer) { OfferPage(offer: $0).preferredColorScheme(.dark) }
+        // the finished tree is looked at first
+        .task(id: app.isTimeToOffer) {
+            guard app.isTimeToOffer else { return }
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            if !Task.isCancelled, await Share.nothingAbove(within: 30), app.isTimeToOffer { app.show(.grown) }
+        }
         .modifier(Questions())
         .modifier(LargerLetters(size: app.letters))
         .environment(app).environment(\.layoutDirection, app.language == .ar ? .rightToLeft : .leftToRight).environment(\.locale, Locale(identifier: app.language == .ar ? "ar@numbers=latn" : app.language.rawValue))

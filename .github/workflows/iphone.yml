@@ -70,10 +70,10 @@ jobs:
         run: |
           xcrun simctl shutdown all || true
           id=$(xcrun simctl create small "iPhone SE (3rd generation)" || xcrun simctl create small "iPhone 13 mini"); app=build/dd/Build/Products/Debug-iphonesimulator/Arouma.app
-          SIM=$id PAGES="welcome start first add paste import names person-card person-edit relation branches branch-in branch-review collection artwork-nakhla phrase ornaments wall check buy files settings" ./scripts/screens.sh $app out/screens/small
+          SIM=$id PAGES="welcome start offer first add paste import names person-card person-edit relation branches branch-in branch-review collection artwork-nakhla phrase ornaments wall check buy files settings" ./scripts/screens.sh $app out/screens/small
           SIM=$id LANGS=ar PAGES="daughters" ./scripts/screens.sh $app out/screens/small
           xcrun simctl ui "$id" content_size accessibility-large
-          SIM=$id LANGS="ar tr" PAGES="welcome start add names person-card relation collection artwork-nakhla phrase ornaments wall check buy" ./scripts/screens.sh $app out/screens/large
+          SIM=$id LANGS="ar tr" PAGES="welcome start offer offer-grown add names person-card relation collection artwork-nakhla phrase ornaments wall check buy" ./scripts/screens.sh $app out/screens/large
       - name: Lay the pictures into the branch "ci-results"
         if: always()
         run: |

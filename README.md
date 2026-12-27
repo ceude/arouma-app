@@ -33,6 +33,10 @@ Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatla
 - **Bu repoyu gizli yap**: **Settings › General**, en alttaki "Danger Zone" bölümünde **Change visibility › Make private**. Bkz. "Çalınmaya karşı koruma".
 - Xcode'da **Product › Archive**, sonra **Distribute App** ile gönder.
 
+## Tabloların teklif edildiği an
+
+Aile adı yazılınca altı tablo o adla bir kez gösterilir; ağaç 12 isme ulaşınca bir kez daha. Sayfa her zaman kapatılabilir. Akrabasından dal alan, daha önce satın alan ya da mağaza fiyatlarına ulaşamayan kişi bu sayfayı görmez. Kuralı: `App/Sources/Model/Offer.swift`, görünüşü: `App/Sources/Views/OfferView.swift`.
+
 ## Çalınmaya karşı koruma
 
 - Bir tablo satın alınmadan önce, ailenin isimlerini taşıyan her resimde filigran vardır. Biri bütün tabloyu ekran ekran toplasa bile eline filigranlı ve baskının yarısından düşük çözünürlükte bir resim geçer. Bu kural ekranlara tek tek yazılmamıştır; resmi veren tek yerdedir (`Shopping.look`), oradan geçmeden resim alınamaz.

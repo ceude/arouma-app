@@ -61,6 +61,9 @@ final class Saver: @unchecked Sendable {
     var path: [Route] = []
     private(set) var notice: Notice?
     var alert: Alert?
+    /// The page that offers the artworks, and where it leads when it is closed.
+    var offer: Offer?
+    @ObservationIgnored var offerNext: [Route]?
     /// What was typed on the first page before it was left: nobody types his family's name twice.
     @ObservationIgnored var begun: (title: String, founder: String, late: Bool, script: Script?) = ("", "", true, nil)
     /// A list that was pasted and not added yet. Somebody who goes back to look at the tree finds it again.
@@ -128,7 +131,7 @@ final class Saver: @unchecked Sendable {
         flush(); editor = FamilyEditor(Family(title: title, founder: founder, language: language, script: language == .ar ? nil : script, founderPassedAway: late)); prefs.set(family!.id.uuidString, "family"); settle(); changed()
     }
     func adopt(_ f: Family) { flush(); editor = FamilyEditor(f); prefs.set(f.id.uuidString, "family"); settle(); changed() }
-    private func settle() { edition += 1; notice = nil; importing = nil; searchKept = nil; tree.reset(); order.reset(); files.reset() }
+    private func settle() { offer = nil; offerNext = nil; edition += 1; notice = nil; importing = nil; searchKept = nil; tree.reset(); order.reset(); files.reset() }
     /// Leaves the open tree. A tree of one's own, if there is one, takes its place; a tree in which nothing was ever written is not kept.
     func closeFamily() {
         guard let f = family else { return }
@@ -216,11 +219,12 @@ final class Saver: @unchecked Sendable {
     /// The branch a relative sent has its own first page.
     var isBranch: Bool { family?.origin != nil }
     /// The page that is shown is dark at the top, so the clock of the phone has to be white.
-    var isOnDark: Bool { path.isEmpty ? family == nil : path.last == .buy }
+    var isOnDark: Bool { offer != nil ? true : path.isEmpty ? family == nil : path.last == .buy }
 
     // MARK: files that are opened
     /// Any file handed to the app: a backup, a branch, a list of names.
     func receive(_ data: Data, name: String) {
+        offer = nil; offerNext = nil                    // a file that was opened comes before anything that is for sale
         flush()                                         // below, the trees on the phone are looked through
         guard name.lowercased().hasSuffix("." + FamilyFile.fileExtension) else {
             importing = nil; let new = family == nil; if new { begin(title: "", founder: "", script: nil) }

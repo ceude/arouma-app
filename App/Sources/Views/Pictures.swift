@@ -16,11 +16,13 @@ import UIKit
 /// An artwork drawn with the family's own names, with a mark across it unless it was bought. Until it is ready a sample or the last picture stands in its place.
 struct ArtPicture: View {
     let job: ArtJob?, sample: String?, longest: Int, lane: ArtStudio.Lane, showsProgress: Bool, label: String
+    /// Told whether the drawing failed.
+    let outcome: ((Bool) -> Void)?
     @Environment(AppModel.self) private var app
     @State private var image: UIImage?
     @State private var progress: Double?
     @State private var failed = false
-    init(_ job: ArtJob?, sample: String? = nil, longest: Int = 760, lane: ArtStudio.Lane = .front, showsProgress: Bool = true, label: String) { self.job = job; self.sample = sample; self.longest = longest; self.lane = lane; self.showsProgress = showsProgress; self.label = label }
+    init(_ job: ArtJob?, sample: String? = nil, longest: Int = 760, lane: ArtStudio.Lane = .front, showsProgress: Bool = true, label: String, outcome: ((Bool) -> Void)? = nil) { self.outcome = outcome; self.job = job; self.sample = sample; self.longest = longest; self.lane = lane; self.showsProgress = showsProgress; self.label = label }
     var body: some View {
         ZStack {
             Color.paper
@@ -43,8 +45,8 @@ struct ArtPicture: View {
         do {
             let u = try await studio.picture(job, longest: longest, look: look, lane: lane) { p in Task { @MainActor in if progress != nil { progress = max(progress ?? 0, p) } } }
             if Task.isCancelled { return }
-            let i = await Shelfful.load(u); if !Task.isCancelled { image = i ?? image; progress = nil; failed = i == nil }
-        } catch { if !Task.isCancelled { progress = nil; failed = true } }
+            let i = await Shelfful.load(u); if !Task.isCancelled { image = i ?? image; progress = nil; failed = i == nil; outcome?(failed) }
+        } catch { if !Task.isCancelled { progress = nil; failed = true; outcome?(true) } }
     }
 }
 

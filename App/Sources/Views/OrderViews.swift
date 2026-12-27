@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-private extension AppModel { func sample(_ a: ArtID) -> String { "art_\(a.rawValue)" + T.ofPicture[language] } }
+extension AppModel { func sample(_ a: ArtID) -> String { "art_\(a.rawValue)" + T.ofPicture[language] } }
 /// «2 من 5»
 private struct StepHeader: View { let route: Route; @Environment(AppModel.self) private var app; var body: some View { Header(app.order.step(route).map { T.step($0.number, of: $0.of, app.language) } ?? "") } }
 

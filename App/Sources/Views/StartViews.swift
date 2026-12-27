@@ -100,14 +100,20 @@ struct StartPage: View {
         } foot: {
             if editing && !empty { BigButton(T.save[l]) { if save() { app.back() } }.accessibilityIdentifier("save") } else {
                 VStack(spacing: 8) {
-                    BigButton(T.startTree[l]) { if ready { start() }; if ready, let r = app.family?.rootID { app.path = [.addNames(r)] } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
-                    BigButton(T.haveList[l], .outline, size: 16) { start(); app.path = [.paste(nil)] }
+                    BigButton(T.startTree[l]) { if ready { start() }; if ready, let r = app.family?.rootID { app.proceed(to: [.addNames(r)]) } else { app.alert = .message(T.nameMissing[l]) } }.accessibilityIdentifier("begin")
+                    BigButton(T.haveList[l], .outline, size: 16) { start(); app.proceed(to: [.paste(nil)]) }
                 }
             }
         }
         .onAppear {
             guard !loaded else { return }; loaded = true
             if editing, let f = app.family { title = f.title; founder = f.founder; script = f.script; late = f.root?.passedAway ?? true } else { let b = app.begun; title = b.title; founder = b.founder; late = b.late; if let s = b.script { script = s } }
+        }
+        // the first artwork with this name is drawn while the finger is still on its way to the button
+        .task(id: [title, founder, script.rawValue, late ? "1" : ""]) {
+            guard ready, !editing || empty else { return }
+            try? await Task.sleep(nanoseconds: 700_000_000); if Task.isCancelled { return }
+            if let j = app.sampleJob(.mahtut, title: title, founder: founder, script: l == .ar ? .arab : script, late: late) { _ = try? await app.studio.picture(j, longest: OfferPage.pixels, look: app.shop.look(.mahtut, l), lane: .back) }
         }
         // left with the arrow or a swipe: what was typed is kept, and a line offers to take it back
         .onDisappear { if editing { save(leaving: true) } else if !began { app.begun = (title, founder, late, script) } }

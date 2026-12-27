@@ -1,7 +1,7 @@
 import AroumaCore
 import Foundation
 
-/// An invented family for the pictures of the pages and for tests. Never used for a real user.
+/// An invented family: for the pictures of the pages, for tests, and as the sample on the page that offers the artworks to somebody who has typed no names yet.
 enum Demo {
     static func family(_ l: Language, script: Script? = nil) -> Family {
         let ar = l == .ar

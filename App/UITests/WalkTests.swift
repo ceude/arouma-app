@@ -23,7 +23,7 @@ final class WalkTests: XCTestCase {
         let a = launch(l)
         at(a, "start").tap()
         write(a, "family", family); write(a, "founder", founder + "\n")      // the return key puts the keyboard away
-        at(a, "begin").tap()
+        at(a, "begin").tap(); at(a, "offer-later").tap()
         for s in sons { write(a, "name", s); at(a, "add").tap() }
         at(a, "back").tap()
         XCTAssertTrue(at(a, "tab0").exists)
@@ -46,7 +46,7 @@ final class WalkTests: XCTestCase {
         at(a, "start").tap(); write(a, "family", w[0]); write(a, "founder", w[1]); look(l + "-01-start-typing"); a.typeText("\n"); look(l + "-02-start")
         // left and opened again: what was typed is still there
         at(a, "back").tap(); at(a, "start").tap(); XCTAssertEqual(at(a, "founder", .textField).value as? String, w[1])
-        at(a, "begin").tap()
+        at(a, "begin").tap(); XCTAssertTrue(at(a, "offer-later").exists); Thread.sleep(forTimeInterval: 12); look(l + "-02b-offer"); at(a, "offer-later").tap()
         write(a, "name", w[2]); look(l + "-03-first-name"); at(a, "add").tap(); write(a, "name", w[3]); at(a, "add").tap(); look(l + "-04-two-names")
         at(a, "next-father").tap(); look(l + "-05-next-father"); write(a, "name", w[4]); at(a, "add").tap(); at(a, "next-father").tap()
         at(a, "no-children").tap(); look(l + "-06-after-no-children")
@@ -63,6 +63,13 @@ final class WalkTests: XCTestCase {
     }
     func testFirstTimeArabic() { firstTime("ar", ["آل وارف", "حمد بن راشد", "ناصر", "علي", "فيصل", "ماجد"]) }
     func testFirstTimeTurkish() { firstTime("tr", ["Çınar", "Hamdi Çınar", "Nasuh", "Ali", "Fatih", "Mert"]) }
+
+    /// All six are bought on the page that comes after the family's name; the names go on afterwards.
+    func testOffer() {
+        let a = launch("ar"); at(a, "start").tap(); write(a, "family", "آل وارف"); write(a, "founder", "حمد بن راشد\n"); at(a, "begin").tap()
+        at(a, "offer-layl").tap(); at(a, "offer-all").tap(); write(a, "name", "ناصر"); at(a, "add").tap(); at(a, "back").tap()
+        at(a, "tab1").tap(); at(a, "art-layl").tap(); XCTAssertTrue(at(a, "choose-art").exists)
+    }
 
     /// A bought artwork becomes a picture for messages, made on the phone.
     func testFile() {

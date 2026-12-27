@@ -129,7 +129,7 @@ struct BigButton: View {
             }
             .foregroundStyle(letters).padding(.horizontal, 20).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: height)
             .background(ground, in: RoundedRectangle(cornerRadius: 14))
-            .overlay { if kind == .outline && enabled { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.forest, lineWidth: 1.5) } }
+            .overlay { if kind == .outline && enabled { RoundedRectangle(cornerRadius: 14).strokeBorder(color ?? .forest, lineWidth: 1.5) } }
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(Pressed()).disabled(!enabled || busy)
