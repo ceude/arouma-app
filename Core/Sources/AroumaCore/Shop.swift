@@ -28,8 +28,8 @@ public enum Shop {
 
     /// Prices at launch for the settings of the store. The app shows what the store reports, never these numbers.
     public static let launchPrices: [(market: String, currency: String, one: Decimal, all: Decimal)] = [
-        ("SA", "SAR", Decimal(string: "74.99")!, Decimal(string: "149.99")!), ("AE", "AED", Decimal(string: "74.99")!, Decimal(string: "149.99")!),
-        ("TR", "TRY", Decimal(string: "799.99")!, Decimal(string: "1599.99")!), ("US", "USD", Decimal(string: "19.99")!, Decimal(string: "39.99")!)]
+        ("SA", "SAR", Decimal(string: "74.99")!, Decimal(string: "109.99")!), ("AE", "AED", Decimal(string: "74.99")!, Decimal(string: "109.99")!),
+        ("TR", "TRY", Decimal(string: "799.99")!, Decimal(string: "1199.99")!), ("US", "USD", Decimal(string: "19.99")!, Decimal(string: "29.99")!)]
 
     /// Name and description of a product for the store.
     public static func storeText(_ product: String, _ l: Language) -> (name: String, about: String)? {

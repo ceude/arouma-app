@@ -25,7 +25,7 @@ Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatla
 - App Store Connect'te uygulamayı oluştur (Bundle Identifier projedekiyle aynı olmalı).
 - Ücretli uygulama sözleşmesini ve banka bilgisini doldur (Business bölümü).
 - Yedi adet "Non-Consumable" ürün aç. Ürün kimlikleri: `arouma.art.mahtut`, `arouma.art.najd`, `arouma.art.sadu`, `arouma.art.layl`, `arouma.art.shamsa`, `arouma.art.nakhla`, `arouma.art.all`.
-- Fiyatlar: tek tablo 74,99 SAR · 74,99 AED · 799,99 TL · diğer ülkeler 19,99 USD. Altısı birden 149,99 SAR · 149,99 AED · 1.599,99 TL · 39,99 USD.
+- Fiyatlar: tek tablo 74,99 SAR · 74,99 AED · 799,99 TL · diğer ülkeler 19,99 USD. Altısı birden 109,99 SAR · 109,99 AED · 1.199,99 TL · 29,99 USD.
 - Mağaza metinleri üç dilde hazır: [Store/magaza-metinleri.md](Store/magaza-metinleri.md).
 - Mağaza görselleri hazır: `Store/pictures/ar`, `tr` ve `en` klasörlerindeki dokuzar resmi, numara sırasıyla, ilgili dilin **iPhone 6.9" Display** bölümüne sürükle. Diğer iPhone boyları için ayrı resim gerekmez.
 - **Pricing and Availability** sayfasının altında "iPhone and iPad Apps on Apple Silicon Macs" ve "Apple Vision Pro" seçeneklerini **kapat**. Dosyaları Mac'te kurcalamak telefondakinden kolaydır.
