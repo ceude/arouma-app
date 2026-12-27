@@ -57,6 +57,11 @@ def main(what, bundle, path):
         ask("bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": bundle, "name": "Arouma", "platform": "IOS"}}}); mine = ids()
         print("::notice::Registered the bundle id " + bundle)
     apps = [d for d in ask("apps?" + urllib.parse.urlencode({"filter[bundleId]": bundle}))["data"] if d["attributes"]["bundleId"] == bundle]
+    if not apps:
+        # the log is public: only an app that bears this name is spoken of, never the others of the account
+        every = [d["attributes"] for d in ask("apps?limit=200&fields[apps]=name,bundleId,primaryLocale")["data"]]
+        for x in every:
+            if re.search("arouma|\u0623\u0631\u0648\u0645", x["name"] + x["bundleId"], re.I): stop("The app exists with another bundle id: %s | %s | %s" % (x["name"], x["bundleId"], x["primaryLocale"]))
     if not apps: stop("The key works. Now create the app once by hand: App Store Connect > Apps > + > New App, bundle id " + bundle)
     print("::notice::The key works and the app exists")
     if what == "team":

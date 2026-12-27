@@ -24,8 +24,6 @@ jobs:
         run: trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT; python3 scripts/asc.py ready "$BUNDLE" "$RUNNER_TEMP/key.p8"
   upload:
     needs: ready
-    # the archive is tried even when the key is not there yet; the upload is not
-    if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 150
     env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
@@ -58,7 +56,6 @@ jobs:
           for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName ITSAppUsesNonExemptEncryption; do echo "::notice::$k $(/usr/libexec/PlistBuddy -c "Print $k" "$A/Info.plist")"; done
           [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$A/Info.plist")" = "$BUNDLE" ]
       - name: Upload
-        if: needs.ready.result == 'success'
         env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
         run: |
           K="$RUNNER_TEMP/key.p8"; trap 'rm -f "$K"' EXIT
