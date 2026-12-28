@@ -1,0 +1,61 @@
+Attributes: Application, 0x106cada40, pid: 28152, label: 'Arouma'
+Element subtree:
+ →Application, 0x106cada40, pid: 28152, label: 'Arouma'
+    Window (Main), 0x106cadb80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x106cad400, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x106cad900, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x106caebc0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x106cadcc0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x106cade00, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x106cadf40, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x106cae080, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x106cae1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x106cae300, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x106cae440, {{201.0, 451.0}, {0.0, 0.0}}
+                        Image, 0x106cae580, {{0.0, 0.0}, {402.0, 784.0}}, identifier: 'tree', label: 'Çizilmiş aile ağacı. Kartını açmak için bir isme dokunun.'
+                        Button, 0x106cae6c0, {{14.0, 70.0}, {200.0, 50.0}}, identifier: 'family-menu', label: 'Çınar Ailesi, 53 isim · 4 kuşak'
+                          StaticText, 0x106caea80, {{28.0, 75.3}, {84.3, 21.0}}, label: 'Çınar Ailesi'
+                          Other, 0x106cae800, {{120.6, 83.3}, {9.6, 5.5}}
+                          StaticText, 0x106cae940, {{28.0, 96.3}, {106.0, 18.3}}, label: '53 isim · 4 kuşak'
+                        Button, 0x106cac8c0, {{222.0, 70.0}, {50.0, 50.0}}, identifier: 'names', label: 'İsim listesi'
+                          Other, 0x106caca00, {{239.0, 88.5}, {16.8, 13.4}}
+                        Button, 0x106cacb40, {{280.0, 70.0}, {50.0, 50.0}}, identifier: 'search', label: 'İsimle ya da babasıyla arayın'
+                          Other, 0x106cacc80, {{297.2, 87.2}, {17.0, 17.0}}
+                        Button, 0x106cacdc0, {{338.0, 70.0}, {50.0, 50.0}}, identifier: 'settings', label: 'Ayarlar'
+                          Other, 0x106cacf00, {{353.8, 84.8}, {18.8, 20.8}}
+                        StaticText, 0x106cad040, {{20.0, 607.0}, {362.0, 34.0}}, label: 'Ağaçta bir isme dokunun'
+                          Other, 0x106cad180, {{20.0, 607.0}, {362.0, 34.0}}
+                            Other, 0x106cad2c0, {{0.0, 587.0}, {402.0, 74.0}}
+                        StaticText, 0x106cad540, {{20.0, 643.0}, {294.3, 46.3}}, label: 'İsimleri tamamlayın ya da “Tablolar”dan tablonuzu seçin.'
+                        Button, 0x106cad680, {{20.0, 701.3}, {115.3, 74.7}}, identifier: 'continue', label: 'İsim eklemeye devam'
+                          Other, 0x106cad7c0, {{71.0, 711.0}, {13.7, 13.7}}
+                          StaticText, 0x106caed00, {{28.3, 733.3}, {98.7, 36.7}}, label: 'İsim eklemeye devam'
+                        Button, 0x106caee40, {{143.3, 701.3}, {115.3, 74.7}}, label: 'Akrabaya dal gönder'
+                          Other, 0x106caef80, {{194.0, 709.7}, {13.7, 15.5}}
+                          StaticText, 0x106caf0c0, {{166.3, 733.3}, {69.3, 36.7}}, label: 'Akrabaya dal gönder'
+                        Button, 0x106caf200, {{266.7, 701.3}, {115.3, 74.7}}, label: 'Ağacı yedekle'
+                          Other, 0x106caf340, {{318.5, 719.0}, {12.0, 16.4}}
+                          StaticText, 0x106caf480, {{279.0, 742.5}, {90.7, 18.3}}, label: 'Ağacı yedekle'
+                        Other, 0x106caf5c0, {{0.0, 784.0}, {402.0, 90.0}}, label: 'Gezinme'
+                          Other, 0x106caf700, {{0.0, 784.0}, {402.0, 1.0}}
+                          Button, 0x106caf840, {{12.0, 792.0}, {126.0, 48.0}}, identifier: 'tab0', label: 'Ağaç', Selected
+                            Other, 0x106caf980, {{69.5, 797.3}, {11.3, 19.2}}
+                            StaticText, 0x106cafac0, {{12.0, 792.0}, {126.0, 48.0}}, label: 'Ağaç'
+                          Button, 0x106cafc00, {{138.0, 792.0}, {126.0, 48.0}}, identifier: 'tab1', label: 'Tablolar'
+                            Other, 0x106cafd40, {{192.7, 797.9}, {16.9, 17.8}}
+                            StaticText, 0x106cafe80, {{138.0, 792.0}, {126.0, 48.0}}, label: 'Tablolar'
+                          Button, 0x106c952c0, {{264.0, 792.0}, {126.0, 48.0}}, identifier: 'tab2', label: 'Dosyalarım'
+                            Other, 0x106d10000, {{320.7, 797.9}, {13.0, 17.8}}
+                            StaticText, 0x106d10140, {{264.0, 792.0}, {126.0, 48.0}}, label: 'Dosyalarım'
+                Other, 0x106d10280, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x106d103c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x106d10500, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x106d10640, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x106d10780, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x106cada40, pid: 28152, label: 'Arouma'
+Query chain:
+ →Find: Target Application 'com.ceude.arouma'
+  Output: {
+    Application, 0x106d108c0, pid: 28152, label: 'Arouma'
+  }

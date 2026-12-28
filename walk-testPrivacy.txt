@@ -1,0 +1,89 @@
+Attributes: Application, 0x1148a8140, pid: 52216, label: 'Arouma'
+Element subtree:
+ →Application, 0x1148a8140, pid: 52216, label: 'Arouma'
+    Window (Main), 0x1148aa580, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1148a92c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1148a9400, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1148a9540, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1148a8500, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1148a8640, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1148a8780, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1148a88c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1148a8a00, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1148a8b40, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x1148a8c80, {{201.0, 451.0}, {0.0, 0.0}}
+                        Button, 0x1148a8dc0, {{12.0, 68.0}, {48.0, 48.0}}, identifier: 'back', label: 'Geri'
+                          Other, 0x1148aa300, {{12.0, 68.0}, {48.0, 48.0}}
+                        Other, 0x1148a9040, {{342.0, 68.0}, {48.0, 48.0}}
+                        ScrollView, 0x1148a9180, {{0.0, 120.0}, {402.0, 754.0}}
+                          Other, 0x1148aa440, {{0.0, -167.0}, {402.0, 1007.0}}
+                            StaticText, 0x1148a8280, {{22.0, -167.0}, {358.0, 43.0}}, label: 'Ayarlar'
+                              Other, 0x1148a83c0, {{22.0, -167.0}, {358.0, 43.0}}
+                                Other, 0x1148a9680, {{-4.0, -193.0}, {410.0, 95.0}}
+                            Button, 0x1148a97c0, {{40.0, -110.0}, {322.0, 70.7}}, identifier: 'shop', label: 'Tabloları satın al, Tek tablo: 74.99 ر.س
+Altı tablonun hepsi: 109.99 ر.س'
+                              Button, 0x1148a9900, {{40.0, -110.0}, {322.0, 70.7}}, label: 'Tabloları satın al, Tek tablo: 74.99 ر.س
+Altı tablonun hepsi: 109.99 ر.س'
+                                Other, 0x1148a9a40, {{43.1, -84.0}, {17.7, 18.7}}
+                                StaticText, 0x1148a9b80, {{78.0, -104.0}, {124.0, 21.0}}, label: 'Tabloları satın al'
+                                StaticText, 0x1148a9cc0, {{78.0, -82.0}, {196.7, 36.7}}, label: 'Tek tablo: 74.99 ر.س
+Altı tablonun hepsi: 109.99 ر.س'
+                                Other, 0x1148a9e00, {{350.1, -80.6}, {6.5, 11.8}}
+                              Other, 0x1148a9f40, {{40.0, -40.3}, {322.0, 1.0}}
+                            Button, 0x1148a8f00, {{40.0, -39.3}, {322.0, 56.0}}, identifier: 'restore', label: 'Satın alımları geri yükle'
+                              StaticText, 0x1148aa6c0, {{40.0, -39.3}, {322.0, 56.0}}, label: 'Satın alımları geri yükle'
+                              Other, 0x1148aa800, {{350.1, -17.2}, {6.5, 11.8}}
+                            StaticText, 0x1148aa940, {{22.0, 30.7}, {94.7, 19.7}}, label: 'Uygulama dili'
+                            Button, 0x1148aaa80, {{26.0, 62.3}, {114.0, 46.0}}, identifier: 'language-ar', label: 'العربية'
+                            Button, 0x1148aabc0, {{144.0, 62.3}, {114.0, 46.0}}, identifier: 'language-tr', label: 'Türkçe', Selected
+                            Button, 0x1148aad00, {{262.0, 62.3}, {114.0, 46.0}}, identifier: 'language-en', label: 'English'
+                            StaticText, 0x1148aae40, {{22.0, 120.3}, {244.3, 19.7}}, label: 'Tablodaki dua her dilde Arapça kalır.'
+                            Button, 0x1148aaf80, {{40.0, 150.0}, {322.0, 54.0}}, label: 'Tablodaki isimlerin yazısı, Şimdi: Türkçe harfler'
+                              StaticText, 0x1148ab0c0, {{40.0, 156.8}, {188.0, 21.0}}, label: 'Tablodaki isimlerin yazısı'
+                              StaticText, 0x1148ab200, {{40.0, 178.8}, {130.3, 18.3}}, label: 'Şimdi: Türkçe harfler'
+                              Other, 0x1148ab340, {{350.1, 171.1}, {6.5, 11.8}}
+                            StaticText, 0x1148ab480, {{40.0, 232.0}, {299.7, 22.3}}, label: 'Ailenizin isimleri yalnız telefonunuzda'
+                            StaticText, 0x1148ab5c0, {{40.0, 258.3}, {315.3, 67.3}}, label: 'Hesap gerekmez, isimler internete yüklenmez. Siz göndermedikçe telefonunuzdan çıkmaz. Gelecek nesiller için bir kopyasını saklayın.'
+                            Button, 0x1148ab700, {{40.0, 329.7}, {322.0, 58.0}}, identifier: 'backup', label: 'Ağacı yedekle, Henüz yedek yok'
+                              Button, 0x1148ab840, {{40.0, 329.7}, {322.0, 58.0}}, label: 'Ağacı yedekle, Henüz yedek yok'
+                                StaticText, 0x1148ab980, {{40.0, 338.5}, {103.3, 21.0}}, label: 'Ağacı yedekle'
+                                StaticText, 0x1148abac0, {{40.0, 360.5}, {106.7, 18.3}}, label: 'Henüz yedek yok'
+                                Other, 0x1148abc00, {{350.1, 352.8}, {6.5, 11.8}}
+                              Other, 0x1148abd40, {{40.0, 386.7}, {322.0, 1.0}}
+                            Button, 0x1148abe80, {{40.0, 387.7}, {322.0, 58.0}}, label: 'Yedekten geri yükle, Telefondaki dosyalardan ya da iCloud’dan'
+                              Button, 0x1148a7340, {{40.0, 387.7}, {322.0, 58.0}}, label: 'Yedekten geri yükle, Telefondaki dosyalardan ya da iCloud’dan'
+                                StaticText, 0x1148a7480, {{40.0, 396.5}, {146.0, 21.0}}, label: 'Yedekten geri yükle'
+                                StaticText, 0x1148a75c0, {{40.0, 418.5}, {259.7, 18.3}}, label: 'Telefondaki dosyalardan ya da iCloud’dan'
+                                Other, 0x1148a7700, {{350.1, 410.8}, {6.5, 11.8}}
+                              Other, 0x1148a7840, {{40.0, 444.7}, {322.0, 1.0}}
+                            Button, 0x1148a7980, {{40.0, 445.7}, {322.0, 58.0}}, label: 'İsimleri Excel’e aktar, Bütün isimler tek dosyada'
+                              StaticText, 0x1148a7ac0, {{40.0, 454.5}, {156.3, 21.0}}, label: 'İsimleri Excel’e aktar'
+                              StaticText, 0x1148a7c00, {{40.0, 476.5}, {163.3, 18.3}}, label: 'Bütün isimler tek dosyada'
+                              Other, 0x1148a7d40, {{350.1, 468.8}, {6.5, 11.8}}
+                            StaticText, 0x1148a7e80, {{22.0, 519.7}, {168.3, 19.7}}, label: 'Uygulamadaki yazı boyu'
+                            Other, 0x1148b4000, {{22.0, 547.3}, {358.0, 50.0}}, label: 'Uygulamadaki yazı boyu'
+                              Button, 0x1148b4140, {{25.0, 550.3}, {114.7, 44.0}}, label: 'Normal', Selected
+                              Button, 0x1148b4280, {{143.7, 550.3}, {114.7, 44.0}}, label: 'Büyük'
+                              Button, 0x1148b43c0, {{262.3, 550.3}, {114.7, 44.0}}, label: 'Çok büyük'
+                            Button, 0x1148b4500, {{40.0, 611.3}, {322.0, 54.0}}, label: 'Yeni bir ağaç başlat'
+                              StaticText, 0x1148b4640, {{40.0, 611.3}, {322.0, 54.0}}, label: 'Yeni bir ağaç başlat'
+                              Other, 0x1148b4780, {{345.5, 631.8}, {13.1, 13.1}}
+                            Button, 0x1148b48c0, {{40.0, 681.3}, {322.0, 70.7}}, identifier: 'privacy', label: 'Gizlilik ve yardım, Hakkınızda hiçbir bilgi toplamayız. Bize de buradan yazabilirsiniz.'
+                              Other, 0x1148b4a00, {{42.6, 707.3}, {18.7, 18.7}}
+                              StaticText, 0x1148b4b40, {{78.0, 687.3}, {127.7, 21.0}}, label: 'Gizlilik ve yardım'
+                              StaticText, 0x1148b4c80, {{78.0, 709.3}, {216.7, 36.7}}, label: 'Hakkınızda hiçbir bilgi toplamayız. Bize de buradan yazabilirsiniz.'
+                              Other, 0x1148b4dc0, {{350.1, 710.8}, {6.5, 11.8}}
+                            Button, 0x1148b4f00, {{22.0, 782.0}, {358.0, 46.0}}, label: 'Ağacı bu telefondan sil'
+                          Other, 0x1148b5040, {{369.0, 148.0}, {30.0, 664.0}}, label: 'Vertical scroll bar, 2 pages', value: 100%
+                            Other, 0x1148b5180, {{396.0, 332.3}, {3.0, 476.7}}
+                          Other, 0x1148b52c0, {{369.0, 148.0}, {30.0, 664.0}}, label: 'Vertical scroll bar, 2 pages', value: 100%
+                            Other, 0x1148b5400, {{396.0, 332.3}, {3.0, 476.7}}
+                Other, 0x1148b5540, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1148b5680, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x1148a8140, pid: 52216, label: 'Arouma'
+Query chain:
+ →Find: Target Application 'com.ceude.arouma'
+  Output: {
+    Application, 0x1148b57c0, pid: 52216, label: 'Arouma'
+  }

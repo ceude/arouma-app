@@ -1,0 +1,22 @@
+Test Case '-[AroumaUITests.WalkTests testArabic]' started.
+Test Case '-[AroumaUITests.WalkTests testArabic]' passed (69.264 seconds).
+Test Case '-[AroumaUITests.WalkTests testFamilies]' started.
+Test Case '-[AroumaUITests.WalkTests testFamilies]' passed (68.513 seconds).
+Test Case '-[AroumaUITests.WalkTests testFile]' started.
+Test Case '-[AroumaUITests.WalkTests testFile]' passed (25.941 seconds).
+Test Case '-[AroumaUITests.WalkTests testFirstTimeArabic]' started.
+Test Case '-[AroumaUITests.WalkTests testFirstTimeArabic]' passed (224.466 seconds).
+Test Case '-[AroumaUITests.WalkTests testFirstTimeTurkish]' started.
+Test Case '-[AroumaUITests.WalkTests testFirstTimeTurkish]' passed (229.024 seconds).
+Test Case '-[AroumaUITests.WalkTests testOffer]' started.
+Test Case '-[AroumaUITests.WalkTests testOffer]' passed (40.552 seconds).
+Test Case '-[AroumaUITests.WalkTests testPrivacy]' started.
+Test Case '-[AroumaUITests.WalkTests testPrivacy]' passed (44.473 seconds).
+Test Case '-[AroumaUITests.WalkTests testShopInSettings]' started.
+Test Case '-[AroumaUITests.WalkTests testShopInSettings]' passed (39.938 seconds).
+Test Case '-[AroumaUITests.WalkTests testTurkish]' started.
+Test Case '-[AroumaUITests.WalkTests testTurkish]' passed (50.875 seconds).
+	 Executed 9 tests, with 0 failures (0 unexpected) in 793.046 (793.065) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 793.046 (793.067) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 793.046 (793.071) seconds
+** TEST EXECUTE SUCCEEDED **
