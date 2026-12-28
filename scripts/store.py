@@ -185,6 +185,8 @@ def fill(bundle, path):
     step("Age rating", lambda: age(ask, app))
     step("Price of the app", lambda: free(ask, app))
     step("Countries of the app", lambda: countries(ask, app))
+    # two verses are quoted with the names of their published translations (Diyanet, Saheeh International), and the fonts are open ones
+    step("Third-party content", lambda: ask.change("apps", app, {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}) and "quoted, with the source")
 
     page = {}
     def descriptions():
