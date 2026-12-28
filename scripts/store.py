@@ -14,6 +14,8 @@ HEADS = {"ar": "## العربية", "tr": "## Türkçe", "en": "## English"}
 LIMITS = {"Name": 30, "Subtitle": 30, "Keywords": 100, "Promotional text": 170, "Description": 4000}
 # base price for every country, then the countries with a price of their own: (one artwork, all six)
 PAGE = "https://cudlabs.com/arouma/privacy/"
+# mainland China wants declarations and a licence of its own, which only its own market would be worth
+NOT_IN = ("CHN",)
 PRICES = {"USA": ("19.99", "29.99"), "SAU": ("74.99", "109.99"), "ARE": ("74.99", "109.99"), "TUR": ("799.99", "1199.99")}
 
 def texts():
@@ -159,11 +161,16 @@ def free(ask, app):
     return "free"
 
 def countries(ask, app):
-    try: ask("apps/%s/appAvailabilityV2" % app)["data"]["id"]; return "there before"
-    except (Refused, KeyError, TypeError): pass
+    try:
+        i = ask("apps/%s/appAvailabilityV2" % app)["data"]["id"]
+        for x in ask.all("v2/appAvailabilities/%s/territoryAvailabilities?include=territory&limit=200" % i):
+            if x["relationships"]["territory"]["data"]["id"] in NOT_IN and x["attributes"].get("available"): ask.change("territoryAvailabilities", x["id"], {"available": False})
+        return "%d" % sum(bool(x["attributes"].get("available")) for x in ask.all("v2/appAvailabilities/%s/territoryAvailabilities?limit=200" % i))
+    except (Refused, KeyError, TypeError) as e:
+        if not str(e).startswith("404"): raise
     lands = [t["id"] for t in ask.all("territories?limit=200")]
     ask("v2/appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {"app": one("apps", app), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % t} for t in lands]}}},
-        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": True}, "relationships": {"territory": one("territories", t)}} for t in lands]})
+        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": t not in NOT_IN}, "relationships": {"territory": one("territories", t)}} for t in lands]})
     return "%d" % len(lands)
 
 def fill(bundle, path):
@@ -363,6 +370,7 @@ def submit(bundle, path):
             assert p["attributes"]["state"] == "READY_TO_SUBMIT", p["attributes"]["productId"] + " " + p["attributes"]["state"]
             i = [x["id"] for x in ask.all("v2/inAppPurchases/%s/versions" % p["id"]) if x["attributes"]["state"] in ("PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW")]; assert len(i) == 1, p["attributes"]["productId"] + " has no version to hand in"; want.add(("inAppPurchaseVersion", i[0]))
         assert len(want) == 8, "%d things, 8 were expected" % len(want)
+        say("Countries", countries(ask, app))
         ask.change("appStoreVersions", v, {"releaseType": "AFTER_APPROVAL"}, {"build": one("builds", b[0]["id"])}); say("Build %d, live after the approval" % build)
         draft = [s["id"] for s in subs if s["attributes"]["state"] == "READY_FOR_REVIEW"]; assert len(draft) < 2, "several drafts"
         s = draft[0] if draft else ask.add("reviewSubmissions", {"platform": "IOS"}, {"app": one("apps", app)})["id"]; have = {x[:2] for x in held(ask, s)}; assert have <= want, "the draft holds something else"
