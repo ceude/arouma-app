@@ -53,7 +53,9 @@ class Store:
             with urllib.request.urlopen(r, timeout=90) as a: b = a.read(); return json.loads(b) if b else {}
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503) and again: time.sleep(8); return self(p, body, method, again - 1)
-            try: why = "; ".join(x.get("detail") or x.get("title", "") for x in json.load(e)["errors"])
+            try:
+                all = json.load(e)["errors"]; all += [y for x in all for z in ((x.get("meta") or {}).get("associatedErrors") or {}).values() for y in z]
+                why = "; ".join(x.get("detail") or x.get("title", "") for x in all)
             except Exception: why = ""
             raise Refused("%d %s" % (e.code, why))
     def all(self, p):
@@ -369,7 +371,7 @@ def submit(bundle, path):
         if os.environ.get("REALLY") != "yes": return say("Everything is ready. Nothing was handed in: that needs the word yes")
         ask.change("reviewSubmissions", s, {"submitted": True}); time.sleep(10)
         say("Handed in", ask("reviewSubmissions/" + s)["data"]["attributes"]["state"], ask("appStoreVersions/" + v)["data"]["attributes"]["appStoreState"])
-    except (Refused, AssertionError, urllib.error.URLError) as e: asc.stop("Handing in: %s" % str(e)[:700])
+    except (Refused, AssertionError, urllib.error.URLError) as e: asc.stop("Handing in: %s" % str(e)[:3000])
 
 def look(bundle, path):
     """Reads what App Store Connect holds and changes nothing."""
