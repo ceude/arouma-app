@@ -427,7 +427,10 @@ enum T {
     static let replaceBoth = t("احتفظ بالاثنتين", "İkisi de kalsın", "Keep both")
     static let recovered = t("تعذّر فتح آخر ملف، فعدنا إلى آخر نسخة سليمة من الأسماء.", "Son kayıt açılamadı, isimlerin sağlam olan son kaydına döndük.", "The latest file could not be opened, so we went back to the last good copy of the names.")
     static let restoredTree = t("عادت شجرتك من النسخة المحفوظة.", "Ağacınız yedekten geri yüklendi.", "Your tree is back from the saved copy.")
-    static let privacy = t("الخصوصية", "Gizlilik", "Privacy")
+    static let privacy = t("الخصوصية والمساعدة", "Gizlilik ve yardım", "Privacy and help")
+    static let privacyText = t("لا نجمع أي معلومة عنك، ومن هنا تراسلنا.", "Hakkınızda hiçbir bilgi toplamayız. Bize de buradan yazabilirsiniz.", "We collect nothing about you. You can write to us from here too.")
+    /// The page of the docs folder, on the website; it holds all three languages.
+    static func privacyPage(_ l: Language) -> URL { URL(string: "https://cudlabs.com/arouma/privacy/#" + l.rawValue)! }
 
     static let wivesNotHere = t("الزوجات لا يُكتبن في الشجرة. اسم الأم يُكتب في صفحة كل ابن، تحت «الأم».", "Eşler ağaca yazılmaz. Annenin ismini, çocuğun kendi sayfasında “Annesi” satırına yazabilirsiniz.", "Wives are not written in the tree. The mother’s name goes on the page of each child, under “Mother”.")
     static let leaveEmpty = t("لا بأس، اتركه فارغًا. يمكنك إضافته متى عرفت.", "Sorun değil, boş bırakın. Öğrenince eklersiniz.", "That is fine, leave it empty. Add it whenever you find out.")

@@ -29,7 +29,7 @@ Xcode'dan açılan uygulamada satın alma denemesi gerçek para çekmez; fiyatla
 - Mağaza metinleri üç dilde hazır: [Store/magaza-metinleri.md](Store/magaza-metinleri.md).
 - Mağaza görselleri hazır: `Store/pictures/ar`, `tr` ve `en` klasörlerindeki dokuzar resmi, numara sırasıyla, ilgili dilin **iPhone 6.9" Display** bölümüne sürükle. Diğer iPhone boyları için ayrı resim gerekmez.
 - **Pricing and Availability** sayfasının altında "iPhone and iPad Apps on Apple Silicon Macs" ve "Apple Vision Pro" seçeneklerini **kapat**. Dosyaları Mac'te kurcalamak telefondakinden kolaydır.
-- **Gizlilik sayfasını açmak** (Apple zorunlu tutar): GitHub'da `arouma-site` adlı yeni ve **herkese açık** küçük bir repo aç, `docs` klasörünün içindekileri oraya yükle (**Add file › Upload files**). O repoda **Settings › Pages**, "Branch" olarak `main` seç, **Save**. Birkaç dakika sonra çıkan adresi App Store Connect'te hem "Privacy Policy URL" hem "Support URL" alanına yaz.
+- **Gizlilik sayfası** (Apple zorunlu tutar): `docs` klasörünün içindekiler `cudlabs-site` reposunda `arouma/privacy/` klasöründe durur. Uygulamanın ayarları ve App Store sayfası `https://cudlabs.com/arouma/privacy/` adresini açar; önce sayfa, sonra uygulama yayına girer.
 - **Bu repoyu gizli yap**: **Settings › General**, en alttaki "Danger Zone" bölümünde **Change visibility › Make private**. Bkz. "Çalınmaya karşı koruma".
 - Xcode'da **Product › Archive**, sonra **Distribute App** ile gönder.
 

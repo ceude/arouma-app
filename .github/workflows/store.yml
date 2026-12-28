@@ -1,11 +1,13 @@
-# Fills in the texts, pictures and purchases of the store page. Submits nothing for review.
+# Fills in the texts, pictures and purchases of the store page. Only "submit" with the word yes hands the app in for review.
 # Starts by hand (Actions > Store page > Run workflow) or when .github/store changes.
 name: Store page
 on:
   workflow_dispatch:
     inputs:
-      what: { description: 'fill, look (changes nothing), lock or contact (see scripts/store.py)', default: 'look', type: string }
+      what: { description: 'fill, look (changes nothing), lock, contact, film or submit (see scripts/store.py)', default: 'look', type: string }
       sealed: { description: 'For contact: only what was closed with the key, never plain words', default: '', type: string }
+      build: { description: 'For submit: the number of the build', default: '0', type: string }
+      really: { description: 'For submit: yes hands it in, anything else only prepares it', default: 'no', type: string }
   push:
     branches: [main]
     paths: ['.github/store']
@@ -13,10 +15,22 @@ concurrency: { group: store, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   fill:
+    if: inputs.what != 'film'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Fill in
-        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', WHAT: "${{ inputs.what || 'fill' }}", SEALED: '${{ inputs.sealed }}' }
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', WHAT: "${{ inputs.what || 'fill' }}", SEALED: '${{ inputs.sealed }}', BUILD: '${{ inputs.build }}', REALLY: '${{ inputs.really }}' }
         run: trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT; python3 scripts/store.py check && python3 -u scripts/store.py "$WHAT" com.ceude.arouma "$RUNNER_TEMP/key.p8"
+  # The recording for App Review waits in a draft release, which only the owner sees, and is closed with the key as well.
+  film:
+    if: inputs.what == 'film'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write }          # without it a draft cannot be read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attach the recording
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', GH_TOKEN: '${{ github.token }}', FILM: '${{ runner.temp }}/film.sealed' }
+        run: trap 'rm -f "$RUNNER_TEMP/key.p8" "$FILM"' EXIT; gh release download for-review -p film.sealed -O "$FILM" && python3 -u scripts/store.py film com.ceude.arouma "$RUNNER_TEMP/key.p8"

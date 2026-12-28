@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Fills in App Store Connect from this repository:  store.py check|fill|look|lock|contact <bundle id> <file for the key>
+"""Fills in App Store Connect from this repository:  store.py check|fill|look|lock|contact|film|submit <bundle id> <file for the key>
 
 Texts and review note from Store/magaza-metinleri.md, pictures from Store/pictures, purchases from App/Config/Arouma.storekit.
-Only adds and corrects: it deletes nothing, and it never submits anything for review. May be run again at any time.
+Only adds and corrects: it deletes nothing. Only "submit" hands the app in for review; everything else may be run again at any time.
 The log is public: neither secrets nor persons nor other apps of the account are printed."""
 import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +13,7 @@ LOCALES = {"ar": "ar-SA", "tr": "tr", "en": "en-US"}
 HEADS = {"ar": "## العربية", "tr": "## Türkçe", "en": "## English"}
 LIMITS = {"Name": 30, "Subtitle": 30, "Keywords": 100, "Promotional text": 170, "Description": 4000}
 # base price for every country, then the countries with a price of their own: (one artwork, all six)
+PAGE = "https://cudlabs.com/arouma/privacy/"
 PRICES = {"USA": ("19.99", "29.99"), "SAU": ("74.99", "109.99"), "ARE": ("74.99", "109.99"), "TUR": ("799.99", "1199.99")}
 
 def texts():
@@ -129,6 +130,40 @@ def send(ask, library, path, b, name):
         with urllib.request.urlopen(r, timeout=120): pass
     ask.change("appAssetLibraryImages", d["id"], {"uploaded": True}); return d["id"]
 
+EDITABLE = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+
+def mine(ask, bundle):
+    return [d["id"] for d in ask.all("apps?limit=200&fields[apps]=name,bundleId") if d["attributes"]["bundleId"] == bundle][0]
+
+def info_of(ask, app): return [d for d in ask.all("apps/%s/appInfos" % app) if d["attributes"].get("appStoreState") not in ("READY_FOR_SALE", "REMOVED_FROM_SALE")][0]["id"]
+
+# None of this is in the app. Branches go to a relative as a file, through the share sheet of the phone: no chat and nothing published.
+NOT_THERE = ("advertising", "ageAssurance", "datingAndRelationships", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "sharedLocation", "socialMedia", "socialMediaAgeRestricted", "unrestrictedWebAccess", "userGeneratedContent")
+NEVER = ("alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons", "horrorOrFearThemes", "matureOrSuggestiveThemes", "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
+         "sexualContentGraphicAndNudity", "sexualContentOrNudity", "violenceCartoonOrFantasy", "violenceRealistic", "violenceRealisticProlongedGraphicOrSadistic")
+
+def age(ask, app):
+    d = ask("appInfos/%s/ageRatingDeclaration" % info_of(ask, app))["data"]; have = d["attributes"]
+    ask.change("ageRatingDeclarations", d["id"], {**{k: False for k in NOT_THERE if k in have}, **{k: "NONE" for k in NEVER if k in have}})
+    left = [k for k, v in have.items() if v is None and k not in NOT_THERE + NEVER]; return "answered" + (", left empty: " + " ".join(left) if left else "")
+
+def free(ask, app):
+    try:
+        if ask("appPriceSchedules/%s/manualPrices?limit=1" % app)["data"]: return "there before"
+    except Refused: pass
+    p = next(d for d in ask.all("apps/%s/appPricePoints?filter[territory]=USA&limit=200" % app) if float(d["attributes"]["customerPrice"]) == 0)
+    ask("appPriceSchedules", {"data": {"type": "appPriceSchedules", "relationships": {"app": one("apps", app), "baseTerritory": one("territories", "USA"), "manualPrices": {"data": [{"type": "appPrices", "id": "${free}"}]}}},
+        "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None}, "relationships": {"appPricePoint": one("appPricePoints", p["id"])}}]})
+    return "free"
+
+def countries(ask, app):
+    try: ask("apps/%s/appAvailabilityV2" % app)["data"]["id"]; return "there before"
+    except (Refused, KeyError, TypeError): pass
+    lands = [t["id"] for t in ask.all("territories?limit=200")]
+    ask("v2/appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {"app": one("apps", app), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % t} for t in lands]}}},
+        "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": True}, "relationships": {"territory": one("territories", t)}} for t in lands]})
+    return "%d" % len(lands)
+
 def fill(bundle, path):
     ask = Store(path); words, note = texts(); failed = []
     def step(name, f, quiet=False):
@@ -143,20 +178,22 @@ def fill(bundle, path):
         ask.change("appInfos", info, relations={"primaryCategory": one("appCategories", "LIFESTYLE"), "secondaryCategory": one("appCategories", "REFERENCE")})
         have = {d["attributes"]["locale"]: d["id"] for d in ask.all("appInfos/%s/appInfoLocalizations" % info)}
         for l, w in words.items():
-            a = {"name": w["Name"], "subtitle": w["Subtitle"]}
+            a = {"name": w["Name"], "subtitle": w["Subtitle"], "privacyPolicyUrl": PAGE + "#" + l}
             if LOCALES[l] in have: ask.change("appInfoLocalizations", have[LOCALES[l]], a)
             else: ask.add("appInfoLocalizations", dict(a, locale=LOCALES[l]), {"appInfo": one("appInfos", info)})
     step("Names, subtitles and categories", names)
+    step("Age rating", lambda: age(ask, app))
+    step("Price of the app", lambda: free(ask, app))
+    step("Countries of the app", lambda: countries(ask, app))
 
     page = {}
     def descriptions():
         v = [d for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"].get("appStoreState") == "PREPARE_FOR_SUBMISSION"]
         page["version"] = (v[0] if v else ask.add("appStoreVersions", {"platform": "IOS", "versionString": "1.0", "releaseType": "MANUAL"}, {"app": one("apps", app)}))["id"]
-        # nothing may go live by itself after a review
-        ask.change("appStoreVersions", page["version"], {"releaseType": "MANUAL"})
+        ask.change("appStoreVersions", page["version"], {"copyright": "2026 cud.labs"})
         have = {d["attributes"]["locale"]: d["id"] for d in ask.all("appStoreVersions/%s/appStoreVersionLocalizations" % page["version"])}
         for l, w in words.items():
-            a = {"description": w["Description"], "keywords": w["Keywords"], "promotionalText": w["Promotional text"]}
+            a = {"description": w["Description"], "keywords": w["Keywords"], "promotionalText": w["Promotional text"], "supportUrl": PAGE + "#" + l}
             if LOCALES[l] in have: ask.change("appStoreVersionLocalizations", have[LOCALES[l]], a); page[l] = have[LOCALES[l]]
             else: page[l] = ask.add("appStoreVersionLocalizations", dict(a, locale=LOCALES[l]), {"appStoreVersion": one("appStoreVersions", page["version"])})["id"]
     step("Descriptions and keywords", descriptions)
@@ -267,19 +304,84 @@ def contact(bundle, path):
         # Apple's answer may repeat what was sent: only the names of the fields are said
         asc.stop("Review contact: %s %s" % (type(e).__name__, " ".join(sorted(set(re.findall(r"contact[A-Z]\w+|notes|^\d{3}", why))))))
 
+def film(bundle, path):
+    """The recording for App Review. It shows a person's phone, so it comes here closed with the key (seal), in the file named by FILM, and is never printed."""
+    ask = Store(path); app = mine(ask, bundle)
+    try:
+        b = unseal(open(os.environ["FILM"]).read(), path); assert b[4:8] == b"ftyp", "not a film"
+        v = [d["id"] for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"]["appStoreState"] in EDITABLE][0]
+        d = ask("appStoreVersions/%s/appStoreReviewDetail" % v)["data"]["id"]; there = lambda: ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d); mark = hashlib.md5(b).hexdigest()
+        if not [a for a in there() if a["attributes"].get("sourceFileChecksum") == mark]:
+            f = os.path.join(os.path.dirname(path), "arouma-on-iphone.mp4"); open(f, "wb").write(b)
+            try: ask.upload("appStoreReviewAttachments", {"appStoreReviewDetail": one("appStoreReviewDetails", d)}, f)
+            finally: os.remove(f)
+        for _ in range(60):
+            s = [((a["attributes"].get("assetDeliveryState") or {}).get("state"), a["attributes"].get("fileSize")) for a in there()]
+            if s and all(x[0] in ("COMPLETE", "FAILED") for x in s): break
+            time.sleep(5)
+        print("::notice::Recording for the review: %s" % s)
+        if not s or any(x[0] != "COMPLETE" for x in s): sys.exit(1)
+    except (Refused, ValueError, AssertionError) as e: asc.stop("Recording: %s %s" % (type(e).__name__, str(e)[:200]))
+
+def held(ask, submission):
+    out = []
+    for x in ask.all("reviewSubmissions/%s/items?include=appStoreVersion,inAppPurchaseVersion&limit=50" % submission):
+        k, i = next(((k, r["data"]["id"]) for k, r in x.get("relationships", {}).items() if r.get("data")), ("other", "")); out.append((k, i, x["attributes"].get("state")))
+    return out
+
+def submit(bundle, path):
+    """Hands the version in together with all seven purchases: the first purchases of an app are only looked at with a version."""
+    ask = Store(path); app = mine(ask, bundle); say = lambda *w: print("::notice::" + " | ".join(str(x) for x in w))
+    try:
+        v = [d for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"]["appStoreState"] in EDITABLE]; assert len(v) == 1, "no version that can be handed in"; v = v[0]["id"]
+        build = int(os.environ["BUILD"]); b = [d for d in ask.all("builds?filter[app]=%s&limit=50" % app) if d["attributes"]["version"] == str(build)]; assert b and b[0]["attributes"]["processingState"] == "VALID" and not b[0]["attributes"]["expired"], "build %d is not ready" % build
+        d = ask("appStoreVersions/%s/appStoreReviewDetail" % v)["data"]["id"]; assert [a for a in ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d) if (a["attributes"].get("assetDeliveryState") or {}).get("state") == "COMPLETE"], "the recording is not attached"
+        # both addresses are looked at by a person: the page must be there first
+        with urllib.request.urlopen(urllib.request.Request(PAGE, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r: assert r.status == 200 and "Arouma" in r.read().decode(), "the privacy page does not open"
+        subs = ask.all("apps/%s/reviewSubmissions?filter[platform]=IOS&limit=50" % app); assert not [s for s in subs if s["attributes"]["state"] in ("WAITING_FOR_REVIEW", "IN_REVIEW", "CANCELING", "COMPLETING", "UNRESOLVED_ISSUES")], "a submission is on its way"
+        want = {("appStoreVersion", v)}
+        for p in ask.all("apps/%s/inAppPurchasesV2?limit=200" % app):
+            assert p["attributes"]["state"] == "READY_TO_SUBMIT", p["attributes"]["productId"] + " " + p["attributes"]["state"]
+            i = [x["id"] for x in ask.all("v2/inAppPurchases/%s/versions" % p["id"]) if x["attributes"]["state"] in ("PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW")]; assert len(i) == 1, p["attributes"]["productId"] + " has no version to hand in"; want.add(("inAppPurchaseVersion", i[0]))
+        assert len(want) == 8, "%d things, 8 were expected" % len(want)
+        ask.change("appStoreVersions", v, {"releaseType": "AFTER_APPROVAL"}, {"build": one("builds", b[0]["id"])}); say("Build %d, live after the approval" % build)
+        draft = [s["id"] for s in subs if s["attributes"]["state"] == "READY_FOR_REVIEW"]; assert len(draft) < 2, "several drafts"
+        s = draft[0] if draft else ask.add("reviewSubmissions", {"platform": "IOS"}, {"app": one("apps", app)})["id"]; have = {x[:2] for x in held(ask, s)}; assert have <= want, "the draft holds something else"
+        for k, i in sorted(want - have): ask("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": one("reviewSubmissions", s), k: one(k + "s", i)}}})
+        have = held(ask, s); say("In the draft", len(have), " ".join(sorted("%s:%s" % (k, z) for k, _, z in have))); assert {x[:2] for x in have} == want and all(x[2] == "READY_FOR_REVIEW" for x in have), "not everything is in the draft, nothing was handed in"
+        if os.environ.get("REALLY") != "yes": return say("Everything is ready. Nothing was handed in: that needs the word yes")
+        ask.change("reviewSubmissions", s, {"submitted": True}); time.sleep(10)
+        say("Handed in", ask("reviewSubmissions/" + s)["data"]["attributes"]["state"], ask("appStoreVersions/" + v)["data"]["attributes"]["appStoreState"])
+    except (Refused, AssertionError, urllib.error.URLError) as e: asc.stop("Handing in: %s" % str(e)[:700])
+
 def look(bundle, path):
     """Reads what App Store Connect holds and changes nothing."""
     ask = Store(path); app = [d["id"] for d in ask.all("apps?limit=200&fields[apps]=name,bundleId") if d["attributes"]["bundleId"] == bundle or re.search("arouma", d["attributes"]["name"], re.I)][0]
     say = lambda *w: print("::notice::" + " | ".join(str(x) for x in w))
     for v in ask.all("apps/%s/appStoreVersions" % app):
         say("Version", v["attributes"]["versionString"], v["attributes"]["appStoreState"], v["attributes"]["releaseType"])
+        def part(f):
+            try: return f()
+            except (Refused, KeyError, TypeError) as e: return "missing " + str(e)[:60]
+        say("Copyright", v["attributes"].get("copyright")); say("Build of the version", part(lambda: ask("appStoreVersions/%s/build" % v["id"])["data"]["attributes"]["version"]))
+        def reviewer():
+            d = ask("appStoreVersions/%s/appStoreReviewDetail" % v["id"])["data"]; films = ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d["id"])
+            return " ".join("%s:%s" % (k, "yes" if x else "no") for k, x in d["attributes"].items() if k.startswith("contact") or k == "notes") + " | recordings " + str([((a["attributes"].get("assetDeliveryState") or {}).get("state"), a["attributes"].get("fileSize")) for a in films])
+        say("For App Review", part(reviewer))
         for l in ask.all("appStoreVersions/%s/appStoreVersionLocalizations" % v["id"]):
+            say(l["attributes"]["locale"], "support", l["attributes"].get("supportUrl"))
             # the state of the picture itself: Apple looks at its size and format after the upload
             put = ask("appStoreVersionLocalizations/%s/placements?include=image&limit=50" % l["id"])
             say(l["attributes"]["locale"], "header and search", " ".join(sorted(p["attributes"]["placementType"].split("_")[0] + ":" + str(p["attributes"].get("state")) for p in put["data"])), " ".join(i["attributes"].get("state", "") for i in put.get("included", [])))
             for s in ask.all("appStoreVersionLocalizations/%s/appScreenshotSets" % l["id"]):
                 pics = ask.all("appScreenshotSets/%s/appScreenshots" % s["id"])
                 say(l["attributes"]["locale"], "description %d" % len(l["attributes"]["description"] or ""), " ".join(p["attributes"]["fileName"].split("-")[0] + ":" + p["attributes"]["assetDeliveryState"]["state"] for p in pics))
+    i = info_of(ask, app)
+    for n in ask.all("appInfos/%s/appInfoLocalizations" % i): say(n["attributes"]["locale"], "privacy", n["attributes"].get("privacyPolicyUrl"))
+    say("Age rating, not answered", " ".join(k for k, x in ask("appInfos/%s/ageRatingDeclaration" % i)["data"]["attributes"].items() if x is None))
+    say("Third-party content", ask("apps/" + app)["data"]["attributes"].get("contentRightsDeclaration")); say("Price of the app", part(lambda: len(ask("appPriceSchedules/%s/manualPrices?limit=5" % app)["data"])))
+    say("Countries of the app", part(lambda: ask("v2/appAvailabilities/%s/territoryAvailabilities?limit=1" % ask("apps/%s/appAvailabilityV2" % app)["data"]["id"])["meta"]["paging"]["total"]))
+    for s in ask.all("apps/%s/reviewSubmissions?filter[platform]=IOS&limit=20" % app): say("Submission", s["attributes"]["state"], " ".join("%s:%s" % (k, z) for k, _, z in held(ask, s["id"])))
     for d in ask.all("apps/%s/inAppPurchasesV2?limit=200" % app):
         def part(f):
             try: return f()
@@ -297,4 +399,4 @@ def look(bundle, path):
 
 if __name__ == "__main__":
     if sys.argv[1] == "check": texts(); products(); pictures(); assert os.path.exists(ROOT + "/Store/pictures/purchase-page.jpg"); print("ok")
-    else: {"fill": fill, "look": look, "lock": lock, "contact": contact}[sys.argv[1]](*sys.argv[2:4])
+    else: {"fill": fill, "look": look, "lock": lock, "contact": contact, "film": film, "submit": submit}[sys.argv[1]](*sys.argv[2:4])

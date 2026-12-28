@@ -5,8 +5,8 @@ App Store Connect'te her dil için ilgili bölümü kopyala. Sınırlar: isim 30
 - Kategori: Lifestyle (ikinci: Reference)
 - Yaş sınırı: 4+
 - Gizlilik (App Privacy): **Data Not Collected**
-- Gizlilik sayfası: README'deki "Gizlilik sayfasını açmak" adımından sonra çıkan adres
-- Telif: kendi adın ve yıl
+- Gizlilik ve destek sayfası: https://cudlabs.com/arouma/privacy/
+- Telif: 2026 cud.labs
 
 ## العربية (Arabic)
 
@@ -178,4 +178,6 @@ Yedisi de **Non-Consumable**. Fiyatlar: tek tablo 74,99 SAR, 74,99 AED, 799,99 T
 
 ## İnceleme notu (App Review › Notes)
 
-The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start your family tree", type any family name and ancestor, close the page that shows the artworks with "I will build my tree first", add three names, open the second tab and choose an artwork. Where to find the in-app purchases: on the tree page tap the gear at the top right (top left when the app is in Arabic), then "Buy the artworks" (first row of the settings); all seven products can be bought and restored there. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only.
+The app makes a print-ready family tree from names the user enters. No account is needed. To test quickly: tap "Start your family tree", type any family name and ancestor, close the page that shows the artworks with "I will build my tree first", add three names, open the second tab and choose an artwork. Where to find the in-app purchases: on the tree page tap the gear at the top right (top left when the app is in Arabic), then "Buy the artworks" (first row of the settings); all seven products can be bought and restored there. In-app purchases (non-consumable) unlock the unwatermarked digital files of one artwork, or of all six. Nothing physical is sold or shipped. Speech recognition runs on the device only. The privacy policy opens from the app too: gear, then "Privacy and help".
+
+The attached recording was made on a physical iPhone, with the app in Turkish: opening the app, starting a new family, adding a name, choosing an artwork with its words, ornaments and size, the in-app purchase, and the finished file in the share sheet. It was made with a TestFlight build, therefore the app shows the price in US dollars there while the payment sheet shows Turkish lira.

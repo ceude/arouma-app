@@ -3,6 +3,10 @@ import XCTest
 @testable import AppModel
 
 @MainActor final class AppModelTests: XCTestCase {
+    /// Apple wants the privacy page to open from inside the app too; every language opens at its own part of the page.
+    func testPrivacyPage() {
+        for l in [Language.ar, .tr, .en] { let u = T.privacyPage(l); XCTAssertEqual(u.scheme, "https"); XCTAssertEqual(u.path, "/arouma/privacy"); XCTAssertEqual(u.fragment, l.rawValue) }
+    }
     func testFirstLanguage() async {
         XCTAssertEqual(AppModel.firstLanguage(["ar-SA"], region: "SA"), .ar)
         XCTAssertEqual(AppModel.firstLanguage(["en-SA"], region: "SA"), .ar)

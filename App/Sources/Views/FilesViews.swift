@@ -126,6 +126,7 @@ struct SettingsPage: View {
                     RowButton(T.newTree[l], app.others.isEmpty ? nil : T.otherTrees[l], end: .plus, height: 54, last: true, tint: .forest) { app.go(.start) }
                 }
             }
+            Card { RowButton(T.privacy[l], T.privacyText[l], icon: .globe, height: 58, last: true, tint: .forest) { UIApplication.shared.open(T.privacyPage(l)) }.accessibilityIdentifier("privacy") }
             Spacer(minLength: 4)
             if app.family != nil { LinkButton(T.deleteTree[l], height: 46, color: .danger) { deleting = true } }
         }
