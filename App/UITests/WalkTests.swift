@@ -94,6 +94,13 @@ final class WalkTests: XCTestCase {
         at(a, "shop").tap(); at(a, "offer-najd").tap(); at(a, "offer-one").tap(); XCTAssertTrue(at(a, "file-print").exists)
         at(a, "settings").tap(); at(a, "shop").tap(); at(a, "offer-najd").tap(); at(a, "open-files").tap(); XCTAssertTrue(at(a, "file-print").exists)
     }
+    /// The privacy page opens in Safari from the end of the settings. Whether the page itself answers is not the matter here.
+    func testPrivacy() {
+        for l in ["ar", "tr"] {
+            let a = launch(l, ["-test-family", "demo"]); at(a, "settings").tap(); let p = at(a, "privacy"); for _ in 1...5 where !p.isHittable { a.swipeUp() }
+            look("\(l)-60-privacy-row"); p.tap(); XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 20)); look("\(l)-61-privacy-page")
+        }
+    }
 
     /// A bought artwork becomes a picture for messages, made on the phone.
     func testFile() {
