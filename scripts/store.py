@@ -322,7 +322,7 @@ def film(bundle, path):
         for a in ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d):          # a place that was reserved and never filled
             if a["attributes"].get("fileName") == FILM and (a["attributes"].get("assetDeliveryState") or {}).get("state") == "AWAITING_UPLOAD": ask("appStoreReviewAttachments/" + a["id"], method="DELETE")
         a = ask.add("appStoreReviewAttachments", {"fileName": FILM, "fileSize": int(size)}, {"appStoreReviewDetail": one("appStoreReviewDetails", d)})["attributes"]["uploadOperations"]
-        print("::notice::Places " + seal(json.dumps(a).encode(), there, os.path.dirname(path)))
+        print("Places " + seal(json.dumps(a).encode(), there, os.path.dirname(path)))
     except Refused as e: asc.stop("Recording: %s" % str(e)[:200])
     finally: os.remove(there)
 
