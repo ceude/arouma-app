@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills in App Store Connect from this repository:  store.py check|fill|look|lock|contact|film|submit <bundle id> <file for the key>
+"""Fills in App Store Connect from this repository:  store.py check|fill|look|lock|contact|film|filmed|submit <bundle id> <file for the key>
 
 Texts and review note from Store/magaza-metinleri.md, pictures from Store/pictures, purchases from App/Config/Arouma.storekit.
 Only adds and corrects: it deletes nothing. Only "submit" hands the app in for review; everything else may be run again at any time.
@@ -304,24 +304,39 @@ def contact(bundle, path):
         # Apple's answer may repeat what was sent: only the names of the fields are said
         asc.stop("Review contact: %s %s" % (type(e).__name__, " ".join(sorted(set(re.findall(r"contact[A-Z]\w+|notes|^\d{3}", why))))))
 
+def reviewed(ask, app):
+    v = [d["id"] for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"]["appStoreState"] in EDITABLE][0]
+    return ask("appStoreVersions/%s/appStoreReviewDetail" % v)["data"]["id"]
+
+FILM = "arouma-on-iphone.mp4"
+
 def film(bundle, path):
-    """The recording for App Review. It shows a person's phone, so it comes here closed with the key (seal), in the file named by FILM, and is never printed."""
-    ask = Store(path); app = mine(ask, bundle)
+    """Reserves the place of the recording for App Review. It shows a person's phone, so it never comes here: whoever holds it sends it
+    straight to Apple. SEALED: a public key (base64), the size and the MD5 of the film; the addresses are printed closed for that key."""
+    import base64
+    ask = Store(path); key, size, mark = os.environ["SEALED"].split(":"); there = path + ".theirs"; open(there, "wb").write(base64.b64decode(key, validate=True))
     try:
-        b = unseal(open(os.environ["FILM"]).read(), path); assert b[4:8] == b"ftyp", "not a film"
-        v = [d["id"] for d in ask.all("apps/%s/appStoreVersions?filter[platform]=IOS" % app) if d["attributes"]["appStoreState"] in EDITABLE][0]
-        d = ask("appStoreVersions/%s/appStoreReviewDetail" % v)["data"]["id"]; there = lambda: ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d); mark = hashlib.md5(b).hexdigest()
-        if not [a for a in there() if a["attributes"].get("sourceFileChecksum") == mark]:
-            f = os.path.join(os.path.dirname(path), "arouma-on-iphone.mp4"); open(f, "wb").write(b)
-            try: ask.upload("appStoreReviewAttachments", {"appStoreReviewDetail": one("appStoreReviewDetails", d)}, f)
-            finally: os.remove(f)
+        d = reviewed(ask, mine(ask, bundle))
+        for a in ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d):          # a place that was reserved and never filled
+            if a["attributes"].get("fileName") == FILM and (a["attributes"].get("assetDeliveryState") or {}).get("state") == "AWAITING_UPLOAD": ask("appStoreReviewAttachments/" + a["id"], method="DELETE")
+        a = ask.add("appStoreReviewAttachments", {"fileName": FILM, "fileSize": int(size)}, {"appStoreReviewDetail": one("appStoreReviewDetails", d)})["attributes"]["uploadOperations"]
+        print("::notice::Places " + seal(json.dumps(a).encode(), there, os.path.dirname(path)))
+    except Refused as e: asc.stop("Recording: %s" % str(e)[:200])
+    finally: os.remove(there)
+
+def filmed(bundle, path):
+    """Says that the recording is there and waits until Apple has looked at the file. SEALED: its MD5."""
+    ask = Store(path); d = reviewed(ask, mine(ask, bundle)); all = lambda: ask.all("appStoreReviewDetails/%s/appStoreReviewAttachments" % d)
+    try:
+        for a in all():
+            if (a["attributes"].get("assetDeliveryState") or {}).get("state") == "AWAITING_UPLOAD": ask.change("appStoreReviewAttachments", a["id"], {"uploaded": True, "sourceFileChecksum": os.environ["SEALED"]})
         for _ in range(60):
-            s = [((a["attributes"].get("assetDeliveryState") or {}).get("state"), a["attributes"].get("fileSize")) for a in there()]
-            if s and all(x[0] in ("COMPLETE", "FAILED") for x in s): break
+            s = [((a["attributes"].get("assetDeliveryState") or {}).get("state"), a["attributes"].get("fileSize")) for a in all()]
+            if s and {x[0] for x in s} <= {"COMPLETE", "FAILED"}: break
             time.sleep(5)
         print("::notice::Recording for the review: %s" % s)
-        if not s or any(x[0] != "COMPLETE" for x in s): sys.exit(1)
-    except (Refused, ValueError, AssertionError) as e: asc.stop("Recording: %s %s" % (type(e).__name__, str(e)[:200]))
+        if not s or {x[0] for x in s} != {"COMPLETE"}: sys.exit(1)
+    except Refused as e: asc.stop("Recording: %s" % str(e)[:200])
 
 def held(ask, submission):
     out = []
@@ -399,4 +414,4 @@ def look(bundle, path):
 
 if __name__ == "__main__":
     if sys.argv[1] == "check": texts(); products(); pictures(); assert os.path.exists(ROOT + "/Store/pictures/purchase-page.jpg"); print("ok")
-    else: {"fill": fill, "look": look, "lock": lock, "contact": contact, "film": film, "submit": submit}[sys.argv[1]](*sys.argv[2:4])
+    else: {"fill": fill, "look": look, "lock": lock, "contact": contact, "film": film, "filmed": filmed, "submit": submit}[sys.argv[1]](*sys.argv[2:4])
